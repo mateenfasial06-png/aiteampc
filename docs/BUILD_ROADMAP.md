@@ -13,7 +13,7 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [x] Overview, agent profiles, task manager and project views
 - [x] Local demo task creation, completion and deletion
 - [x] Security and integration status placeholders
-- [ ] Browser-based manual QA at desktop and mobile widths
+- [x] Dashboard task manager wired to the local API with browser-session fallback\n- [ ] Browser-based manual QA at desktop and mobile widths
 - [ ] Accessibility and keyboard-navigation review
 
 ## Milestone 2 — PC audit and architecture selection
