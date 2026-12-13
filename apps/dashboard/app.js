@@ -25,6 +25,38 @@ async function apiRequest(path,options={}){
 function normalizeTask(t){return{id:t.id,title:t.title,agent:t.agent_id||t.agent,done:t.status==="completed"||t.done,created:t.created_at||t.created}}
 function agentCard(a){return `<article class="agent-card" style="--agent:${a.color||a.accent}"><div class="agent-head"><div class="agent-avatar">${a.initials||a.name.slice(0,2)}</div><div><div class="agent-name">${a.name}</div><div class="agent-role">${a.role}</div></div><span class="agent-state">PROFILE</span></div><p class="agent-desc">${a.desc||"Specialist agent profile. Live AI execution is not enabled yet."}</p></article>`}
 function renderAgents(){$("#overviewAgents").innerHTML=AGENTS.slice(0,6).map(agentCard).join("");$("#allAgents").innerHTML=AGENTS.map(agentCard).join("");$("#taskAgent").innerHTML=AGENTS.map(a=>`<option value="${a.id}">${a.name}</option>`).join("")}
+
+function renderPcReport(report){
+ const target=$("#pcScanResult");if(!target)return;
+ const cpu=report.cpu||{},mem=report.memory||{},gpu=(report.gpus||[]).map(x=>x.name).filter(Boolean);
+ const gb=n=>typeof n==="number"?(n/1024**3).toFixed(1)+" GB":"Unavailable";
+ target.innerHTML='<div class="pc-metrics"><div><small>CPU</small><strong>'+escapeHtml(cpu.name||"Unavailable")+'</strong></div><div><small>LOGICAL CORES</small><strong>'+(cpu.logical_cores??"—")+'</strong></div><div><small>RAM TOTAL</small><strong>'+gb(mem.total_bytes)+'</strong></div><div><small>RAM AVAILABLE</small><strong>'+gb(mem.available_bytes)+'</strong></div><div><small>GPU</small><strong>'+escapeHtml(gpu.join(", ")||"Unavailable")+'</strong></div><div><small>WINDOWS</small><strong>'+escapeHtml(report.system?.windows_caption||report.system?.platform||"Unavailable")+'</strong></div></div><p class="muted">Saved locally. Personal files scanned: No. Network upload: No.</p>';
+}
+function renderResourceStatus(data){
+ const target=$("#pcScanResult");if(!target)return;
+ const limits=data.recommended_concurrency||{};
+ const summary='Recommended limits — Heavy: '+(limits.heavy_local_inference??0)+', Medium: '+(limits.medium_build_or_test??0)+', Light: '+(limits.light_background_jobs??1)+'. ';
+ const existing=target.querySelector(".pc-resource");if(existing)existing.remove();
+ const box=document.createElement("div");box.className="pc-resource";box.textContent=summary+(data.reason||data.notice||"Conservative estimates.");target.append(box);
+}
+async function runPcScan(){
+ const button=$("#runPcScan");if(button)button.disabled=true;
+ const target=$("#pcScanResult");if(target)target.textContent="Scanning hardware inventory…";
+ try{
+  if(!apiAvailable)throw new Error("Start the local backend first.");
+  const report=await apiRequest("/system/pc-scan",{method:"POST"});
+  renderPcReport(report);
+  const resources=await apiRequest("/system/resources");
+  renderResourceStatus(resources);
+  showToast("PC scan completed and saved locally.");
+ }catch(error){if(target)target.textContent=error.message||"PC scan failed. Check the local backend."}
+ finally{if(button)button.disabled=false}
+}
+async function refreshResources(){
+ try{if(!apiAvailable)throw new Error("Local backend is not connected.");const data=await apiRequest("/system/resources");renderResourceStatus(data);showToast("Live workload limits refreshed.");}
+ catch(error){showToast(error.message||"Could not refresh resource limits.");}
+}
+
 function renderTasks(){
  const active=tasks.filter(t=>!t.done).length;
  $("#activeTaskCount").textContent=String(active).padStart(2,"0");
@@ -82,6 +114,8 @@ $("#taskForm").addEventListener("submit",async e=>{
  }catch{showToast("Task could not be saved. Check the local API.")}
 });
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+$("#runPcScan").addEventListener("click",runPcScan);
+$("#refreshResources").addEventListener("click",refreshResources);
 $("#commanderButton").addEventListener("click",()=>showToast("MAXIMUS chat will be connected in a later milestone."));
 $$(".nav-item").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
 refreshFromApi();
