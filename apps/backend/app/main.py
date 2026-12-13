@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .agents import get_agents, get_agent_ids
 from .config import APP_HOST, APP_PORT, DATA_DIR
 from .pc_scanner import scan_pc
+from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database
 from .safety import activate_emergency_stop, get_system_state
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate
@@ -133,6 +134,19 @@ def delete_task(task_id: str) -> Response:
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="Task not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/v1/system/resources", tags=["system"])
+def resource_status() -> dict:
+    """Return live telemetry and conservative recommended workload limits."""
+    saved_scan = None
+    report_path = DATA_DIR / "pc_scan_latest.json"
+    if report_path.exists():
+        try:
+            saved_scan = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            saved_scan = None
+    return build_resource_status(saved_scan)
 
 
 @app.post("/api/v1/system/pc-scan", tags=["system"])
