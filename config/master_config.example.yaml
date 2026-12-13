@@ -1,0 +1,21 @@
+version: 1
+application:
+  name: AI Army
+  environment: development
+  host: 127.0.0.1
+  port: 8000
+  theme: hybrid_dark
+  locale: en
+runtime:
+  mode: pending_hardware_audit
+  model: pending_hardware_audit
+  max_concurrent_model_tasks: 1
+  memory_budget_mb: 2048
+storage:
+  data_directory: ./data
+  logs_directory: ./logs
+  backup_directory: ./backups
+security:
+  bind_to_loopback_by_default: true
+  require_approval_for_external_actions: true
+  emergency_stop_enabled: true
