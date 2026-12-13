@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Response, status
+from fastapi.middleware.cors import CORSMiddleware
+
+from .agents import get_agents, get_agent_ids
+from .config import APP_HOST, APP_PORT
+from .database import get_connection, initialize_database
+from .safety import activate_emergency_stop, get_system_state
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate
+
+app = FastAPI(
+    title="AI Army API",
+    version="0.1.0",
+    description=(
+        "Local-only foundation API. It manages internal tasks and agent profiles; "
+        "it does not execute AI tools or external actions."
+    ),
+)
+
+# Restrict browser origins to local development addresses.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500",
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:8000",
+        "http://localhost:8000",
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
+)
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@app.on_event("startup")
+def startup() -> None:
+    initialize_database()
+
+
+@app.get("/api/v1/health", response_model=HealthRead, tags=["system"])
+def health() -> HealthRead:
+    with get_connection() as connection:
+        connection.execute("SELECT 1").fetchone()
+    state = get_system_state()
+    return HealthRead(
+        status="ok",
+        service="ai-army-api",
+        database="connected",
+        automation_enabled=state["automation_enabled"],
+        emergency_stop=state["emergency_stop"],
+    )
+
+
+@app.get("/api/v1/agents", response_model=list[AgentRead], tags=["agents"])
+def list_agents() -> list[AgentRead]:
+    return [AgentRead(**agent) for agent in get_agents()]
+
+
+@app.get("/api/v1/tasks", response_model=list[TaskRead], tags=["tasks"])
+def list_tasks() -> list[TaskRead]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM tasks ORDER BY created_at DESC"
+        ).fetchall()
+    return [TaskRead(**dict(row)) for row in rows]
+
+
+@app.post(
+    "/api/v1/tasks",
+    response_model=TaskRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["tasks"],
+)
+def create_task(payload: TaskCreate) -> TaskRead:
+    if payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="Task title cannot be blank.")
+
+    now = now_iso()
+    task = {
+        "id": str(uuid4()),
+        "title": title,
+        "agent_id": payload.agent_id,
+        "status": "queued",
+        "created_at": now,
+        "updated_at": now,
+    }
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO tasks
+               (id, title, agent_id, status, created_at, updated_at)
+               VALUES (:id, :title, :agent_id, :status, :created_at, :updated_at)""",
+            task,
+        )
+    return TaskRead(**task)
+
+
+@app.patch("/api/v1/tasks/{task_id}", response_model=TaskRead, tags=["tasks"])
+def update_task(task_id: str, payload: TaskUpdate) -> TaskRead:
+    now = now_iso()
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?",
+            (payload.status, now, task_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Task not found.")
+        row = connection.execute(
+            "SELECT * FROM tasks WHERE id = ?", (task_id,)
+        ).fetchone()
+    return TaskRead(**dict(row))
+
+
+@app.delete("/api/v1/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["tasks"])
+def delete_task(task_id: str) -> Response:
+    with get_connection() as connection:
+        cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/api/v1/system/emergency-stop", tags=["system"])
+def emergency_stop() -> dict[str, bool | str]:
+    state = activate_emergency_stop()
+    return {"message": "Emergency stop activated.", **state}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host=APP_HOST, port=APP_PORT, reload=False)
