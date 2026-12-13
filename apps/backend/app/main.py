@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
-from .config import APP_HOST, APP_PORT
+from .config import APP_HOST, APP_PORT, DATA_DIR
+from .pc_scanner import scan_pc
 from .database import get_connection, initialize_database
 from .safety import activate_emergency_stop, get_system_state
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate
@@ -131,6 +133,21 @@ def delete_task(task_id: str) -> Response:
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="Task not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/api/v1/system/pc-scan", tags=["system"])
+def run_pc_scan() -> dict:
+    """Run a user-triggered, read-only inventory and save it locally."""
+    report = scan_pc()
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    report_path = DATA_DIR / "pc_scan_latest.json"
+    temporary_path = DATA_DIR / "pc_scan_latest.json.tmp"
+    temporary_path.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    temporary_path.replace(report_path)
+    return report
 
 
 @app.post("/api/v1/system/emergency-stop", tags=["system"])
