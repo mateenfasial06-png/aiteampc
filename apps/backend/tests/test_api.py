@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
+
 from fastapi.testclient import TestClient
 
 from app.config import DATABASE_PATH
 from app.database import initialize_database
+import app.main as main_module
 from app.main import app
 
 
@@ -64,3 +67,22 @@ def test_emergency_stop_is_idempotent():
     assert first.status_code == second.status_code == 200
     assert second.json()["emergency_stop"] is True
     assert second.json()["automation_enabled"] is False
+
+
+
+def test_pc_scan_endpoint_saves_local_report(monkeypatch, tmp_path):
+    sample = {
+        "scanned_at": "2026-12-13T00:00:00+00:00",
+        "personal_files_scanned": False,
+        "network_upload": False,
+    }
+    monkeypatch.setattr(main_module, "scan_pc", lambda: sample)
+    monkeypatch.setattr(main_module, "DATA_DIR", tmp_path)
+
+    with TestClient(app) as client:
+        response = client.post("/api/v1/system/pc-scan")
+
+    assert response.status_code == 200
+    assert response.json() == sample
+    saved = json.loads((tmp_path / "pc_scan_latest.json").read_text(encoding="utf-8"))
+    assert saved == sample
