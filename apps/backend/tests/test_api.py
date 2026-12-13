@@ -86,3 +86,24 @@ def test_pc_scan_endpoint_saves_local_report(monkeypatch, tmp_path):
     assert response.json() == sample
     saved = json.loads((tmp_path / "pc_scan_latest.json").read_text(encoding="utf-8"))
     assert saved == sample
+
+
+
+def test_resource_status_endpoint_returns_conservative_limits(monkeypatch):
+    import app.main as main_module
+
+    expected = {
+        "policy": "conservative_estimate",
+        "recommended_concurrency": {
+            "heavy_local_inference": 0,
+            "medium_build_or_test": 0,
+            "light_background_jobs": 1,
+        },
+    }
+    monkeypatch.setattr(main_module, "build_resource_status", lambda scan=None: expected)
+
+    with TestClient(app) as client:
+        response = client.get("/api/v1/system/resources")
+
+    assert response.status_code == 200
+    assert response.json() == expected
