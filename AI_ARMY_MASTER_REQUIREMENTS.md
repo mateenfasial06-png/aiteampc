@@ -1,0 +1,227 @@
+# AI Army — Master Requirements
+
+**Repository:** mateenfasial06-png/aiteampc  
+**Status:** Planning baseline; implementation has not yet started.  
+**Primary target:** Windows 10 desktop PC  
+**Design direction:** Hybrid Dark command center with clean, readable panels.
+
+## 1. Vision
+
+Build a personal AI operating system with nine coordinated male assistant personas, a central command dashboard, shared and private memory, task routing, approved PC/browser operations, voice interaction, integrations, scheduling, reporting, monitoring, and safe automation.
+
+The system must be practical, modular, hardware-aware, free-first where feasible, and honest about external service limits and costs.
+
+## 2. The nine assistants
+
+1. **MAXIMUS — Personal Assistant:** Main user-facing assistant; personal planning, reminders, memory, task intake, business and earning-opportunity research, and handoffs.
+2. **FALCON — Chief Commander:** Breaks work into tasks, assigns agents, manages priorities and schedules, verifies results, resolves conflicts, and produces status reports.
+3. **BLAZE — PC Operator:** Performs permitted browser, desktop, application, and file operations within approved workspaces and permission boundaries.
+4. **ARES — Research Analyst:** Web research, source checking, market and competitor research, and evidence-based reports.
+5. **TITAN — Finance Analyst:** Financial education and analysis, watchlists, risk calculations, portfolio tracking, and journals. Analysis only; no autonomous trades, transfers, or handling of financial credentials.
+6. **AXEL — Software Engineer:** Coding, websites, applications, APIs, debugging, tests, and Git workflows.
+7. **HUNTER — Business Development:** Lead research and verification, proposals, outreach drafts, CRM preparation, and business development for Dain AI Solutions. External outreach requires user approval.
+8. **NOLAN — Creative Director:** Branding, design direction, content, SEO, social campaigns, video concepts, and creative assets.
+9. **ORION — Integration Manager:** Integration discovery, setup guidance, connection health, API capability checks, permission reviews, and integration status reporting.
+
+All nine assistants should have male identities/personas and male-sounding voices where a suitable voice is available. Each should have its own avatar, accent colour, workspace, skills, task history, and agent memory.
+
+## 3. Dashboard and user experience
+
+Create a desktop-first responsive dashboard with a premium Hybrid Dark appearance, clean panels, restrained neon blue/cyan/purple accents, smooth but lightweight animations, and clear status indicators.
+
+Core areas:
+- Command Center and direct assistant chat
+- Agent Army status cards and individual workspaces
+- Task inbox, task details, and agent-to-agent handoffs
+- Project manager and project workspaces
+- Universal Inbox for supported connected sources
+- Knowledge and Skills Library
+- Scheduler and automation controls
+- Performance monitor and daily reports
+- Integrations and connection health
+- System health, security center, approvals, and emergency stop
+- Voice input/output controls and notifications
+
+Do not make the interface visually noisy. Keep it usable on the user's desktop and readable on mobile. Mobile remote control of the PC is not a requirement.
+
+## 4. Hardware and model strategy
+
+Known target hardware:
+- Windows 10
+- 8 GB RAM
+- More than 50 GB free storage
+- Internet available
+- CPU and GPU/VRAM not yet verified
+
+Before choosing or installing a model/runtime, run a hardware audit: Windows build, CPU model and cores, RAM, GPU and VRAM, free disk space, and relevant virtualization/runtime support.
+
+Do not run nine separate heavyweight models. Prefer one lightweight quantized local model shared by agent profiles, with a task queue, strict concurrency limits, and memory-aware operation. Compare local and hosted options by actual compatibility, cost, privacy, and performance. No model or runtime is final until the hardware audit and current compatibility/security checks are complete.
+
+The local system can perform background work only while the PC is powered on, awake, and connected to the internet.
+
+## 5. Memory and knowledge
+
+Implement separated memory scopes:
+- User/personal memory
+- Agent-private memory
+- Shared team memory
+- Project memory
+- Knowledge and skills library
+
+Use access controls so agents only read/write memory needed for their role. Store sources, timestamps, and version information for knowledge items. Provide user review and correction controls.
+
+## 6. Agent communication and task routing
+
+Use structured task records containing:
+- Task ID
+- Sender and receiver
+- Objective and context
+- Constraints and expected output
+- Priority and deadline, when applicable
+- Status and timestamps
+- Result, evidence, and verification state
+
+FALCON coordinates task assignment and review. Prevent infinite agent loops, duplicate work, runaway retries, and unbounded tool use with budgets, timeouts, queue limits, and explicit completion states.
+
+## 7. Permissions and autonomy
+
+Autonomous within approved scope:
+- Research, planning, summarization, and drafting
+- Coding and tests inside the designated development workspace
+- Reversible file operations inside approved workspaces
+- Scheduling and internal reports
+
+Require explicit user approval before:
+- Sending email, WhatsApp, LinkedIn, or other external messages
+- Publishing content or making public posts
+- Installing software or changing system/security settings
+- Deleting important files or overwriting files outside approved workspaces
+- Changing credentials, API secrets, or account permissions
+- Purchases, payments, transfers, or live financial trades
+
+Never request passwords, OTPs, private keys, or raw account credentials in chat. Use user-controlled OAuth or secure local secret storage. Provide a global emergency stop and audit log.
+
+## 8. Integrations
+
+Potential integrations to evaluate include GitHub, Gmail, Google Calendar, browser automation, WhatsApp Business, HubSpot, LinkedIn, Netlify, Vercel, and other services the user authorizes.
+
+For every integration, verify:
+- Official supported API or connector availability
+- Required permissions and least-privilege scope
+- Pricing, rate limits, quotas, and regional availability
+- Data retention and privacy implications
+- Whether the connection works from the local Windows application
+
+Do not assume that a ChatGPT connector automatically grants local application access. WhatsApp automation must use supported official APIs and comply with opt-in, template, and platform rules. No unsolicited bulk messaging or spam.
+
+## 9. Universal inbox and business workflows
+
+Where supported and authorized, collect incoming messages, website enquiries, email threads, and CRM notifications into a unified task inbox. MAXIMUS classifies and FALCON routes items to the appropriate agent. Agents may prepare suggested replies; sending requires approval.
+
+HUNTER should support legitimate public business lead research, deduplication, source tracking, and verified contact details. Respect applicable laws, privacy rules, and platform terms.
+
+## 10. Voice
+
+Evaluate local speech-to-text and text-to-speech options after hardware audit. Provide speech input, spoken responses, agent-to-agent voice notifications where practical, and selectable male-sounding voices where available. Voice must not default to a female voice when a suitable male option exists. Keep text controls available as fallback.
+
+## 11. Monitoring, quality, and recovery
+
+Provide:
+- System health and resource monitoring
+- Task success/failure and duration tracking
+- Agent activity and error logs
+- Automated tests for core workflows
+- Safe recovery for reversible failures
+- Backups and restore guidance
+- Clear reports when an issue cannot be repaired automatically
+
+Never claim quality or performance improvements without measured test results. Self-repair must not bypass approval boundaries or make risky system/security changes.
+
+## 12. Suggested repository structure
+
+```text
+aiteampc/
+├── README.md
+├── AI_ARMY_MASTER_REQUIREMENTS.md
+├── config/
+│   ├── master_config.example.yaml
+│   ├── agent_registry.yaml
+│   ├── permissions.yaml
+│   ├── task_router.yaml
+│   └── scheduler.yaml
+├── apps/
+│   └── dashboard/
+├── agents/
+│   ├── maximus/
+│   ├── falcon/
+│   ├── blaze/
+│   ├── ares/
+│   ├── titan/
+│   ├── axel/
+│   ├── hunter/
+│   ├── nolan/
+│   └── orion/
+├── core/
+│   ├── orchestration/
+│   ├── memory/
+│   ├── task_queue/
+│   ├── approvals/
+│   └── monitoring/
+├── integrations/
+├── projects/
+├── knowledge/
+├── tests/
+├── scripts/
+├── docs/
+├── .gitignore
+└── .env.example
+```
+
+Never commit real secrets. Keep credentials out of tracked configuration files; commit placeholders only.
+
+## 13. Implementation phases
+
+1. Verify repository access and commit this requirements baseline.
+2. Audit PC hardware and Windows compatibility.
+3. Select model/runtime and establish secure local development environment.
+4. Create repository skeleton, configuration, logging, and tests.
+5. Build the dashboard shell and agent registry.
+6. Implement task queue, FALCON orchestration, approvals, and emergency stop.
+7. Implement MAXIMUS and then the remaining agent profiles and workspaces.
+8. Add scoped memory and knowledge library.
+9. Add PC/browser tools and integrations one by one, with permission checks.
+10. Add voice, scheduler, reports, monitoring, backups, and recovery.
+11. Run security, functionality, and performance tests; document Windows setup.
+
+## 14. Acceptance criteria
+
+The project is not considered complete until:
+- The application launches reliably on the verified Windows PC.
+- All nine agents appear with their approved names and role boundaries.
+- Tasks can be assigned, tracked, handed off, and reviewed.
+- Memory scopes and permissions are enforced.
+- Approval gates block protected external or destructive actions.
+- Emergency stop halts automation.
+- Integrations clearly show connected, unavailable, and permission-limited states.
+- Logs, tests, backups, and setup instructions are present.
+- Resource use is measured and appropriate for the actual hardware.
+
+## 15. Confirmed decisions and open items
+
+Confirmed:
+- Nine male assistant identities and roles listed above.
+- Hybrid Dark dashboard with clean panels.
+- Windows 10 target, 8 GB RAM, 50 GB+ free storage, internet available.
+- Free-first and hardware-aware design.
+- No mobile remote control requirement.
+- Safe autonomy with approvals for external and high-impact actions.
+
+Still to verify or decide:
+- Exact CPU, GPU, VRAM, and Windows build.
+- Final local model and runtime.
+- Exact dashboard framework and backend.
+- Which external integrations are available to the local app and their costs.
+- Final voice engine and available male voices.
+- Detailed autonomy and approval preferences.
+
+This document is a requirements baseline, not a claim that the software has already been implemented.
