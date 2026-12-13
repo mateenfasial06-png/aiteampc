@@ -64,6 +64,14 @@
         <div class="section-heading"><div><p class="eyebrow">YOUR TEAM</p><h2>Agent Army</h2></div><button class="text-btn" data-go="agents">View all agents <span>→</span></button></div>
         <div class="agent-grid" id="overviewAgents"></div>
 
+
+        <section class="panel pc-panel">
+          <div class="panel-heading"><div><p class="eyebrow">LOCAL HARDWARE CHECK</p><h3>PC Capability Scanner</h3></div><span class="live-tag">READ ONLY</span></div>
+          <p class="muted">Scan CPU, RAM, GPU and drive capacity only. Personal files are excluded; nothing is uploaded.</p>
+          <div class="pc-actions"><button class="primary-btn" id="runPcScan" type="button">Run PC scan</button><button class="small-btn" id="refreshResources" type="button">Refresh live limits</button></div>
+          <div id="pcScanResult" class="pc-result" aria-live="polite"><span class="muted">No scan report yet. Start the scan when you are ready.</span></div>
+        </section>
+
         <div class="lower-grid">
           <section class="panel task-panel"><div class="panel-heading"><div><p class="eyebrow">WORK QUEUE</p><h3>Recent tasks</h3></div><button class="small-btn" data-go="tasks">Open task manager →</button></div><div id="recentTasks" class="empty-state"><span class="empty-icon">▤</span><strong>No tasks yet</strong><small>Create your first internal task to test the dashboard.</small></div></section>
           <section class="panel activity-panel"><div class="panel-heading"><div><p class="eyebrow">SYSTEM FEED</p><h3>Activity log</h3></div><span class="live-tag"><i></i> LOCAL</span></div><div class="activity-list"><div class="activity-item"><span class="activity-dot cyan-dot"></span><div><strong>Dashboard foundation loaded</strong><small>Command Center UI initialized</small></div><time>NOW</time></div><div class="activity-item"><span class="activity-dot violet-dot"></span><div><strong>Agent registry available</strong><small>9 profiles loaded from frontend config</small></div><time>NOW</time></div><div class="activity-item"><span class="activity-dot green-dot"></span><div><strong>Approval-first policy</strong><small>External actions remain disabled</small></div><time>SAFE</time></div></div></section>
