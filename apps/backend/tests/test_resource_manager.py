@@ -1,7 +1,10 @@
 from app.resource_manager import build_resource_status
 
 
-def test_resource_manager_uses_conservative_fallback_without_memory():
+def test_resource_manager_uses_conservative_fallback_without_memory(monkeypatch):
+    import app.resource_manager as resource_manager
+
+    monkeypatch.setattr(resource_manager, "psutil", None)
     result = build_resource_status({"memory": None, "cpu": {"logical_cores": 4}})
     assert result["recommended_concurrency"]["heavy_local_inference"] == 0
     assert result["recommended_concurrency"]["medium_build_or_test"] == 0
