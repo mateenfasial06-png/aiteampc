@@ -20,7 +20,7 @@ $env:PYTHONPATH = "apps\backend"
 py -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the interactive API documentation at http://127.0.0.1:8000/docs.
+Open the interactive API documentation at http://127.0.0.1:8000/docs.\n\nIn a second PowerShell window, serve the dashboard frontend:\n\n\`\`\`powershell\npy -3 -m http.server 5500 --directory apps\\dashboard\n\`\`\`\n\nThen open http://127.0.0.1:5500. The dashboard will attempt to connect to the local API and will fall back to browser-session demo tasks if the API is unavailable.
 
 ## API routes
 
