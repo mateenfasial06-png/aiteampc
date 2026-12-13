@@ -23,11 +23,11 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Document exact install and run commands for the target PC
 
 ## Milestone 3 — Backend foundation
-- [ ] API service and typed data models
-- [ ] Persistent task database and migrations
-- [ ] Agent registry loaded from configuration
-- [ ] Structured logs, health endpoint and configuration validation
-- [ ] Approval service and global emergency stop
+- [x] API service and typed data models
+- [x] Persistent SQLite task database (initial schema; migrations still pending)
+- [x] Agent registry loaded from configuration
+- [x] Health endpoint and loopback configuration guard (structured logs/expanded validation pending)
+- [x] Fail-closed emergency-stop state (authenticated approval workflow pending)
 
 ## Milestone 4 — Orchestration and memory
 - [ ] FALCON task routing, queue, retries and timeouts
@@ -49,4 +49,6 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Security, resource and recovery tests
 
 ## Current truth
+The FastAPI backend foundation has been added to the repository, but it has not yet been executed or tested on the target Windows PC. The included automated tests are written but remain unverified until dependencies are installed and the test suite is run.
+
 The dashboard is a static frontend preview. Its demo tasks are stored only in the current browser session. It does not yet run LLMs, access local PC files, connect to email/WhatsApp, or execute agent tools. Those require the backend, local setup, hardware audit and explicit account authorization.
