@@ -23,6 +23,8 @@ build/
 coverage/
 
 # Local data and logs
+data/pc_scan*.json
+data/pc_scan*.tmp
 data/local/
 memory/local/
 logs/
