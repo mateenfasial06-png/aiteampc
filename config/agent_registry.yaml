@@ -1,0 +1,47 @@
+version: 1
+agents:
+  - id: maximus
+    name: MAXIMUS
+    role: Personal Assistant
+    accent: "#38BDF8"
+    permissions_profile: personal_assistant
+  - id: falcon
+    name: FALCON
+    role: Chief Commander
+    accent: "#A78BFA"
+    permissions_profile: orchestration
+  - id: blaze
+    name: BLAZE
+    role: PC Operator
+    accent: "#F97316"
+    permissions_profile: pc_operator
+  - id: ares
+    name: ARES
+    role: Research Analyst
+    accent: "#22C55E"
+    permissions_profile: researcher
+  - id: titan
+    name: TITAN
+    role: Finance Analyst
+    accent: "#EAB308"
+    permissions_profile: finance_analysis_only
+  - id: axel
+    name: AXEL
+    role: Software Engineer
+    accent: "#06B6D4"
+    permissions_profile: developer
+  - id: hunter
+    name: HUNTER
+    role: Business Development
+    accent: "#EF4444"
+    permissions_profile: business_development
+  - id: nolan
+    name: NOLAN
+    role: Creative Director
+    accent: "#EC4899"
+    permissions_profile: creative
+  - id: orion
+    name: ORION
+    role: Integration Manager
+    accent: "#8B5CF6"
+    permissions_profile: integrations
