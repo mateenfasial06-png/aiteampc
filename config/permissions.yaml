@@ -1,0 +1,51 @@
+version: 1
+defaults:
+  external_actions: require_user_approval
+  destructive_actions: require_user_approval
+  credential_access: deny
+  financial_transactions: deny
+  live_trading: deny
+  public_publishing: require_user_approval
+  outbound_messages: require_user_approval
+  software_installation: require_user_approval
+  system_security_changes: require_user_approval
+
+profiles:
+  personal_assistant:
+    allow: [read_project_status, create_internal_tasks, draft_content, read_shared_memory]
+  orchestration:
+    allow: [assign_tasks, update_task_status, schedule_internal_tasks, request_agent_reviews]
+  pc_operator:
+    allow: [browser_read, approved_workspace_file_read, approved_workspace_file_write]
+  researcher:
+    allow: [web_research, source_summarization, read_knowledge_library]
+  finance_analysis_only:
+    allow: [financial_data_analysis, risk_calculation, watchlist_management]
+    deny: [place_orders, transfer_funds, access_wallet_secrets]
+  developer:
+    allow: [read_code, write_code_in_workspace, run_project_tests, git_branch_work]
+  business_development:
+    allow: [public_business_research, lead_deduplication, draft_outreach, crm_read]
+  creative:
+    allow: [draft_content, create_design_briefs, prepare_campaign_assets]
+  integrations:
+    allow: [inspect_connection_status, prepare_integration_config, validate_permissions]
+
+approval_required:
+  - send_email
+  - send_whatsapp
+  - send_linkedin_message
+  - publish_public_content
+  - delete_important_files
+  - overwrite_outside_approved_workspace
+  - install_software
+  - change_system_settings
+  - change_security_settings
+  - modify_credentials_or_api_secrets
+  - purchase_or_payment
+  - financial_transfer
+  - live_trade
+
+emergency_stop:
+  enabled: true
+  behavior: stop_queued_automation_and_block_new_tool_actions
