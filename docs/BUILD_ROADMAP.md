@@ -13,7 +13,8 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [x] Overview, agent profiles, task manager and project views
 - [x] Local demo task creation, completion and deletion
 - [x] Security and integration status placeholders
-- [x] Dashboard task manager wired to the local API with browser-session fallback\n- [ ] Browser-based manual QA at desktop and mobile widths
+- [x] Dashboard task manager wired to the local API with browser-session fallback\n- [x] Automated dashboard JavaScript syntax check in GitHub Actions
+- [ ] Browser-based manual QA at desktop and mobile widths
 - [ ] Accessibility and keyboard-navigation review
 
 ## Milestone 2 — PC audit and architecture selection
@@ -49,6 +50,6 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Security, resource and recovery tests
 
 ## Current truth
-The FastAPI backend foundation has been added to the repository, but it has not yet been executed or tested on the target Windows PC. The included automated tests are written but remain unverified until dependencies are installed and the test suite is run.
+The FastAPI backend foundation has been tested in GitHub Actions on a Windows runner: 9 backend tests passed. The dashboard JavaScript syntax check also passed. This does not replace testing on the user's actual PC; hardware scanning, desktop packaging, browser rendering, and real-device integration remain unverified.
 
 The dashboard is a static frontend preview. Its demo tasks are stored only in the current browser session. It does not yet run LLMs, access local PC files, connect to email/WhatsApp, or execute agent tools. Those require the backend, local setup, hardware audit and explicit account authorization.
