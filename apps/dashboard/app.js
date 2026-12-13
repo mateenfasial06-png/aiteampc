@@ -1,4 +1,5 @@
-const AGENTS=[
+const API_BASE = "http://127.0.0.1:8000/api/v1";
+const FALLBACK_AGENTS = [
 {id:"maximus",name:"MAXIMUS",role:"Personal Assistant",initials:"MX",color:"#54d7f5",desc:"Personal planning, reminders, memory and business opportunity guidance."},
 {id:"falcon",name:"FALCON",role:"Chief Commander",initials:"FC",color:"#a78bfa",desc:"Task breakdown, agent assignment, priorities, scheduling and result verification."},
 {id:"blaze",name:"BLAZE",role:"PC Operator",initials:"BZ",color:"#fb923c",desc:"Approved browser, desktop, application and workspace file operations."},
@@ -11,10 +12,18 @@ const AGENTS=[
 ];
 const $=(s,root=document)=>root.querySelector(s);
 const $$=(s,root=document)=>[...root.querySelectorAll(s)];
-const safeRead=()=>{try{return JSON.parse(sessionStorage.getItem("ai-army-demo-tasks")||"[]")}catch{return[]}};
-let tasks=safeRead();
+let AGENTS=[...FALLBACK_AGENTS];
+let tasks=[];
+let apiAvailable=false;
+function safeRead(){try{return JSON.parse(sessionStorage.getItem("ai-army-demo-tasks")||"[]")}catch{return[]}}
 function saveTasks(){try{sessionStorage.setItem("ai-army-demo-tasks",JSON.stringify(tasks))}catch{}}
-function agentCard(a){return `<article class="agent-card" style="--agent:${a.color}"><div class="agent-head"><div class="agent-avatar">${a.initials}</div><div><div class="agent-name">${a.name}</div><div class="agent-role">${a.role}</div></div><span class="agent-state">PROFILE</span></div><p class="agent-desc">${a.desc}</p></article>`}
+async function apiRequest(path,options={}){
+ const response=await fetch(API_BASE+path,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ if(!response.ok){const detail=await response.text();throw new Error(detail||"Local API request failed.");}
+ return response.status===204?null:response.json();
+}
+function normalizeTask(t){return{id:t.id,title:t.title,agent:t.agent_id||t.agent,done:t.status==="completed"||t.done,created:t.created_at||t.created}}
+function agentCard(a){return `<article class="agent-card" style="--agent:${a.color||a.accent}"><div class="agent-head"><div class="agent-avatar">${a.initials||a.name.slice(0,2)}</div><div><div class="agent-name">${a.name}</div><div class="agent-role">${a.role}</div></div><span class="agent-state">PROFILE</span></div><p class="agent-desc">${a.desc||"Specialist agent profile. Live AI execution is not enabled yet."}</p></article>`}
 function renderAgents(){$("#overviewAgents").innerHTML=AGENTS.slice(0,6).map(agentCard).join("");$("#allAgents").innerHTML=AGENTS.map(agentCard).join("");$("#taskAgent").innerHTML=AGENTS.map(a=>`<option value="${a.id}">${a.name}</option>`).join("")}
 function renderTasks(){
  const active=tasks.filter(t=>!t.done).length;
@@ -22,20 +31,57 @@ function renderTasks(){
  $("#taskProgress").style.width=(tasks.length?Math.round(tasks.filter(t=>t.done).length/tasks.length*100):0)+"%";
  $("#taskTotal").textContent=tasks.length+" task"+(tasks.length===1?"":"s");
  const row=t=>{const a=AGENTS.find(x=>x.id===t.agent)||AGENTS[0];return `<div class="task-row"><input class="task-check" type="checkbox" data-complete="${t.id}" ${t.done?"checked":""} aria-label="Mark task complete"><div class="task-info"><strong>${escapeHtml(t.title)}</strong><small>${a.name} • ${new Date(t.created).toLocaleString()}</small></div><span class="task-status">${t.done?"DONE":"QUEUED"}</span><button class="task-delete" data-delete="${t.id}" aria-label="Delete task">×</button></div>`};
- $("#taskList").innerHTML=tasks.length?tasks.map(row).join():'<div class="empty-state"><span class="empty-icon">▤</span><strong>Your task queue is empty</strong><small>Add an internal demo task above.</small></div>';
+ $("#taskList").innerHTML=tasks.length?tasks.map(row).join():'<div class="empty-state"><span class="empty-icon">▤</span><strong>Your task queue is empty</strong><small>Add an internal task above.</small></div>';
  $("#recentTasks").innerHTML=tasks.length?tasks.slice(-3).reverse().map(row).join():'<span class="empty-icon">▤</span><strong>No tasks yet</strong><small>Create your first internal task to test the dashboard.</small>';
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2400)}
+function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
+function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
 function navigate(view){$$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");window.scrollTo({top:0,behavior:"smooth"})}
-document.addEventListener("click",e=>{
+async function refreshFromApi(){
+ try{
+  const [agentsData,tasksData]=await Promise.all([apiRequest("/agents"),apiRequest("/tasks")]);
+  AGENTS=agentsData.map(a=>({...a,initials:a.name.slice(0,2),color:a.accent,desc:FALLBACK_AGENTS.find(x=>x.id===a.id)?.desc||"Specialist agent profile."}));
+  tasks=tasksData.map(normalizeTask);
+  apiAvailable=true;
+  setConnectionStatus(true);
+ }catch{
+  apiAvailable=false;
+  AGENTS=[...FALLBACK_AGENTS];
+  tasks=safeRead();
+  setConnectionStatus(false);
+ }
+ renderAgents();renderTasks();
+}
+document.addEventListener("click",async e=>{
  const nav=e.target.closest("[data-view]");if(nav){navigate(nav.dataset.view);return}
  const go=e.target.closest("[data-go]");if(go){navigate(go.dataset.go);return}
- const complete=e.target.closest("[data-complete]");if(complete){const t=tasks.find(x=>x.id===complete.dataset.complete);if(t){t.done=complete.checked;saveTasks();renderTasks()}return}
- const del=e.target.closest("[data-delete]");if(del){tasks=tasks.filter(t=>t.id!==del.dataset.delete);saveTasks();renderTasks();showToast("Task removed from this preview.");return}
+ const complete=e.target.closest("[data-complete]");if(complete){
+  const task=tasks.find(x=>x.id===complete.dataset.complete);if(!task)return;
+  try{
+   if(apiAvailable){const updated=await apiRequest("/tasks/"+encodeURIComponent(task.id),{method:"PATCH",body:JSON.stringify({status:complete.checked?"completed":"queued"})});Object.assign(task,normalizeTask(updated))}
+   else task.done=complete.checked;
+   saveTasks();renderTasks();
+  }catch{showToast("Could not update task. Check the local API.");renderTasks()}
+  return;
+ }
+ const del=e.target.closest("[data-delete]");if(del){
+  try{if(apiAvailable)await apiRequest("/tasks/"+encodeURIComponent(del.dataset.delete),{method:"DELETE"});tasks=tasks.filter(t=>t.id!==del.dataset.delete);saveTasks();renderTasks();showToast("Task deleted.")}
+  catch{showToast("Could not delete task. Check the local API.")}
+  return;
+ }
 });
-$("#taskForm").addEventListener("submit",e=>{e.preventDefault();const title=$("#taskTitle").value.trim();if(!title)return;tasks.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,agent:$("#taskAgent").value,done:false,created:Date.now()});saveTasks();renderTasks();$("#taskTitle").value="";showToast("Demo task added to this browser session.")});
+$("#taskForm").addEventListener("submit",async e=>{
+ e.preventDefault();const title=$("#taskTitle").value.trim();if(!title)return;
+ try{
+  let task;
+  if(apiAvailable){task=normalizeTask(await apiRequest("/tasks",{method:"POST",body:JSON.stringify({title,agent_id:$("#taskAgent").value})}))}
+  else task={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,agent:$("#taskAgent").value,done:false,created:Date.now()};
+  tasks.push(task);saveTasks();renderTasks();$("#taskTitle").value="";
+  showToast(apiAvailable?"Task saved to local database.":"Demo task saved in this browser session.");
+ }catch{showToast("Task could not be saved. Check the local API.")}
+});
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
-$("#commanderButton").addEventListener("click",()=>showToast("MAXIMUS chat will be connected in the backend phase."));
-renderAgents();renderTasks();
+$("#commanderButton").addEventListener("click",()=>showToast("MAXIMUS chat will be connected in a later milestone."));
 $$(".nav-item").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
+refreshFromApi();
