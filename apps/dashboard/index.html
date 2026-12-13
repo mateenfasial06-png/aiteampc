@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="AI Army personal operating system dashboard">
+  <title>AI Army | Command Center</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="AI Army home">
+        <span class="brand-mark">A</span>
+        <span><strong>AI ARMY</strong><small>PERSONAL OS</small></span>
+      </a>
+      <div class="side-label">COMMAND</div>
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview"><span>◈</span> Overview</button>
+        <button class="nav-item" data-view="agents"><span>⬡</span> Agent Army <b>9</b></button>
+        <button class="nav-item" data-view="tasks"><span>▤</span> Task Manager</button>
+        <button class="nav-item" data-view="projects"><span>▦</span> Projects</button>
+        <button class="nav-item" data-view="inbox"><span>✉</span> Universal Inbox</button>
+      </nav>
+      <div class="side-label">SYSTEM</div>
+      <nav class="nav-list" aria-label="System navigation">
+        <button class="nav-item" data-view="knowledge"><span>▧</span> Knowledge</button>
+        <button class="nav-item" data-view="integrations"><span>⌘</span> Integrations</button>
+        <button class="nav-item" data-view="security"><span>⬡</span> Security & Approvals</button>
+        <button class="nav-item" data-view="reports"><span>▥</span> Reports</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="system-state"><i></i><span><strong>Local workspace</strong><small>Dashboard preview</small></span></div>
+        <div class="user-chip"><div class="user-avatar">MF</div><span><strong>Commander</strong><small>Owner access</small></span><span class="dots">•••</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="top-left">
+          <button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button>
+          <div class="breadcrumb">HEADQUARTERS <span>/</span> <strong id="currentSection">OVERVIEW</strong></div>
+        </div>
+        <div class="top-actions">
+          <span class="system-pill"><i></i> UI PREVIEW</span>
+          <button class="icon-btn" title="Notifications" aria-label="Notifications">♧</button>
+          <button class="commander-btn" id="commanderButton"><span class="pulse"></span> COMMANDER</button>
+        </div>
+      </header>
+
+      <section class="page active" id="view-overview">
+        <div class="welcome-row">
+          <div><p class="eyebrow">SATURDAY • COMMAND CENTER</p><h1>Good to see you, <em>Commander.</em></h1><p class="muted">Your AI headquarters is taking shape. Here's the current system snapshot.</p></div>
+          <div class="date-card"><span>PROJECT STATUS</span><strong>FOUNDATION PHASE</strong><small>Build milestone 01 / 06</small></div>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>AGENT PROFILES</span><span class="stat-icon cyan">⬡</span></div><strong>09</strong><small>Identities configured</small><div class="stat-line"><i style="width:100%"></i></div></article>
+          <article class="stat-card"><div class="stat-top"><span>ACTIVE TASKS</span><span class="stat-icon violet">▤</span></div><strong id="activeTaskCount">00</strong><small>In this browser session</small><div class="stat-line violet-line"><i id="taskProgress" style="width:0%"></i></div></article>
+          <article class="stat-card"><div class="stat-top"><span>INTEGRATIONS</span><span class="stat-icon green">⌘</span></div><strong>00</strong><small>Local app connections pending</small><div class="stat-line green-line"><i style="width:4%"></i></div></article>
+          <article class="stat-card"><div class="stat-top"><span>SAFETY MODE</span><span class="stat-icon amber">⬡</span></div><strong class="status-word">GUARDED</strong><small>External actions need approval</small><div class="safe-label"><i></i> Approval gates enabled</div></article>
+        </div>
+
+        <div class="section-heading"><div><p class="eyebrow">YOUR TEAM</p><h2>Agent Army</h2></div><button class="text-btn" data-go="agents">View all agents <span>→</span></button></div>
+        <div class="agent-grid" id="overviewAgents"></div>
+
+        <div class="lower-grid">
+          <section class="panel task-panel"><div class="panel-heading"><div><p class="eyebrow">WORK QUEUE</p><h3>Recent tasks</h3></div><button class="small-btn" data-go="tasks">Open task manager →</button></div><div id="recentTasks" class="empty-state"><span class="empty-icon">▤</span><strong>No tasks yet</strong><small>Create your first internal task to test the dashboard.</small></div></section>
+          <section class="panel activity-panel"><div class="panel-heading"><div><p class="eyebrow">SYSTEM FEED</p><h3>Activity log</h3></div><span class="live-tag"><i></i> LOCAL</span></div><div class="activity-list"><div class="activity-item"><span class="activity-dot cyan-dot"></span><div><strong>Dashboard foundation loaded</strong><small>Command Center UI initialized</small></div><time>NOW</time></div><div class="activity-item"><span class="activity-dot violet-dot"></span><div><strong>Agent registry available</strong><small>9 profiles loaded from frontend config</small></div><time>NOW</time></div><div class="activity-item"><span class="activity-dot green-dot"></span><div><strong>Approval-first policy</strong><small>External actions remain disabled</small></div><time>SAFE</time></div></div></section>
+        </div>
+      </section>
+
+      <section class="page" id="view-agents">
+        <div class="page-heading"><p class="eyebrow">NINE SPECIALISTS • ONE TEAM</p><h1>Agent <em>Army</em></h1><p class="muted">Nine distinct roles. One coordinated system. Agent cards are currently profile previews, not live AI processes.</p></div>
+        <div class="agent-grid full-agent-grid" id="allAgents"></div>
+      </section>
+
+      <section class="page" id="view-tasks">
+        <div class="page-heading"><p class="eyebrow">COMMAND AND CONTROL</p><h1>Task <em>Manager</em></h1><p class="muted">Create local demo tasks and assign them to an agent profile.</p></div>
+        <section class="panel create-task-panel"><form id="taskForm"><label for="taskTitle">TASK TITLE</label><div class="task-form-row"><input id="taskTitle" maxlength="100" placeholder="e.g. Research local AI hosting options" required><select id="taskAgent" aria-label="Assign agent"></select><button class="primary-btn" type="submit">＋ Add task</button></div></form></section>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">LOCAL TASK QUEUE</p><h3>All tasks</h3></div><span class="muted small" id="taskTotal">0 tasks</span></div><div id="taskList" class="task-list"></div></section>
+      </section>
+
+      <section class="page" id="view-projects"><div class="page-heading"><p class="eyebrow">WORKSPACES</p><h1>Project <em>Manager</em></h1><p class="muted">Project workspaces planned for the next build phase.</p></div><div class="project-grid"><article class="project-card"><span class="project-symbol cyan">DA</span><h3>Dain AI Solutions</h3><p>Agency operations, prospects, websites and client delivery.</p><span class="project-state">PLANNED</span></article><article class="project-card"><span class="project-symbol violet">AA</span><h3>AI Army Development</h3><p>Core operating system, dashboard, agents and integrations.</p><span class="project-state">IN BUILD</span></article><article class="project-card"><span class="project-symbol amber">DS</span><h3>Dar Son Wholesale</h3><p>Wholesale catalogue and customer ordering website.</p><span class="project-state">PLANNED</span></article></div></section>
+
+      <section class="page" id="view-inbox"><div class="page-heading"><p class="eyebrow">CONNECTED COMMUNICATIONS</p><h1>Universal <em>Inbox</em></h1><p class="muted">Email, WhatsApp and CRM sources will be connected after secure integration setup.</p></div><div class="panel empty-state tall"><span class="empty-icon">✉</span><strong>No inbox sources connected</strong><small>This preview does not read or send messages.</small></div></section>
+      <section class="page" id="view-knowledge"><div class="page-heading"><p class="eyebrow">MEMORY AND DOCUMENTATION</p><h1>Knowledge <em>Library</em></h1><p class="muted">Scoped memory, project notes and source-backed knowledge are planned for the core backend phase.</p></div><div class="panel empty-state tall"><span class="empty-icon">▧</span><strong>Knowledge system not connected</strong><small>No personal data is stored by this static preview.</small></div></section>
+      <section class="page" id="view-integrations"><div class="page-heading"><p class="eyebrow">APP CONNECTIONS</p><h1>System <em>Integrations</em></h1><p class="muted">Connections shown here are planned targets, not verified local app connections.</p></div><div class="integration-grid"><div class="integration-card"><b>GH</b><span><strong>GitHub</strong><small>Repository workflow</small></span><em>CONNECTED TO CHATGPT</em></div><div class="integration-card"><b>GM</b><span><strong>Gmail</strong><small>Inbox and drafts</small></span><em>PLANNED</em></div><div class="integration-card"><b>GC</b><span><strong>Google Calendar</strong><small>Scheduling</small></span><em>PLANNED</em></div><div class="integration-card"><b>WA</b><span><strong>WhatsApp Business</strong><small>Approved messaging</small></span><em>PLANNED</em></div><div class="integration-card"><b>HB</b><span><strong>HubSpot</strong><small>CRM workflow</small></span><em>PLANNED</em></div><div class="integration-card"><b>LI</b><span><strong>LinkedIn</strong><small>Professional research</small></span><em>PLANNED</em></div></div></section>
+      <section class="page" id="view-security"><div class="page-heading"><p class="eyebrow">GUARDRAILS</p><h1>Security & <em>Approvals</em></h1><p class="muted">Safety policies are displayed for visibility. Enforcement will be implemented in the backend before agents can execute tools.</p></div><div class="security-grid"><article class="panel"><h3>Approval required</h3><ul class="policy-list"><li>Sending email or WhatsApp messages</li><li>Publishing public content</li><li>Installing software</li><li>Deleting important files</li><li>Changing credentials or permissions</li><li>Purchases, transfers and live trading</li></ul></article><article class="panel"><h3>Current safeguards</h3><div class="guard-row"><span>External actions</span><b>BLOCKED IN PREVIEW</b></div><div class="guard-row"><span>Financial transactions</span><b>DENIED</b></div><div class="guard-row"><span>Credential storage</span><b>NOT CONFIGURED</b></div><div class="guard-row"><span>Emergency stop</span><b>BACKEND PENDING</b></div></article></div></section>
+      <section class="page" id="view-reports"><div class="page-heading"><p class="eyebrow">SYSTEM TELEMETRY</p><h1>Daily <em>Reports</em></h1><p class="muted">Live performance metrics will appear after the task engine and backend are implemented.</p></div><div class="panel empty-state tall"><span class="empty-icon">▥</span><strong>No runtime metrics yet</strong><small>We will not display fabricated performance data.</small></div></section>
+
+      <footer class="footer"><span>AI ARMY • PERSONAL OPERATING SYSTEM</span><span>FOUNDATION BUILD • <b>LOCAL PREVIEW</b></span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
