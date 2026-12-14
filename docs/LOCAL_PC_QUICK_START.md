@@ -1,34 +1,36 @@
 # AI Army — Local PC Quick Start
 
-## First run
+## One-file start (recommended)
 
-1. Download or clone this repository to a folder on your Windows 10/11 PC.
-2. Install Python 3.11 or newer and enable the Python Launcher (\`py\`).
-3. Double-click \`START_AI_ARMY.bat\`.
-4. The launcher creates a project-local \`.venv\`, installs backend requirements, starts the API and dashboard on loopback only, then opens the dashboard.
-5. Open **AI Core & Settings**. Paste one Groq key into Groq Key Slot 1 and choose **Save securely**. The app sends it to the local backend, which stores it through the Windows OS credential vault via Python keyring.
-6. Press **Test Groq**. A successful response confirms the local backend, saved credential, internet connection, model name and provider API are working together.
-7. Select Groq and Key 1 in MAXIMUS Chat and send a short test message. Repeat for Gemini if desired.
+1. Download the repository ZIP from GitHub and extract it.
+2. Open the extracted project root folder in VS Code.
+3. Install Python 3.11+ and make sure python works in the VS Code terminal.
+4. Select Terminal → New Terminal and run:
 
-## Stop
+```bash
+python main.py
+```
 
-Double-click \`STOP_AI_ARMY.bat\`. This stops the services started by the launcher.
+5. On first run, approve creation of .venv and installation of the pinned backend packages.
+6. The launcher starts the API and dashboard on 127.0.0.1 and opens the dashboard.
+7. Keep the terminal open. Press Ctrl+C in it to stop AI Army.
 
-## Local addresses and security
+## Alternative
 
-- Dashboard: \`http://127.0.0.1:5500\`
-- API: \`http://127.0.0.1:8000\`
-- Both servers bind to \`127.0.0.1\`; they are not exposed to the local Wi-Fi network.
-- The Vercel hosted preview is view-only for provider credentials and chat. Never paste secrets into the hosted preview.
-- API keys are not written to this repository, browser local storage, or the dashboard source.
-- Do not share screenshots that reveal API keys. The key input clears after a successful save.
-- The first setup requires internet to install Python packages and contact the selected provider.
-- The launcher is a local-browser milestone, not yet a packaged native desktop installer.
+Double-click START_AI_ARMY.bat to use the older Windows launcher. Use STOP_AI_ARMY.bat to stop services started by that launcher.
 
-## Troubleshooting
+## Configure AI
 
-- If Python is missing, install Python 3.11+ and enable the Python Launcher, then run the BAT file again.
-- If port 8000 or 5500 is already in use, close the other service/application using that port and retry.
-- Backend logs: \`data\\logs\\backend.err.log\` and \`data\\logs\\backend.out.log\`.
-- Dashboard logs: \`data\\logs\\dashboard.err.log\` and \`data\\logs\\dashboard.out.log\`.
-- If provider testing fails, verify the key in the provider dashboard, model availability, account limits and internet access. Never paste the key into chat or GitHub.
+Open AI Core & Settings in the local dashboard. Enter a Groq API key in Slot 1 and choose Save securely, then test the connection. The key is stored using the OS credential vault; it is not saved in GitHub, browser local storage, or chat. Never paste keys into ChatGPT or commit them.
+
+## Local addresses
+
+- Dashboard: http://127.0.0.1:5500
+- API health: http://127.0.0.1:8000/api/v1/health
+- Logs: data/logs/backend.log and data/logs/dashboard.log
+
+Both services bind to loopback only and are not exposed to the local Wi-Fi network.
+
+## Current limitations
+
+This milestone provides a one-file launcher for the existing dashboard/backend. The animated first-run setup wizard, preferred-name profile, automatic first-run scan, full software inventory, voice engine, complete agent orchestration, PC operator and native desktop installer are still under development. The PC scanner currently collects a limited read-only hardware/OS snapshot and does not read personal files.
