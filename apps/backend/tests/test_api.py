@@ -107,3 +107,19 @@ def test_resource_status_endpoint_returns_conservative_limits(monkeypatch):
 
     assert response.status_code == 200
     assert response.json() == expected
+
+def test_provider_key_storage_and_chat_routes(monkeypatch):
+    stored = {}
+    monkeypatch.setattr(main_module, 'save_provider_key', lambda provider, slot, key: stored.update({(provider, slot): key}))
+    monkeypatch.setattr(main_module, 'provider_status', lambda provider: {'provider': provider, 'configured': 1, 'slots': {'1': True, '2': False, '3': False, '4': False}})
+    monkeypatch.setattr(main_module, 'test_provider', lambda provider, model, slot: {'ok': True, 'message': 'test passed'})
+    monkeypatch.setattr(main_module, 'chat_completion', lambda provider, slot, model, message, agent_id: 'Hello from MAXIMUS')
+    with TestClient(app) as client:
+        saved = client.put('/api/v1/providers/groq/keys/1', json={'api_key': 'test-key-value-123'})
+        status_response = client.get('/api/v1/providers/groq/status')
+        tested = client.post('/api/v1/providers/groq/test', json={'model': 'llama-3.3-70b-versatile', 'slot': 1})
+        chatted = client.post('/api/v1/chat', json={'provider': 'groq', 'slot': 1, 'model': 'llama-3.3-70b-versatile', 'message': 'Hello', 'agent_id': 'maximus'})
+    assert saved.status_code == 200 and stored[('groq', 1)] == 'test-key-value-123'
+    assert status_response.json()['configured'] == 1
+    assert tested.json()['ok'] is True
+    assert chatted.json()['reply'] == 'Hello from MAXIMUS'
