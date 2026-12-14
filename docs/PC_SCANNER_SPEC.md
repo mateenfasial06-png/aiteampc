@@ -20,13 +20,14 @@ Create a read-only Windows capability inventory so AI Army can size workloads to
 5. Storage: fixed drive mount, total and free capacity; no file listing.
 6. Runtime: Python version and AI Army app version.
 7. Power: battery presence/percentage and AC status when available.
-8. Sensors: temperature only when a reliable supported sensor source exists; never infer or fabricate.
+8. Installed software: read standard Windows uninstall registry entries (name, version, publisher only), with a 500-entry cap; portable apps may be missing.
+9. Sensors: temperature only when a reliable supported sensor source exists; never infer or fabricate.
 
 ## Capability report
 Produce raw facts plus conservative recommendations for local model sizing and concurrency. The first release must label recommendations as estimates and must not run a benchmark automatically. Reserve operating-system memory and account for current load. A missing GPU or sensor reading must not be treated as zero.
 
 ## Output and retention
-Write a timestamped JSON report under the app's local data directory. Exclude usernames, serial numbers, MAC addresses, installed-app lists, and personal file paths. Keep only the latest report by default unless the user opts into history.
+Write a timestamped JSON report under the app's local data directory. Exclude usernames, serial numbers, MAC addresses, install paths, registry identifiers, and personal file paths. The optional software catalogue contains only application names, versions and publishers. Keep only the latest report by default unless the user opts into history.
 
 ## Acceptance criteria
 - No personal files are read.
