@@ -1,23 +1,24 @@
 # AI Army — Local PC Quick Start
 
-## One-file start (recommended)
+## One-time setup
 
-1. Download the repository ZIP from GitHub and extract it.
-2. Open the extracted project root folder in VS Code.
-3. Install Python 3.11+ and make sure python works in the VS Code terminal.
-4. Select Terminal → New Terminal and run:
+1. Download the complete ZIP from the repository and extract it.
+2. Open the extracted root folder (the folder containing main.py) in VS Code.
+3. Install Python 3.11+ and the Microsoft Python extension in VS Code.
+4. Open main.py. Use the Run Python File button, or press F5 and select “AI Army — Run main.py”.
+5. On first run, main.py creates the local .venv and installs:
+   - requirements.txt: backend packages and Windows speech output (pyttsx3).
+   - requirements-voice.txt: speech recognition packages (faster-whisper and sounddevice).
+6. Allow the install to finish. Do not close VS Code during installation.
+7. The app starts the local API and dashboard and opens the dashboard in your browser.
 
-```bash
-python main.py
-```
+## Every later launch
 
-5. On first run, approve creation of .venv and installation of the pinned backend packages.
-6. The launcher starts the API and dashboard on 127.0.0.1 and opens the dashboard.
-7. Keep the terminal open. Press Ctrl+C in it to stop AI Army.
+Open the same project folder and press F5 → “AI Army — Run main.py” (or Run Python File on main.py). Dependencies are checked using a local requirements fingerprint and are not reinstalled unless the files change.
 
-## Alternative
+## Voice notes
 
-Double-click START_AI_ARMY.bat to use the older Windows launcher. Use STOP_AI_ARMY.bat to stop services started by that launcher.
+The speech modules are installed by setup. A speech recognition model is a separate model file and may need downloading on first use; it is not bundled into the GitHub ZIP. Available Windows offline voices depend on the voices installed in Windows. The current dashboard does not yet expose the completed voice interaction workflow; voice runtime integration is still in development.
 
 ## Configure AI
 
@@ -29,8 +30,8 @@ Open AI Core & Settings in the local dashboard. Enter a Groq API key in Slot 1 a
 - API health: http://127.0.0.1:8000/api/v1/health
 - Logs: data/logs/backend.log and data/logs/dashboard.log
 
-Both services bind to loopback only and are not exposed to the local Wi-Fi network.
+Both services bind to 127.0.0.1 and are not exposed to the local Wi-Fi network.
 
 ## Current limitations
 
-This milestone provides a one-file launcher for the existing dashboard/backend. The animated first-run setup wizard, preferred-name profile, automatic first-run scan, full software inventory, voice engine, complete agent orchestration, PC operator and native desktop installer are still under development. The PC scanner currently collects a limited read-only hardware/OS snapshot and does not read personal files.
+This milestone provides one-file startup and dependency setup. The animated first-run wizard, preferred-name profile, automatic first-run PC scan, full software inventory, completed voice UI/agent voices, complete agent orchestration, PC operator and native desktop installer are still under development. The PC scanner currently collects a limited read-only hardware/OS snapshot and does not read personal files.
