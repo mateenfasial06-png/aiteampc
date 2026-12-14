@@ -89,7 +89,7 @@ function renderTasks(){
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
-function navigate(view){$$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();window.scrollTo({top:0,behavior:"smooth"})}
 async function refreshFromApi(){
  try{
   const [agentsData,tasksData]=await Promise.all([apiRequest("/agents"),apiRequest("/tasks")]);
@@ -192,3 +192,51 @@ applyAppearanceSettings();
 const refreshOriginal=refreshFromApi;
 refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus()};
 refreshFromApi();
+
+
+// Explicitly user-approved local memory. No automatic memory writes are performed.
+let editingMemoryId=null;
+function setMemoryFeedback(message,kind=""){
+ const el=$("#memoryFeedback");if(!el)return;el.textContent=message;el.className="provider-feedback"+(kind?" "+kind:"");
+}
+function resetMemoryForm(){
+ editingMemoryId=null;$("#memoryForm").reset();$("#memoryFormHeading").textContent="Save a note for your AI Army";$("#memorySaveButton").textContent="＋ Save memory";$("#memoryCancelEdit").hidden=true;
+}
+function renderMemories(items){
+ const root=$("#memoryList");if(!root)return;
+ if(!items.length){root.innerHTML='<div class="empty-state"><span class="empty-icon">▧</span><strong>No saved memories yet</strong><small>Add a note above when you want the agents to remember it.</small></div>';return}
+ root.innerHTML=items.map(m=>'<article class="memory-card"><div class="memory-card-top"><span class="memory-category">'+escapeHtml(m.category.toUpperCase())+'</span><span class="memory-scope">'+escapeHtml(m.agent_id==="all"?"ALL AGENTS":m.agent_id.toUpperCase())+'</span></div><p>'+escapeHtml(m.content)+'</p><div class="memory-card-bottom"><small>Updated '+escapeHtml(new Date(m.updated_at).toLocaleString())+'</small><div><button class="small-btn" type="button" data-edit-memory="'+escapeHtml(m.id)+'">Edit</button><button class="small-btn memory-delete" type="button" data-delete-memory="'+escapeHtml(m.id)+'">Delete</button></div></div></article>').join("");
+}
+async function loadMemories(){
+ if(!apiAvailable){setMemoryFeedback("Local backend is offline. Start AI Army on your PC first.","error");return}
+ try{const items=await apiRequest("/memories");renderMemories(items);setMemoryFeedback(items.length+" saved memory item(s) loaded from this PC.","success")}
+ catch(error){setMemoryFeedback("Could not load local memories. Check the backend.","error")}
+}
+$("#memoryForm").addEventListener("submit",async event=>{
+ event.preventDefault();if(!apiAvailable){setMemoryFeedback("Start the local PC app before saving memory.","error");return}
+ const payload={content:$("#memoryContent").value.trim(),category:$("#memoryCategory").value,agent_id:$("#memoryAgent").value};
+ if(!payload.content)return;
+ const button=$("#memorySaveButton");button.disabled=true;
+ try{
+  await apiRequest(editingMemoryId?"/memories/"+encodeURIComponent(editingMemoryId):"/memories",{method:editingMemoryId?"PATCH":"POST",body:JSON.stringify(payload)});
+  resetMemoryForm();await loadMemories();setMemoryFeedback("Memory saved locally. No external service received it.","success");
+ }catch(error){setMemoryFeedback("Memory was not saved. Check the note and local backend.","error")}
+ finally{button.disabled=false}
+});
+$("#memoryCancelEdit").addEventListener("click",resetMemoryForm);
+$("#refreshMemories").addEventListener("click",loadMemories);
+$("#memoryList").addEventListener("click",async event=>{
+ const edit=event.target.closest("[data-edit-memory]");
+ if(edit){
+  try{const items=await apiRequest("/memories");const item=items.find(x=>x.id===edit.dataset.editMemory);if(!item)return;
+   editingMemoryId=item.id;$("#memoryContent").value=item.content;$("#memoryCategory").value=item.category;$("#memoryAgent").value=item.agent_id;$("#memoryFormHeading").textContent="Edit approved memory";$("#memorySaveButton").textContent="Save changes";$("#memoryCancelEdit").hidden=false;$("#memoryContent").focus();
+  }catch{setMemoryFeedback("Could not open memory for editing.","error")}
+  return;
+ }
+ const del=event.target.closest("[data-delete-memory]");
+ if(del){
+  if(!window.confirm("Delete this saved memory from this PC?"))return;
+  try{await apiRequest("/memories/"+encodeURIComponent(del.dataset.deleteMemory),{method:"DELETE"});if(editingMemoryId===del.dataset.deleteMemory)resetMemoryForm();await loadMemories();setMemoryFeedback("Memory deleted from local storage.","success")}
+  catch{setMemoryFeedback("Could not delete this memory.","error")}
+ }
+});
