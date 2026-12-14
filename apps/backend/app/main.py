@@ -38,7 +38,7 @@ app.add_middleware(
         "http://localhost:8000",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "PUT"],
     allow_headers=["Content-Type"],
 )
 
