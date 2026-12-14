@@ -26,9 +26,10 @@ function normalizeTask(t){return{id:t.id,title:t.title,agent:t.agent_id||t.agent
 function agentCard(a){return `<article class="agent-card" style="--agent:${a.color||a.accent}"><div class="agent-head"><div class="agent-avatar">${a.initials||a.name.slice(0,2)}</div><div><div class="agent-name">${a.name}</div><div class="agent-role">${a.role}</div></div><span class="agent-state">PROFILE</span></div><p class="agent-desc">${a.desc||"Specialist agent profile. Live AI execution is not enabled yet."}</p></article>`}
 
 let selectedAgentId="maximus";
+const AGENT_SIGILS={maximus:"✦",falcon:"⌘",blaze:"ϟ",ares:"⌕",titan:"◈",axel:"⌬",hunter:"➶",nolan:"✧",orion:"◎"};
 function renderAgentDock(){
  const dock=$("#dockAgents");if(!dock)return;
- dock.innerHTML=AGENTS.map(a=>`<button type="button" class="dock-agent ${a.id===selectedAgentId?"selected":""}" data-agent-select="${escapeHtml(a.id)}" style="--agent:${escapeHtml(a.color||a.accent||"#54d7f5")}" aria-pressed="${a.id===selectedAgentId}" title="Open ${escapeHtml(a.name)}"><span class="dock-agent-mark">${escapeHtml(a.initials||a.name.slice(0,2))}</span><span class="dock-agent-name">${escapeHtml(a.name)}</span></button>`).join("");
+ dock.innerHTML=AGENTS.map(a=>`<button type="button" class="dock-agent ${a.id===selectedAgentId?"selected":""}" data-agent-select="${escapeHtml(a.id)}" style="--agent:${escapeHtml(a.color||a.accent||"#54d7f5")}" aria-pressed="${a.id===selectedAgentId}" title="Open ${escapeHtml(a.name)}"><span class="dock-agent-mark">${escapeHtml(AGENT_SIGILS[a.id]||a.initials||a.name.slice(0,2))}</span><span class="dock-agent-name">${escapeHtml(a.name)}</span></button>`).join("");
  const selected=AGENTS.find(a=>a.id===selectedAgentId)||AGENTS[0];
  $("#dockSelectedLabel").textContent=selected.name+" SELECTED";
 }
@@ -177,10 +178,15 @@ function applyAppearanceSettings(){
  document.querySelector('#themeSetting').value=theme;document.querySelector('#motionSetting').value=motion;document.querySelector('#densitySetting').value=density;
 }
 ['groq','gemini'].forEach(buildProviderSlots);
-document.addEventListener('click',function(event){const button=event.target.closest('[data-save-key]');if(button)saveProviderKey(button.dataset.saveKey,Number(button.dataset.slot),button)});
-document.querySelector('#testGroq').addEventListener('click',function(){testProvider('groq')});
-document.querySelector('#testGemini').addEventListener('click',function(){testProvider('gemini')});
-document.querySelector('#providerChatForm').addEventListener('submit',sendMaximusMessage);
+const isLocalDashboard=['localhost','127.0.0.1'].includes(window.location.hostname);
+if(!isLocalDashboard){
+ document.querySelectorAll('.key-slot input,.key-slot button,#testGroq,#testGemini,#providerChatInput,#providerChatSend').forEach(function(el){el.disabled=true});
+ document.querySelectorAll('.provider-feedback').forEach(function(el){el.textContent='Hosted preview only. API keys and chat are enabled only from localhost on your own PC.'});
+}
+document.addEventListener('click',function(event){const button=event.target.closest('[data-save-key]');if(button&&isLocalDashboard)saveProviderKey(button.dataset.saveKey,Number(button.dataset.slot),button)});
+document.querySelector('#testGroq').addEventListener('click',function(){if(isLocalDashboard)testProvider('groq')});
+document.querySelector('#testGemini').addEventListener('click',function(){if(isLocalDashboard)testProvider('gemini')});
+document.querySelector('#providerChatForm').addEventListener('submit',function(e){if(!isLocalDashboard){e.preventDefault();return}sendMaximusMessage(e)});
 [['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
 applyAppearanceSettings();
 const refreshOriginal=refreshFromApi;
