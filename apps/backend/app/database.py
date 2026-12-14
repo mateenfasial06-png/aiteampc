@@ -27,6 +27,18 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
         )
         connection.execute(
             """
+            CREATE TABLE IF NOT EXISTS memories (
+                id TEXT PRIMARY KEY,
+                content TEXT NOT NULL CHECK(length(content) BETWEEN 1 AND 2000),
+                category TEXT NOT NULL CHECK(category IN ('preference', 'project', 'goal', 'fact')),
+                agent_id TEXT NOT NULL DEFAULT 'all',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
             CREATE TABLE IF NOT EXISTS system_state (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL,
