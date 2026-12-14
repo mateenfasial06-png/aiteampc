@@ -52,18 +52,17 @@ def bootstrap_virtual_environment() -> None:
     marker = VENV / ".ai_army_requirements_sha256"
     if marker.exists() and marker.read_text(encoding="utf-8").strip() == requirements_hash:
         say("Project dependencies are already installed.")
-        return
+    else:
+        say("First setup or dependency changes detected.")
+        answer = input("Install the pinned AI Army packages in .venv? [Y/n]: ").strip().lower()
+        if answer not in ("", "y", "yes"):
+            raise SystemExit("Setup paused. Run python main.py again and approve package installation.")
 
-    say("First setup or dependency changes detected.")
-    answer = input("Install the pinned AI Army packages in .venv? [Y/n]: ").strip().lower()
-    if answer not in ("", "y", "yes"):
-        raise SystemExit("Setup paused. Run python main.py again and approve package installation.")
-
-    subprocess.run(
-        [str(python_exe), "-m", "pip", "install", "-r", str(REQUIREMENTS)],
-        cwd=ROOT, check=True,
-    )
-    marker.write_text(requirements_hash, encoding="utf-8")
+        subprocess.run(
+            [str(python_exe), "-m", "pip", "install", "-r", str(REQUIREMENTS)],
+            cwd=ROOT, check=True,
+        )
+        marker.write_text(requirements_hash, encoding="utf-8")
 
     env = os.environ.copy()
     env[BOOTSTRAPPED] = "1"
