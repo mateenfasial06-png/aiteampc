@@ -1,0 +1,4 @@
+# Optional/extra voice input stack.
+# faster-whisper downloads its speech model separately on first transcription.
+faster-whisper==1.1.1
+sounddevice==0.5.1
