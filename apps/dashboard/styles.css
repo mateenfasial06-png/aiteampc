@@ -7,3 +7,29 @@
 
 .pc-panel{margin-top:16px}.pc-actions{display:flex;align-items:center;gap:14px;margin-top:14px}.pc-actions .primary-btn{padding:10px 15px}.pc-result{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.pc-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pc-metrics>div{min-width:0;padding:10px;background:#0b1422;border:1px solid #223147;border-radius:8px}.pc-metrics small,.pc-metrics strong{display:block}.pc-metrics small{font:8px var(--mono);letter-spacing:.8px;color:var(--muted);margin-bottom:6px}.pc-metrics strong{font-size:10px;overflow-wrap:anywhere;color:#dce8f7}.pc-resource{margin-top:12px;padding:10px;border:1px solid #37516b;border-radius:8px;color:#b8d7e8;font-size:10px;line-height:1.6}.pc-actions button:disabled{opacity:.55;cursor:wait}
 @media(max-width:760px){.pc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.pc-actions{align-items:flex-start;flex-direction:column}}
+
+/* Lightweight bottom-centre AI team dock */
+.agent-dock{position:fixed;z-index:20;left:calc(50% + 124px);bottom:14px;transform:translateX(-50%);width:min(560px,calc(100vw - 290px));padding:9px 13px 10px;background:rgba(10,17,29,.94);border:1px solid #2a3b52;border-radius:16px;box-shadow:0 12px 38px #0008;backdrop-filter:blur(12px)}
+.dock-caption{display:flex;justify-content:space-between;align-items:center;margin:0 3px 8px;color:#71849e;font:8px var(--mono);letter-spacing:1.2px}
+#dockSelectedLabel{color:var(--cyan)}
+.dock-agents{display:flex;align-items:flex-end;justify-content:center;gap:clamp(4px,1.1vw,12px)}
+.dock-agent{--agent:var(--cyan);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:0;width:42px;padding:0;border:0;background:transparent;color:#8798ae;transition:transform .16s ease,color .16s ease}
+.dock-agent:hover{transform:translateY(-3px);color:#eaf4ff}
+.dock-agent-mark{width:29px;height:29px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--agent) 42%,#26364b);border-radius:10px;background:color-mix(in srgb,var(--agent) 13%,#101827);color:var(--agent);font:10px var(--mono);transition:width .18s,height .18s,box-shadow .18s,border-radius .18s}
+.dock-agent-name{font:7px var(--mono);letter-spacing:.25px;white-space:nowrap}
+.dock-agent.selected{width:57px;color:#fff}
+.dock-agent.selected .dock-agent-mark{width:43px;height:43px;border-radius:13px;font-size:13px;box-shadow:0 0 19px color-mix(in srgb,var(--agent) 35%,transparent);border-color:var(--agent)}
+.dock-agent.selected .dock-agent-name{color:var(--agent);font-size:8px}
+.dock-agent.selected:after{content:"";position:absolute;bottom:-6px;width:14px;height:2px;border-radius:3px;background:var(--agent);box-shadow:0 0 9px var(--agent)}
+.agent-chat-panel{display:none;position:fixed;z-index:19;right:24px;bottom:104px;width:min(360px,calc(100vw - 32px));background:#0e1828;border:1px solid #30445e;border-radius:15px;box-shadow:0 18px 55px #0009;overflow:hidden}
+.agent-chat-panel.open{display:block;animation:fade .18s ease}
+.chat-panel-head{display:flex;align-items:center;gap:11px;padding:14px;border-bottom:1px solid var(--line)}
+.chat-agent-mark{width:39px;height:39px;display:grid;place-items:center;border-radius:12px;background:#172b40;color:var(--cyan);font:12px var(--mono)}
+.chat-agent-meta{flex:1}.chat-agent-meta strong,.chat-agent-meta small{display:block}.chat-agent-meta strong{font-size:12px}.chat-agent-meta small{font-size:10px;color:var(--muted);margin-top:3px}
+.chat-close{width:28px;height:28px;border:1px solid var(--line);border-radius:8px;background:transparent;color:#aab8ca;font-size:18px}
+.chat-panel-body{padding:16px}.chat-panel-body>p{font-size:11px;line-height:1.7;color:#b8c6d8;margin:0 0 14px}
+.runtime-notice{display:grid;gap:6px;padding:12px;border:1px solid #5b4b2c;background:#211d16;border-radius:9px}
+.runtime-notice strong{font-size:10px;color:#f5c46b}.runtime-notice span{font-size:10px;line-height:1.6;color:#b8a98b}
+.chat-panel-footer{padding:10px 14px;border-top:1px solid var(--line);font:8px var(--mono);letter-spacing:.8px;color:#71849e}
+@media(max-width:760px){.agent-dock{left:50%;bottom:8px;width:calc(100vw - 18px);padding:8px 6px 9px;border-radius:13px}.dock-agents{gap:3px}.dock-agent{width:34px}.dock-agent-mark{width:25px;height:25px;border-radius:8px;font-size:9px}.dock-agent.selected{width:43px}.dock-agent.selected .dock-agent-mark{width:35px;height:35px}.dock-agent-name{font-size:6px;letter-spacing:0}.dock-agent.selected .dock-agent-name{font-size:7px}.agent-chat-panel{right:9px;bottom:100px}.footer{padding-bottom:95px}}
+@media(prefers-reduced-motion:reduce){.dock-agent,.dock-agent-mark{transition:none}.agent-chat-panel.open{animation:none}}
