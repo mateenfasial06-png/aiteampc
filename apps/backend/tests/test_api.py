@@ -123,3 +123,34 @@ def test_provider_key_storage_and_chat_routes(monkeypatch):
     assert status_response.json()['configured'] == 1
     assert tested.json()['ok'] is True
     assert chatted.json()['reply'] == 'Hello from MAXIMUS'
+
+
+def test_memory_requires_explicit_create_and_supports_update_delete():
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/memories",
+            json={"content": "Prefers Roman English replies", "category": "preference", "agent_id": "all"},
+        )
+        assert created.status_code == 201
+        memory = created.json()
+        assert memory["content"] == "Prefers Roman English replies"
+        assert client.get("/api/v1/memories").json()[0]["id"] == memory["id"]
+
+        updated = client.patch(
+            f"/api/v1/memories/{memory['id']}",
+            json={"content": "Prefers concise Roman English replies", "category": "preference", "agent_id": "maximus"},
+        )
+        assert updated.status_code == 200
+        assert updated.json()["agent_id"] == "maximus"
+
+        deleted = client.delete(f"/api/v1/memories/{memory['id']}")
+        assert deleted.status_code == 204
+        assert client.get("/api/v1/memories").json() == []
+
+
+def test_memory_rejects_unknown_agent_and_credentials():
+    with TestClient(app) as client:
+        unknown = client.post("/api/v1/memories", json={"content": "hello", "agent_id": "unknown"})
+        secret = client.post("/api/v1/memories", json={"content": "password: do-not-save"})
+    assert unknown.status_code == 422
+    assert secret.status_code == 422
