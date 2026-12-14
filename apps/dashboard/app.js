@@ -141,3 +141,48 @@ $("#chatClose").addEventListener("click",()=>$("#agentChatPanel").classList.remo
 $$(".nav-item").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
 renderAgentDock();
 refreshFromApi();
+
+
+// AI provider controls. API secrets are only sent to the local backend; never saved in browser storage.
+function buildProviderSlots(provider){
+ const root=document.querySelector('#'+provider+'KeySlots'); if(!root)return;
+ root.innerHTML=[1,2,3,4].map(function(n){return '<div class="key-slot"><label>'+provider.toUpperCase()+' KEY SLOT '+n+'</label><input id="'+provider+'Key'+n+'" type="password" autocomplete="new-password" placeholder="Paste API key"><button type="button" data-save-key="'+provider+'" data-slot="'+n+'">Save securely</button><span class="slot-status" id="'+provider+'SlotStatus'+n+'">NOT SET</span></div>'}).join('');
+}
+async function loadProviderStatus(){
+ for(const provider of ['groq','gemini']){
+  try{const data=await apiRequest('/providers/'+provider+'/status');const state=document.querySelector('#'+provider+'State');state.textContent=data.configured+' / 4 KEYS';state.classList.toggle('connected',data.configured>0);
+   for(let n=1;n<=4;n++){const el=document.querySelector('#'+provider+'SlotStatus'+n);if(el)el.textContent=data.slots[String(n)]?'SECURELY SAVED':'NOT SET'}
+   if(data.configured&&provider==='groq')document.querySelector('#providerSummary').textContent='GROQ READY';
+   else if(data.configured&&provider==='gemini'&&document.querySelector('#providerSummary').textContent==='NOT CONNECTED')document.querySelector('#providerSummary').textContent='GEMINI READY';
+  }catch(error){const state=document.querySelector('#'+provider+'State');if(state)state.textContent='LOCAL BACKEND OFFLINE'}
+ }
+}
+async function saveProviderKey(provider,slot,button){
+ const input=document.querySelector('#'+provider+'Key'+slot),value=input.value.trim();if(!value){showToast('Paste an API key first.');return}button.disabled=true;
+ try{await apiRequest('/providers/'+provider+'/keys/'+slot,{method:'PUT',body:JSON.stringify({api_key:value})});input.value='';showToast('Key saved to OS credential storage.');await loadProviderStatus()}catch(error){showToast('Could not save key. Start the local backend and check secure storage.')}finally{button.disabled=false}
+}
+async function testProvider(provider){
+ const model=document.querySelector(provider==='groq'?'#groqModel':'#geminiModel').value,feedback=document.querySelector('#'+provider+'Feedback');feedback.textContent='Testing provider connection…';feedback.className='provider-feedback';
+ try{const result=await apiRequest('/providers/'+provider+'/test',{method:'POST',body:JSON.stringify({model:model,slot:1})});feedback.textContent='CONNECTED • '+result.message;feedback.className='provider-feedback success';document.querySelector('#providerSummary').textContent=provider.toUpperCase()+' READY';document.querySelector('#runtimeSummary').textContent='LOCAL API CONNECTED'}catch(error){feedback.textContent='Test failed. Check key slot 1, model availability and internet.';feedback.className='provider-feedback error'}
+}
+function addChatBubble(role,message){const root=document.querySelector('#chatTranscript');const welcome=root.querySelector('.chat-welcome');if(welcome)welcome.remove();const bubble=document.createElement('div');bubble.className='chat-bubble '+role;bubble.textContent=message;root.appendChild(bubble);root.scrollTop=root.scrollHeight;return bubble}
+async function sendMaximusMessage(event){
+ event.preventDefault();const input=document.querySelector('#providerChatInput'),send=document.querySelector('#providerChatSend'),message=input.value.trim();if(!message)return;
+ const provider=document.querySelector('#chatProvider').value,slot=Number(document.querySelector('#chatSlot').value),model=document.querySelector(provider==='groq'?'#groqModel':'#geminiModel').value;
+ addChatBubble('user',message);input.value='';send.disabled=true;const pending=addChatBubble('assistant','MAXIMUS is thinking…');
+ try{const result=await apiRequest('/chat',{method:'POST',body:JSON.stringify({provider:provider,slot:slot,model:model,message:message,agent_id:selectedAgentId})});pending.textContent=result.reply;document.querySelector('#runtimeSummary').textContent='AI RESPONSE RECEIVED'}catch(error){pending.textContent='Could not reach AI provider. Confirm local backend, saved key slot and model.'}finally{send.disabled=false;input.focus()}
+}
+function applyAppearanceSettings(){
+ const theme=localStorage.getItem('ai-army-theme')||'cinematic',motion=localStorage.getItem('ai-army-motion')||'full',density=localStorage.getItem('ai-army-density')||'comfortable';document.body.dataset.theme=theme;document.body.dataset.motion=motion;document.body.dataset.density=density;
+ document.querySelector('#themeSetting').value=theme;document.querySelector('#motionSetting').value=motion;document.querySelector('#densitySetting').value=density;
+}
+['groq','gemini'].forEach(buildProviderSlots);
+document.addEventListener('click',function(event){const button=event.target.closest('[data-save-key]');if(button)saveProviderKey(button.dataset.saveKey,Number(button.dataset.slot),button)});
+document.querySelector('#testGroq').addEventListener('click',function(){testProvider('groq')});
+document.querySelector('#testGemini').addEventListener('click',function(){testProvider('gemini')});
+document.querySelector('#providerChatForm').addEventListener('submit',sendMaximusMessage);
+[['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
+applyAppearanceSettings();
+const refreshOriginal=refreshFromApi;
+refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus()};
+refreshFromApi();
