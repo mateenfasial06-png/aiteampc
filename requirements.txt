@@ -1,0 +1,3 @@
+# Core AI Army dependencies (backend + Windows speech output)
+-r apps/backend/requirements.txt
+pyttsx3==2.99
