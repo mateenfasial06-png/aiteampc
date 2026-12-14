@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 import socket
 import subprocess
@@ -47,19 +48,22 @@ def bootstrap_virtual_environment() -> None:
         say("First launch: creating the project-only Python environment (.venv).")
         subprocess.run([sys.executable, "-m", "venv", str(VENV)], check=True)
 
-    say("Checking project dependencies.")
-    answer = input("Install/update pinned AI Army packages in .venv? [Y/n]: ").strip().lower()
+    requirements_hash = hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest()
+    marker = VENV / ".ai_army_requirements_sha256"
+    if marker.exists() and marker.read_text(encoding="utf-8").strip() == requirements_hash:
+        say("Project dependencies are already installed.")
+        return
+
+    say("First setup or dependency changes detected.")
+    answer = input("Install the pinned AI Army packages in .venv? [Y/n]: ").strip().lower()
     if answer not in ("", "y", "yes"):
         raise SystemExit("Setup paused. Run python main.py again and approve package installation.")
 
     subprocess.run(
-        [str(python_exe), "-m", "pip", "install", "--upgrade", "pip"],
-        cwd=ROOT, check=True,
-    )
-    subprocess.run(
         [str(python_exe), "-m", "pip", "install", "-r", str(REQUIREMENTS)],
         cwd=ROOT, check=True,
     )
+    marker.write_text(requirements_hash, encoding="utf-8")
 
     env = os.environ.copy()
     env[BOOTSTRAPPED] = "1"
