@@ -24,7 +24,26 @@ async function apiRequest(path,options={}){
 }
 function normalizeTask(t){return{id:t.id,title:t.title,agent:t.agent_id||t.agent,done:t.status==="completed"||t.done,created:t.created_at||t.created}}
 function agentCard(a){return `<article class="agent-card" style="--agent:${a.color||a.accent}"><div class="agent-head"><div class="agent-avatar">${a.initials||a.name.slice(0,2)}</div><div><div class="agent-name">${a.name}</div><div class="agent-role">${a.role}</div></div><span class="agent-state">PROFILE</span></div><p class="agent-desc">${a.desc||"Specialist agent profile. Live AI execution is not enabled yet."}</p></article>`}
-function renderAgents(){$("#overviewAgents").innerHTML=AGENTS.slice(0,6).map(agentCard).join("");$("#allAgents").innerHTML=AGENTS.map(agentCard).join("");$("#taskAgent").innerHTML=AGENTS.map(a=>`<option value="${a.id}">${a.name}</option>`).join("")}
+
+let selectedAgentId="maximus";
+function renderAgentDock(){
+ const dock=$("#dockAgents");if(!dock)return;
+ dock.innerHTML=AGENTS.map(a=>`<button type="button" class="dock-agent ${a.id===selectedAgentId?"selected":""}" data-agent-select="${escapeHtml(a.id)}" style="--agent:${escapeHtml(a.color||a.accent||"#54d7f5")}" aria-pressed="${a.id===selectedAgentId}" title="Open ${escapeHtml(a.name)}"><span class="dock-agent-mark">${escapeHtml(a.initials||a.name.slice(0,2))}</span><span class="dock-agent-name">${escapeHtml(a.name)}</span></button>`).join("");
+ const selected=AGENTS.find(a=>a.id===selectedAgentId)||AGENTS[0];
+ $("#dockSelectedLabel").textContent=selected.name+" SELECTED";
+}
+function openAgentPanel(id){
+ const a=AGENTS.find(x=>x.id===id);if(!a)return;
+ selectedAgentId=id;renderAgentDock();
+ $("#chatAgentMark").textContent=a.initials||a.name.slice(0,2);
+ $("#chatAgentMark").style.color=a.color||a.accent||"var(--cyan)";
+ $("#chatAgentName").textContent=a.name;
+ $("#chatAgentRole").textContent=a.role;
+ $("#chatAgentDescription").textContent=a.desc||"Specialist agent profile.";
+ $("#agentChatPanel").classList.add("open");
+}
+
+function renderAgents(){$("#overviewAgents").innerHTML=AGENTS.slice(0,6).map(agentCard).join("");$("#allAgents").innerHTML=AGENTS.map(agentCard).join("");$("#taskAgent").innerHTML=AGENTS.map(a=>`<option value="${a.id}">${a.name}</option>`).join("");renderAgentDock()}
 
 function renderPcReport(report){
  const target=$("#pcScanResult");if(!target)return;
@@ -86,7 +105,7 @@ async function refreshFromApi(){
  renderAgents();renderTasks();
 }
 document.addEventListener("click",async e=>{
- const nav=e.target.closest("[data-view]");if(nav){navigate(nav.dataset.view);return}
+ const agent=e.target.closest("[data-agent-select]");if(agent){openAgentPanel(agent.dataset.agentSelect);return}\n const nav=e.target.closest("[data-view]");if(nav){navigate(nav.dataset.view);return}
  const go=e.target.closest("[data-go]");if(go){navigate(go.dataset.go);return}
  const complete=e.target.closest("[data-complete]");if(complete){
   const task=tasks.find(x=>x.id===complete.dataset.complete);if(!task)return;
@@ -116,6 +135,6 @@ $("#taskForm").addEventListener("submit",async e=>{
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
 $("#runPcScan").addEventListener("click",runPcScan);
 $("#refreshResources").addEventListener("click",refreshResources);
-$("#commanderButton").addEventListener("click",()=>showToast("MAXIMUS chat will be connected in a later milestone."));
+$("#commanderButton").addEventListener("click",()=>openAgentPanel("maximus"));\n$("#chatClose").addEventListener("click",()=>$("#agentChatPanel").classList.remove("open"));
 $$(".nav-item").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
-refreshFromApi();
+renderAgentDock();\nrefreshFromApi();
