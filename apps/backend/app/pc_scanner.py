@@ -47,7 +47,7 @@ def _safe_round(value: Any, digits: int = 1) -> float | None:
 
 
 def _windows_inventory() -> dict[str, Any]:
-    # Fixed CIM query; no personal directories, serial numbers, or installed-app data.
+    # Fixed CIM query; no personal directories, serial numbers, or file contents.
     script = (
         "$ErrorActionPreference='SilentlyContinue'; "
         "$os=Get-CimInstance Win32_OperatingSystem | "
