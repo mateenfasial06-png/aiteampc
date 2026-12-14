@@ -13,7 +13,8 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
-REQUIREMENTS = ROOT / "apps" / "backend" / "requirements.txt"
+REQUIREMENTS = ROOT / "requirements.txt"
+VOICE_REQUIREMENTS = ROOT / "requirements-voice.txt"
 BACKEND_URL = "http://127.0.0.1:8000"
 DASHBOARD_URL = "http://127.0.0.1:5500"
 DATA_DIR = ROOT / "data"
@@ -48,7 +49,12 @@ def bootstrap_virtual_environment() -> None:
         say("First launch: creating the project-only Python environment (.venv).")
         subprocess.run([sys.executable, "-m", "venv", str(VENV)], check=True)
 
-    requirements_hash = hashlib.sha256(REQUIREMENTS.read_bytes()).hexdigest()
+    if not REQUIREMENTS.is_file() or not VOICE_REQUIREMENTS.is_file():
+        raise SystemExit("Required dependency files are missing. Re-download the complete GitHub project ZIP.")
+
+    requirements_hash = hashlib.sha256(
+        REQUIREMENTS.read_bytes() + b"\\0" + VOICE_REQUIREMENTS.read_bytes()
+    ).hexdigest()
     marker = VENV / ".ai_army_requirements_sha256"
     if marker.exists() and marker.read_text(encoding="utf-8").strip() == requirements_hash:
         say("Project dependencies are already installed.")
@@ -60,6 +66,11 @@ def bootstrap_virtual_environment() -> None:
 
         subprocess.run(
             [str(python_exe), "-m", "pip", "install", "-r", str(REQUIREMENTS)],
+            cwd=ROOT, check=True,
+        )
+        say("Installing voice input modules (speech recognition dependencies).")
+        subprocess.run(
+            [str(python_exe), "-m", "pip", "install", "-r", str(VOICE_REQUIREMENTS)],
             cwd=ROOT, check=True,
         )
         marker.write_text(requirements_hash, encoding="utf-8")
@@ -153,6 +164,9 @@ def open_local_services() -> None:
 def main() -> None:
     ensure_python()
     bootstrap_virtual_environment()
+    if "--setup-only" in sys.argv:
+        say("Core and voice dependencies are installed. Run main.py again to launch AI Army.")
+        return
     open_local_services()
 
 
