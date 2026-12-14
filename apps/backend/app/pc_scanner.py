@@ -65,12 +65,55 @@ def _windows_inventory() -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _installed_software_inventory(limit: int = 500) -> list[dict[str, str | None]]:
+    """Read standard Windows uninstall entries only; never read install paths or file contents."""
+    if os.name != "nt":
+        return []
+    try:
+        import winreg
+    except ImportError:
+        return []
+    locations = (
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+    )
+    found: dict[str, dict[str, str | None]] = {}
+    for root, path in locations:
+        try:
+            with winreg.OpenKey(root, path, 0, winreg.KEY_READ) as parent:
+                count = winreg.QueryInfoKey(parent)[0]
+                for index in range(count):
+                    try:
+                        child_name = winreg.EnumKey(parent, index)
+                        with winreg.OpenKey(parent, child_name, 0, winreg.KEY_READ) as child:
+                            def value(name: str) -> str | None:
+                                try:
+                                    return str(winreg.QueryValueEx(child, name)[0]).strip() or None
+                                except OSError:
+                                    return None
+                            name = value("DisplayName")
+                            if not name or value("SystemComponent") == "1":
+                                continue
+                            found[name.casefold()] = {
+                                "name": name[:240],
+                                "version": (value("DisplayVersion") or "")[:80] or None,
+                                "publisher": (value("Publisher") or "")[:180] or None,
+                            }
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return sorted(found.values(), key=lambda item: (item["name"] or "").casefold())[:limit]
+
+
 def scan_pc() -> dict[str, Any]:
     """Return a read-only, local hardware capability snapshot."""
     now = datetime.now(timezone.utc).isoformat()
     win = _windows_inventory() if os.name == "nt" else {}
     os_info = win.get("OS") or {}
     cpu_info = win.get("CPU") or {}
+    software = _installed_software_inventory()
 
     memory = None
     cpu_percent = None
@@ -131,7 +174,7 @@ def scan_pc() -> dict[str, Any]:
 
     return {
         "scanned_at": now,
-        "consent_scope": "read-only hardware and operating-system inventory",
+        "consent_scope": "read-only hardware, operating-system and installed-software inventory",
         "network_upload": False,
         "personal_files_scanned": False,
         "stress_test_run": False,
@@ -155,6 +198,14 @@ def scan_pc() -> dict[str, Any]:
         "memory": memory,
         "gpus": gpus,
         "storage": drives,
+        "software_inventory": {
+            "source": "Windows uninstall registry entries",
+            "complete": False,
+            "count": len(software),
+            "limit": 500,
+            "items": software,
+            "note": "Portable or per-user applications may not be registered by Windows.",
+        },
         "power": battery,
         "sensors": {
             "temperature_celsius": None,
@@ -162,6 +213,7 @@ def scan_pc() -> dict[str, Any]:
         },
         "availability_notes": [
             "GPU memory values from Windows may be incomplete.",
+            "Installed-software inventory uses Windows uninstall registry entries and may omit portable apps.",
             "Temperature telemetry is not collected in this first scanner version.",
             "A null field means unavailable, not zero.",
         ],
