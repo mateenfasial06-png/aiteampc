@@ -34,4 +34,4 @@ Both services bind to 127.0.0.1 and are not exposed to the local Wi-Fi network.
 
 ## Current limitations
 
-This milestone provides one-file startup and dependency setup. The animated first-run wizard, preferred-name profile, automatic first-run PC scan, full software inventory, completed voice UI/agent voices, complete agent orchestration, PC operator and native desktop installer are still under development. The PC scanner currently collects a limited read-only hardware/OS snapshot and does not read personal files.
+This milestone provides one-file startup and dependency setup. The animated first-run wizard, preferred-name profile, automatic first-run PC scan, full software inventory, completed voice UI/agent voices, complete agent orchestration, PC operator and native desktop installer are still under development. The PC scanner collects a read-only hardware/OS snapshot plus up to 500 registered Windows applications (name, version and publisher only). Portable apps may be missed. It does not read personal files.
