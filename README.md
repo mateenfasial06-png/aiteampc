@@ -1,42 +1,54 @@
 # AI Army
 
-A hardware-aware personal AI operating system for Windows 10, designed around nine coordinated male assistant profiles.
+A local-first personal AI operating system for Windows, built around nine coordinated specialist profiles.
 
-## Current project status
+## Run with one file
 
-The repository contains:
-- Approved master requirements and nine-agent registry.
-- Responsive Hybrid Dark dashboard frontend preview.
-- Local demo task interactions in the browser session.
-- FastAPI backend foundation with SQLite task persistence, agent registry endpoint, health endpoint, and fail-closed emergency-stop state.
-- Initial permissions policy and phased build roadmap.
+1. Download the repository ZIP from GitHub and extract it, or clone the repository.
+2. Open the extracted project root folder in VS Code.
+3. Install Python 3.11+ on Windows and ensure the python command works in the VS Code terminal.
+4. Open Terminal → New Terminal and run:
 
-The AI agents, model runtime, persistent memory, PC automation, voice, and third-party integrations are not yet implemented.
+```bash
+python main.py
+```
 
-## Start here
+5. On first run, approve creation of the project-local .venv and installation of pinned Python packages.
+6. AI Army starts its API and dashboard on loopback only, then opens the local dashboard in your browser.
+7. Keep the terminal open while using the app. Press Ctrl+C in that terminal to stop both services.
 
-- [Master requirements](AI_ARMY_MASTER_REQUIREMENTS.md)
-- [Build roadmap](docs/BUILD_ROADMAP.md)
-- [Dashboard preview](apps/dashboard/index.html)
-- [Backend setup](apps/backend/README.md)
-- [Agent registry](config/agent_registry.yaml)
-- [Permissions policy](config/permissions.yaml)
+The old START_AI_ARMY.bat / STOP_AI_ARMY.bat launchers remain available as an alternative.
 
-## Safety
+## Current implementation
+
+- Responsive Hybrid Dark dashboard with nine agent profiles and an interactive agent dock.
+- Local FastAPI backend and SQLite task/memory storage.
+- Explicit user-managed memory notes, scoped by agent.
+- Groq/Gemini provider key slots stored through the operating system credential vault via Python keyring.
+- User-triggered, read-only hardware/OS scanner and conservative resource estimates.
+- Local-only API and dashboard servers; no LAN exposure.
+- Provider/chat settings are disabled on hosted preview; configure secrets only in the local app.
+
+## Important status boundaries
+
+The one-file launcher is implemented, but this repository is still an early foundation release. The animated first-run setup wizard, saved preferred-name profile, automatic first-run scan flow, live voice/STT/TTS, full nine-agent orchestration, safe PC operator, and native desktop installer are not yet complete. Agent cards are profiles, not nine running model processes.
+
+The existing scanner currently reports hardware/OS basics and disk capacity. It does not yet inventory every installed application, audio device, monitor, driver, or startup item. It does not read personal files, passwords, browser cookies, or private documents.
+
+## Security
 
 - Never commit API keys, passwords, OTPs, private keys, or access tokens.
-- Backend binds to loopback only until authentication is implemented.
-- External messages, public publishing, software installation, destructive file operations, and financial actions require explicit user approval.
+- Groq/Gemini keys should be entered only into the local app and stored in the OS credential vault.
+- Backend binds to 127.0.0.1 only. Do not expose it to your Wi-Fi network or internet.
+- External messages, public publishing, software installation, destructive file operations, system changes, and financial actions require explicit user approval.
 - The finance agent is analysis-only; it must not place trades or move funds.
 - Automation defaults to disabled; emergency stop defaults to active.
 
-## Development sequence
+## Troubleshooting
 
-1. Complete backend and dashboard foundation.
-2. Audit the target PC hardware and Windows build.
-3. Select and benchmark a compatible local model/runtime.
-4. Implement orchestration, scoped memory, and agent capabilities.
-5. Add approved integrations, voice, scheduling, monitoring, and backups.
-6. Test security, resource use, recovery, and Windows operation.
+- If package installation fails, check internet access and the terminal output.
+- If port 8000 or 5500 is occupied, close the other app using it and rerun. AI Army will not kill an unrelated process.
+- Local logs are written to data/logs/backend.log and data/logs/dashboard.log.
+- The .venv, local database, scan reports, logs and .env are excluded from Git by .gitignore.
 
-See the master requirements and [build roadmap](docs/BUILD_ROADMAP.md) for scope and acceptance criteria.
+See the master requirements, build roadmap, final product blueprint, and local quick start.
