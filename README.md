@@ -1,57 +1,40 @@
 # AI Army
 
-A local-first personal AI operating system for Windows, built around nine coordinated specialist profiles.
+A local-first personal AI workspace for Windows, with nine specialist agent profiles.
 
-## Run with one file
+## Start
 
-1. Download the repository ZIP from GitHub and extract it, or clone the repository.
-2. Open the extracted project root folder in VS Code.
-3. Install Python 3.11+ on Windows and ensure the python command works in the VS Code terminal.
-4. Open Terminal → New Terminal and run:
+1. Download and extract the project ZIP.
+2. Open the extracted folder in VS Code.
+3. Install Python 3.11+.
+4. Open the VS Code terminal and run:
 
 ```bash
 python main.py
 ```
 
-5. On first run, main.py creates .venv and installs requirements.txt plus requirements-voice.txt (including voice input/output modules).
-6. In VS Code, choose Run and Debug → “AI Army — Run main.py”, or right-click main.py and choose Run Python File.
-7. AI Army starts its API and dashboard on loopback only, then opens the local dashboard in your browser.
-8. Keep the terminal open while using the app. Press Ctrl+C in that terminal to stop both services.
+On first launch, the single launcher creates a private `.venv`, installs the packages listed in the one root `requirements.txt`, starts the local API and dashboard, and opens the dashboard. Keep the terminal open while using AI Army; press Ctrl+C to stop it. Later launches reuse the installed environment.
 
-Dependency files: root requirements.txt installs the backend and Windows speech output; requirements-voice.txt installs speech input dependencies. VS Code launch configuration is in .vscode/launch.json. The optional VS Code setup task is in .vscode/tasks.json.
+## Included foundation
 
-The old START_AI_ARMY.bat / STOP_AI_ARMY.bat launchers remain available as an alternative.
-
-## Current implementation
-
-- Responsive Hybrid Dark dashboard with nine agent profiles and an interactive agent dock.
+- Responsive dashboard with nine agent profiles and quick-access dock.
 - Local FastAPI backend and SQLite task/memory storage.
-- Explicit user-managed memory notes, scoped by agent.
-- Groq/Gemini provider key slots stored through the operating system credential vault via Python keyring.
-- User-triggered, read-only hardware/OS scanner, registered Windows software catalogue (names/versions/publishers), and conservative resource estimates.
-- Local-only API and dashboard servers; no LAN exposure.
-- Provider/chat settings are disabled on hosted preview; configure secrets only in the local app.
+- User-managed memory notes, optionally scoped to an agent.
+- Groq/Gemini key slots stored in the operating system credential vault.
+- Read-only PC hardware/OS scan and registered Windows application inventory.
+- Conservative resource estimates and local-only services.
 
-## Important status boundaries
+## Current limitations
 
-The one-file launcher is implemented, but this repository is still an early foundation release. The animated first-run setup wizard, saved preferred-name profile, automatic first-run scan flow, live voice/STT/TTS, full nine-agent orchestration, safe PC operator, and native desktop installer are not yet complete. Agent cards are profiles, not nine running model processes.
+This is an early foundation release, not the completed autonomous AI operating system. The first-run profile wizard, automatic first-run scan flow, live voice interface, complete nine-agent orchestration, PC operator, and native desktop installer are not yet implemented. Agent cards are profiles, not nine independent running models.
 
-The scanner reports hardware/OS basics, disk capacity, and up to 500 registered Windows applications (name/version/publisher only). It may miss portable apps and does not inventory every driver, audio device, monitor, or startup item. It does not read personal files, passwords, browser cookies, or private documents.
+The scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). Portable apps may be missed. It does not read personal documents, passwords, browser cookies, or private files.
 
 ## Security
 
-- Never commit API keys, passwords, OTPs, private keys, or access tokens.
-- Groq/Gemini keys should be entered only into the local app and stored in the OS credential vault.
-- Backend binds to 127.0.0.1 only. Do not expose it to your Wi-Fi network or internet.
-- External messages, public publishing, software installation, destructive file operations, system changes, and financial actions require explicit user approval.
-- The finance agent is analysis-only; it must not place trades or move funds.
-- Automation defaults to disabled; emergency stop defaults to active.
+- Enter provider keys only in the local dashboard. Keys are stored via the OS credential vault and must never be committed to GitHub or pasted into chat.
+- The API and dashboard bind to 127.0.0.1 only; do not expose them to your LAN or internet.
+- External messages, public publishing, software installation, destructive file operations, system changes, and financial actions require explicit approval.
+- The finance profile is analysis-only. Automation defaults to disabled and emergency stop defaults to active.
 
-## Troubleshooting
-
-- If package installation fails, check internet access and the terminal output.
-- If port 8000 or 5500 is occupied, close the other app using it and rerun. AI Army will not kill an unrelated process.
-- Local logs are written to data/logs/backend.log and data/logs/dashboard.log.
-- The .venv, local database, scan reports, logs and .env are excluded from Git by .gitignore.
-
-See the master requirements, build roadmap, final product blueprint, and local quick start.
+See `AI_ARMY_MASTER_REQUIREMENTS.md` and `docs/` for the product plan and technical notes.
