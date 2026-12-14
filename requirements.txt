@@ -1,4 +1,7 @@
-# Core AI Army dependencies (backend + Windows speech output)
--r apps/backend/requirements.txt
-pyttsx3==2.99
-debugpy==1.8.13
+# AI Army runtime dependencies
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+pydantic==2.11.4
+PyYAML==6.0.2
+psutil==6.1.1
+keyring==25.6.0
