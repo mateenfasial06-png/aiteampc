@@ -5,6 +5,8 @@ import json
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Response, status
+from pydantic import BaseModel, Field
+from .providers import provider_status, save_provider_key, test_provider, chat_completion
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -169,6 +171,61 @@ def emergency_stop() -> dict[str, bool | str]:
     state = activate_emergency_stop()
     return {"message": "Emergency stop activated.", **state}
 
+
+
+class ProviderKeyPayload(BaseModel):
+    api_key: str = Field(min_length=12, max_length=512)
+
+class ProviderTestPayload(BaseModel):
+    model: str = Field(min_length=2, max_length=100)
+    slot: int = Field(default=1, ge=1, le=4)
+
+class ChatPayload(BaseModel):
+    provider: str
+    slot: int = Field(default=1, ge=1, le=4)
+    model: str = Field(min_length=2, max_length=100)
+    message: str = Field(min_length=1, max_length=2000)
+    agent_id: str = Field(default='maximus', min_length=2, max_length=40)
+
+@app.get("/api/v1/providers/{provider}/status", tags=["providers"])
+def get_provider_status(provider: str) -> dict:
+    try:
+        return provider_status(provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+@app.put("/api/v1/providers/{provider}/keys/{slot}", tags=["providers"])
+def put_provider_key(provider: str, slot: int, payload: ProviderKeyPayload) -> dict:
+    if slot not in range(1, 5):
+        raise HTTPException(status_code=422, detail="Key slot must be 1-4.")
+    try:
+        save_provider_key(provider, slot, payload.api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="OS secure credential storage is unavailable.") from exc
+    return {"saved": True, "slot": slot}
+
+@app.post("/api/v1/providers/{provider}/test", tags=["providers"])
+def post_provider_test(provider: str, payload: ProviderTestPayload) -> dict:
+    try:
+        return test_provider(provider, payload.model, payload.slot)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Provider test failed. Check key, model and network.") from exc
+
+@app.post("/api/v1/chat", tags=["chat"])
+def post_chat(payload: ChatPayload) -> dict:
+    if payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    try:
+        reply = chat_completion(payload.provider, payload.slot, payload.model, payload.message, payload.agent_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="AI provider request failed. Check provider status and model availability.") from exc
+    return {"reply": reply, "provider": payload.provider, "model": payload.model}
 
 if __name__ == "__main__":
     import uvicorn
