@@ -163,8 +163,8 @@ async function saveProviderKey(provider,slot,button){
  try{await apiRequest('/providers/'+provider+'/keys/'+slot,{method:'PUT',body:JSON.stringify({api_key:value})});input.value='';showToast('Key saved to OS credential storage.');await loadProviderStatus()}catch(error){showToast('Could not save key. Start the local backend and check secure storage.')}finally{button.disabled=false}
 }
 async function testProvider(provider){
- const model=document.querySelector(provider==='groq'?'#groqModel':'#geminiModel').value,feedback=document.querySelector('#'+provider+'Feedback');feedback.textContent='Testing provider connection…';feedback.className='provider-feedback';
- try{const result=await apiRequest('/providers/'+provider+'/test',{method:'POST',body:JSON.stringify({model:model,slot:1})});feedback.textContent='CONNECTED • '+result.message;feedback.className='provider-feedback success';document.querySelector('#providerSummary').textContent=provider.toUpperCase()+' READY';document.querySelector('#runtimeSummary').textContent='LOCAL API CONNECTED'}catch(error){feedback.textContent='Test failed. Check key slot 1, model availability and internet.';feedback.className='provider-feedback error'}
+ const model=document.querySelector(provider==='groq'?'#groqModel':'#geminiModel').value,slot=Number(document.querySelector('#'+provider+'TestSlot').value),feedback=document.querySelector('#'+provider+'Feedback');feedback.textContent='Testing key slot '+slot+'…';feedback.className='provider-feedback';
+ try{const result=await apiRequest('/providers/'+provider+'/test',{method:'POST',body:JSON.stringify({model:model,slot:slot})});feedback.textContent='CONNECTED • '+result.message;feedback.className='provider-feedback success';document.querySelector('#providerSummary').textContent=provider.toUpperCase()+' READY';document.querySelector('#runtimeSummary').textContent='LOCAL API CONNECTED'}catch(error){feedback.textContent='Test failed. Check key slot 1, model availability and internet.';feedback.className='provider-feedback error'}
 }
 function addChatBubble(role,message){const root=document.querySelector('#chatTranscript');const welcome=root.querySelector('.chat-welcome');if(welcome)welcome.remove();const bubble=document.createElement('div');bubble.className='chat-bubble '+role;bubble.textContent=message;root.appendChild(bubble);root.scrollTop=root.scrollHeight;return bubble}
 async function sendMaximusMessage(event){
@@ -174,20 +174,20 @@ async function sendMaximusMessage(event){
  try{const result=await apiRequest('/chat',{method:'POST',body:JSON.stringify({provider:provider,slot:slot,model:model,message:message,agent_id:selectedAgentId})});pending.textContent=result.reply;document.querySelector('#runtimeSummary').textContent='AI RESPONSE RECEIVED'}catch(error){pending.textContent='Could not reach AI provider. Confirm local backend, saved key slot and model.'}finally{send.disabled=false;input.focus()}
 }
 function applyAppearanceSettings(){
- const theme=localStorage.getItem('ai-army-theme')||'cinematic',motion=localStorage.getItem('ai-army-motion')||'full',density=localStorage.getItem('ai-army-density')||'comfortable';document.body.dataset.theme=theme;document.body.dataset.motion=motion;document.body.dataset.density=density;
- document.querySelector('#themeSetting').value=theme;document.querySelector('#motionSetting').value=motion;document.querySelector('#densitySetting').value=density;
+ const theme=localStorage.getItem('ai-army-theme')||'cinematic',motion=localStorage.getItem('ai-army-motion')||'full',density=localStorage.getItem('ai-army-density')||'comfortable',accent=localStorage.getItem('ai-army-accent')||'#54d7f5';document.body.dataset.theme=theme;document.body.dataset.motion=motion;document.body.dataset.density=density;document.body.style.setProperty('--cyan',accent);
+ document.querySelector('#themeSetting').value=theme;document.querySelector('#motionSetting').value=motion;document.querySelector('#densitySetting').value=density;document.querySelector('#accentSetting').value=accent;
 }
 ['groq','gemini'].forEach(buildProviderSlots);
 const isLocalDashboard=['localhost','127.0.0.1'].includes(window.location.hostname);
 if(!isLocalDashboard){
- document.querySelectorAll('.key-slot input,.key-slot button,#testGroq,#testGemini,#providerChatInput,#providerChatSend').forEach(function(el){el.disabled=true});
+ document.querySelectorAll('.key-slot input,.key-slot button,#testGroq,#testGemini,#groqTestSlot,#geminiTestSlot,#providerChatInput,#providerChatSend').forEach(function(el){el.disabled=true});
  document.querySelectorAll('.provider-feedback').forEach(function(el){el.textContent='Hosted preview only. API keys and chat are enabled only from localhost on your own PC.'});
 }
 document.addEventListener('click',function(event){const button=event.target.closest('[data-save-key]');if(button&&isLocalDashboard)saveProviderKey(button.dataset.saveKey,Number(button.dataset.slot),button)});
 document.querySelector('#testGroq').addEventListener('click',function(){if(isLocalDashboard)testProvider('groq')});
 document.querySelector('#testGemini').addEventListener('click',function(){if(isLocalDashboard)testProvider('gemini')});
 document.querySelector('#providerChatForm').addEventListener('submit',function(e){if(!isLocalDashboard){e.preventDefault();return}sendMaximusMessage(e)});
-[['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
+[['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density'],['accentSetting','ai-army-accent']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
 applyAppearanceSettings();
 const refreshOriginal=refreshFromApi;
 refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus()};
