@@ -28,7 +28,7 @@ The old START_AI_ARMY.bat / STOP_AI_ARMY.bat launchers remain available as an al
 - Local FastAPI backend and SQLite task/memory storage.
 - Explicit user-managed memory notes, scoped by agent.
 - Groq/Gemini provider key slots stored through the operating system credential vault via Python keyring.
-- User-triggered, read-only hardware/OS scanner and conservative resource estimates.
+- User-triggered, read-only hardware/OS scanner, registered Windows software catalogue (names/versions/publishers), and conservative resource estimates.
 - Local-only API and dashboard servers; no LAN exposure.
 - Provider/chat settings are disabled on hosted preview; configure secrets only in the local app.
 
@@ -36,7 +36,7 @@ The old START_AI_ARMY.bat / STOP_AI_ARMY.bat launchers remain available as an al
 
 The one-file launcher is implemented, but this repository is still an early foundation release. The animated first-run setup wizard, saved preferred-name profile, automatic first-run scan flow, live voice/STT/TTS, full nine-agent orchestration, safe PC operator, and native desktop installer are not yet complete. Agent cards are profiles, not nine running model processes.
 
-The existing scanner currently reports hardware/OS basics and disk capacity. It does not yet inventory every installed application, audio device, monitor, driver, or startup item. It does not read personal files, passwords, browser cookies, or private documents.
+The scanner reports hardware/OS basics, disk capacity, and up to 500 registered Windows applications (name/version/publisher only). It may miss portable apps and does not inventory every driver, audio device, monitor, or startup item. It does not read personal files, passwords, browser cookies, or private documents.
 
 ## Security
 
