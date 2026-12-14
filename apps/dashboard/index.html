@@ -100,6 +100,15 @@
       <footer class="footer"><span>AI ARMY • PERSONAL OPERATING SYSTEM</span><span>FOUNDATION BUILD • <b>LOCAL PREVIEW</b></span></footer>
     </main>
   </div>
+  <section class="agent-dock" aria-label="AI Army quick access">
+    <div class="dock-caption"><span>YOUR AI TEAM</span><span id="dockSelectedLabel">MAXIMUS SELECTED</span></div>
+    <div class="dock-agents" id="dockAgents"></div>
+  </section>
+  <section class="agent-chat-panel" id="agentChatPanel" aria-live="polite" aria-label="Agent details">
+    <div class="chat-panel-head"><div class="chat-agent-mark" id="chatAgentMark">MX</div><div class="chat-agent-meta"><strong id="chatAgentName">MAXIMUS</strong><small id="chatAgentRole">Personal Assistant</small></div><button class="chat-close" id="chatClose" aria-label="Close agent panel">×</button></div>
+    <div class="chat-panel-body"><p id="chatAgentDescription"></p><div class="runtime-notice"><strong>AI runtime not connected yet</strong><span>This is the agent profile and chat entry point. Live conversation will be enabled after the model/provider and agent runtime are connected.</span></div></div>
+    <div class="chat-panel-footer"><span>CHAT WILL BE AVAILABLE IN A LATER BUILD</span></div>
+  </section>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="./app.js"></script>
 </body>
