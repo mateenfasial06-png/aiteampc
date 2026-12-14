@@ -1,6 +1,0 @@
-fastapi==0.115.12
-uvicorn[standard]==0.34.2
-pydantic==2.11.4
-PyYAML==6.0.2
-psutil==6.1.1
-keyring==25.6.0
