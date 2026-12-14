@@ -13,9 +13,12 @@ A local-first personal AI operating system for Windows, built around nine coordi
 python main.py
 ```
 
-5. On first run, approve creation of the project-local .venv and installation of pinned Python packages.
-6. AI Army starts its API and dashboard on loopback only, then opens the local dashboard in your browser.
-7. Keep the terminal open while using the app. Press Ctrl+C in that terminal to stop both services.
+5. On first run, main.py creates .venv and installs requirements.txt plus requirements-voice.txt (including voice input/output modules).
+6. In VS Code, choose Run and Debug → “AI Army — Run main.py”, or right-click main.py and choose Run Python File.
+7. AI Army starts its API and dashboard on loopback only, then opens the local dashboard in your browser.
+8. Keep the terminal open while using the app. Press Ctrl+C in that terminal to stop both services.
+
+Dependency files: root requirements.txt installs the backend and Windows speech output; requirements-voice.txt installs speech input dependencies. VS Code launch configuration is in .vscode/launch.json. The optional VS Code setup task is in .vscode/tasks.json.
 
 The old START_AI_ARMY.bat / STOP_AI_ARMY.bat launchers remain available as an alternative.
 
