@@ -105,7 +105,8 @@ async function refreshFromApi(){
  renderAgents();renderTasks();
 }
 document.addEventListener("click",async e=>{
- const agent=e.target.closest("[data-agent-select]");if(agent){openAgentPanel(agent.dataset.agentSelect);return}\n const nav=e.target.closest("[data-view]");if(nav){navigate(nav.dataset.view);return}
+ const agent=e.target.closest("[data-agent-select]");if(agent){openAgentPanel(agent.dataset.agentSelect);return}
+ const nav=e.target.closest("[data-view]");if(nav){navigate(nav.dataset.view);return}
  const go=e.target.closest("[data-go]");if(go){navigate(go.dataset.go);return}
  const complete=e.target.closest("[data-complete]");if(complete){
   const task=tasks.find(x=>x.id===complete.dataset.complete);if(!task)return;
@@ -135,6 +136,8 @@ $("#taskForm").addEventListener("submit",async e=>{
 $("#menuToggle").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
 $("#runPcScan").addEventListener("click",runPcScan);
 $("#refreshResources").addEventListener("click",refreshResources);
-$("#commanderButton").addEventListener("click",()=>openAgentPanel("maximus"));\n$("#chatClose").addEventListener("click",()=>$("#agentChatPanel").classList.remove("open"));
+$("#commanderButton").addEventListener("click",()=>openAgentPanel("maximus"));
+$("#chatClose").addEventListener("click",()=>$("#agentChatPanel").classList.remove("open"));
 $$(".nav-item").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
-renderAgentDock();\nrefreshFromApi();
+renderAgentDock();
+refreshFromApi();
