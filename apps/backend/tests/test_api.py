@@ -171,3 +171,21 @@ def test_chat_receives_only_global_and_selected_agent_memories(monkeypatch):
     assert "ARES research note" in captured["message"]
     assert "TITAN private note" not in captured["message"]
     assert captured["agent_id"] == "ares"
+
+
+
+def test_pc_scanner_includes_software_catalogue_without_install_paths(monkeypatch):
+    import app.pc_scanner as scanner
+
+    monkeypatch.setattr(
+        scanner,
+        "_installed_software_inventory",
+        lambda: [{"name": "Example Dev Tool", "version": "2.4", "publisher": "Example Corp"}],
+    )
+    report = scanner.scan_pc()
+    inventory = report["software_inventory"]
+    assert inventory["count"] == 1
+    assert inventory["items"][0]["name"] == "Example Dev Tool"
+    assert "install_path" not in inventory["items"][0]
+    assert report["personal_files_scanned"] is False
+    assert report["network_upload"] is False
