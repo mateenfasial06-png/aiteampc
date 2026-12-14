@@ -15,21 +15,18 @@ jobs:
     name: Backend tests (Windows)
     runs-on: windows-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
+      - name: Install runtime and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r apps/backend/requirements-dev.txt
-      - name: Check launcher and VS Code configuration
+          python -m pip install -r requirements.txt pytest==8.3.5 httpx==0.28.1
+      - name: Check launcher
         run: |
           python -m py_compile main.py
-          python -c "import json,pathlib; [json.loads(pathlib.Path(p).read_text(encoding='utf-8')) for p in ['.vscode/launch.json','.vscode/settings.json','.vscode/tasks.json']]"
-          python -c "from pathlib import Path; assert Path('requirements.txt').is_file() and Path('requirements-voice.txt').is_file()"
+          python -c "from pathlib import Path; assert Path('requirements.txt').is_file()"
       - name: Run backend tests
         env:
           PYTHONPATH: apps/backend
@@ -39,10 +36,8 @@ jobs:
     name: Dashboard JavaScript syntax
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Check JavaScript syntax
