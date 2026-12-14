@@ -35,5 +35,4 @@ logs/
 # OS and editor
 .DS_Store
 Thumbs.db
-.vscode/
 .idea/
