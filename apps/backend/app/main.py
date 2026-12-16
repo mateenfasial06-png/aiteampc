@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
-from . import github_client, desktop_control
+from . import desktop_control, development_tools
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -205,6 +205,26 @@ class DesktopHotkeyPayload(BaseModel):
 class DesktopScrollPayload(BaseModel):
     amount: int = Field(ge=-10, le=10)
 
+class DevelopmentToolLaunchPayload(BaseModel):
+    tool_id: str = Field(min_length=16, max_length=16, pattern="^[a-f0-9]{16}$")
+
+@app.get("/api/v1/development-tools", tags=["development"])
+def get_development_tools() -> dict:
+    return development_tools.scan_development_tools()
+
+
+@app.post("/api/v1/development-tools/launch", tags=["development"])
+def launch_development_tool(payload: DevelopmentToolLaunchPayload) -> dict:
+    try:
+        return development_tools.launch_development_tool(payload.tool_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail="Could not launch the selected coding editor.") from exc
+
+
 # Local desktop operator: disabled at every backend start; user must enable it in the PC dashboard.
 @app.get("/api/v1/desktop/status", tags=["desktop"])
 def desktop_status() -> dict:
@@ -301,6 +321,8 @@ TOOL_CATALOGUE = [
     {"id": "axel_test_runner", "name": "Local test runner", "agent_id": "axel", "description": "Run project tests in the user's local workspace.", "status": "not_connected"},
     {"id": "blaze_pc_scan", "name": "Read-only PC inventory", "agent_id": "blaze", "description": "Use the separately available user-triggered PC scanner.", "status": "available_read_only"},
     {"id": "blaze_desktop_control", "name": "Keyboard, mouse and screen control", "agent_id": "blaze", "description": "Opt-in local Windows desktop control; disabled until owner enables it.", "status": "available_opt_in"},
+    {"id": "axel_editor_discovery", "name": "Universal coding editor discovery", "agent_id": "axel", "description": "Find supported coding editors installed on this PC.", "status": "available_read_only"},
+    {"id": "axel_editor_launcher", "name": "Launch discovered coding editor", "agent_id": "axel", "description": "Launch only a coding editor found by the local read-only scanner.", "status": "available_opt_in"},
     {"id": "blaze_workspace_files", "name": "Approved workspace files", "agent_id": "blaze", "description": "Read or organize only folders explicitly approved by the user.", "status": "not_connected"},
     {"id": "blaze_browser", "name": "Browser navigation", "agent_id": "blaze", "description": "Navigate websites with explicit permission and action logging.", "status": "not_connected"},
 ]
@@ -314,10 +336,6 @@ def tool_catalogue() -> list[dict]:
     for item in items:
         if item["id"] == "blaze_desktop_control":
             item["status"] = "enabled" if desktop_state["enabled"] else "available_opt_in"
-    if github_client.token_configured():
-        for item in items:
-            if item["id"] == "axel_github_read":
-                item["status"] = "configured_read_only"
     return items
 
 
@@ -464,9 +482,6 @@ def delete_memory(memory_id: str) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-class GitHubTokenPayload(BaseModel):
-    token: str = Field(min_length=1, max_length=512)
-
 class ProviderKeyPayload(BaseModel):
     api_key: str = Field(min_length=12, max_length=512)
 
@@ -509,48 +524,6 @@ def post_provider_test(provider: str, payload: ProviderTestPayload) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Provider test failed. Check key, model and network.") from exc
 
-
-@app.get("/api/v1/github/status", tags=["integrations"])
-def github_status() -> dict:
-    return {"configured": github_client.token_configured(), "mode": "read_only"}
-
-
-@app.put("/api/v1/github/token", tags=["integrations"])
-def put_github_token(payload: GitHubTokenPayload) -> dict:
-    try:
-        github_client.save_token(payload.token)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="OS secure credential storage is unavailable.") from exc
-    return {"saved": True, "storage": "operating_system_credential_store"}
-
-
-@app.post("/api/v1/github/test", tags=["integrations"])
-def test_github_connection() -> dict:
-    try:
-        result = github_client.test_connection()
-        return {"connected": True, "login": result["login"], "mode": "read_only"}
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail="GitHub connection test failed.") from exc
-
-
-@app.get("/api/v1/github/repos/{owner}/{repo}", tags=["integrations"])
-def read_github_repository(owner: str, repo: str) -> dict:
-    try:
-        return github_client.get_repository(owner, repo)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-@app.get("/api/v1/github/repos/{owner}/{repo}/contents", tags=["integrations"])
-def read_github_contents(owner: str, repo: str, path: str = "") -> dict | list:
-    try:
-        return github_client.get_repository_contents(owner, repo, path)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/api/v1/chat", tags=["chat"])
 def post_chat(payload: ChatPayload) -> dict:
