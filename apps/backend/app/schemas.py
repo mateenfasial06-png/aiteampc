@@ -67,3 +67,28 @@ class MemoryRead(BaseModel):
     agent_id: str
     created_at: datetime
     updated_at: datetime
+
+
+ApprovalStatus = Literal["pending", "approved", "rejected"]
+
+
+class ToolProposalCreate(BaseModel):
+    agent_id: str = Field(min_length=2, max_length=40)
+    tool_name: str = Field(min_length=2, max_length=60)
+    summary: str = Field(min_length=1, max_length=240)
+    details: dict = Field(default_factory=dict)
+
+
+class ToolApprovalDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
+class ToolApprovalRead(BaseModel):
+    id: str
+    agent_id: str
+    tool_name: str
+    summary: str
+    details: dict
+    status: ApprovalStatus
+    created_at: datetime
+    decided_at: datetime | None = None
