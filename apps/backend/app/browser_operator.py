@@ -120,7 +120,8 @@ def register_vision_targets(capture: dict, analysis: str) -> str:
         targets = parsed.get("targets", [])
         raw = base64.b64decode(capture["image_base64"], validate=True)
         width, height = int(capture["width"]), int(capture["height"])
-        title = str(capture["browser_title"])\n        window_id = str(capture["browser_window_id"])
+        title = str(capture["browser_title"])
+        window_id = str(capture["browser_window_id"])
     except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
         raise ValueError("Cannot issue a target token for invalid screenshot analysis.") from exc
     if not isinstance(targets, list) or not 1 <= width <= 20000 or not 1 <= height <= 20000:
@@ -168,7 +169,8 @@ def click_vision_target(token: str, target_index: int) -> dict:
         raw = base64.b64decode(current["image_base64"], validate=True)
     except (ValueError, KeyError) as exc:
         raise RuntimeError("Could not verify the current browser screenshot.") from exc
-    if (current.get("browser_window_id") != record["browser_window_id"]\n            or current.get("browser_title") != record["browser_title"]
+    if (current.get("browser_window_id") != record["browser_window_id"]
+            or current.get("browser_title") != record["browser_title"]
             or int(current.get("width", 0)) != record["width"]
             or int(current.get("height", 0)) != record["height"]
             or hashlib.sha256(raw).hexdigest() != record["digest"]):
