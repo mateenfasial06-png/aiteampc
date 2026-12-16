@@ -8,7 +8,7 @@ const FALLBACK_AGENTS = [
 {id:"axel",name:"AXEL",role:"Software Engineer",initials:"AX",color:"#22d3ee",desc:"Software, websites, APIs, debugging, tests and Git workflows."},
 {id:"hunter",name:"HUNTER",role:"Business Development",initials:"HN",color:"#fb7185",desc:"Verified prospect research, lead management, proposals and outreach drafts."},
 {id:"nolan",name:"NOLAN",role:"Creative Director",initials:"NL",color:"#f472b6",desc:"Branding, content, SEO, social campaigns and creative direction."},
-{id:"orion",name:"ORION",role:"Integration Manager",initials:"OR",color:"#c4b5fd",desc:"Integration discovery, connection health and permission reviews."}
+{id:"orion",name:"ORION",role:"System & Security Manager",initials:"OR",color:"#c4b5fd",desc:"System health, permission enforcement, security reviews and safe recovery."}
 ];
 const $=(s,root=document)=>root.querySelector(s);
 const $$=(s,root=document)=>[...root.querySelectorAll(s)];
