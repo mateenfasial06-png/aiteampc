@@ -174,6 +174,7 @@ def test_secure_website_blocks_insecure_private_and_credential_urls(monkeypatch)
         "https://localhost",
         "https://127.0.0.1",
         "https://192.168.1.10",
+        "https://100.64.0.1",
         "javascript:alert(1)",
     ]
     for url in blocked:
