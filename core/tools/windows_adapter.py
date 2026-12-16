@@ -6,7 +6,13 @@ registry incrementally. Never call these functions directly from model output.
 from __future__ import annotations
 from typing import Any
 
-from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace
+try:
+    # Normal launcher/CI path: backend is imported as the `app` package.
+    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace
+except ModuleNotFoundError:
+    # Fallback for tools importing the repository as a namespace package.
+    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace
+
 from core.tools.registry import ToolRegistry
 
 
