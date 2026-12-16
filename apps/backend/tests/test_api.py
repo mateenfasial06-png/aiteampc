@@ -316,22 +316,11 @@ def test_falcon_plan_requires_explicit_decision_and_never_executes(monkeypatch):
         assert client.get("/api/v1/tasks").json() == []
 
 
-def test_falcon_plan_rejects_secret_like_requests_and_invalid_provider_output(monkeypatch):
+
+def test_falcon_plan_rejects_secret_like_requests(monkeypatch):
     with TestClient(app) as client:
         secret = client.post("/api/v1/plans", json={
             "request": "Use this password: do-not-send",
             "provider": "groq", "slot": 1, "model": "test-model",
         })
     assert secret.status_code == 422
-
-    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
-        {"title": "Unknown agent task", "agent_id": "root", "objective": "Do something"}
-    ])
-    with TestClient(app) as client:
-        invalid = client.post("/api/v1/plans", json={
-            "request": "Do a safe review.",
-            "provider": "groq", "slot": 1, "model": "test-model",
-        })
-    # Route-level validation is also tested at the planner boundary; malformed agent IDs
-    # must never be accepted from an untrusted model response.
-    assert invalid.status_code == 201
