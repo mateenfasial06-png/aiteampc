@@ -27,7 +27,7 @@
       <div class="side-label">SYSTEM</div>
       <nav class="nav-list" aria-label="System navigation">
         <button class="nav-item" data-view="knowledge"><span>▧</span> Knowledge</button>
-        <button class="nav-item" data-view="integrations"><span>⌘</span> Integrations</button>
+        <button class="nav-item" data-view="integrations"><span>⌘</span> Local Workflows</button>
         <button class="nav-item" data-view="security"><span>⬡</span> Security & Approvals</button>
         <button class="nav-item" data-view="reports"><span>▥</span> Reports</button>
         <button class="nav-item" data-view="settings"><span>⚙</span> AI Core & Settings</button>
@@ -112,6 +112,11 @@
             <div class="pc-actions"><button class="small-btn" data-desktop-hotkey="ctrl,s" type="button">Ctrl + S</button><button class="small-btn" data-desktop-hotkey="ctrl,f" type="button">Ctrl + F</button><button class="small-btn" data-desktop-hotkey="ctrl,shift,p" type="button">Ctrl + Shift + P</button></div>
           </section>
         </div>
+        <section class="panel coding-environment-panel"><div class="panel-heading"><div><p class="eyebrow">AXEL • UNIVERSAL CODING</p><h3>Installed coding editors</h3></div><button class="small-btn" id="scanDevelopmentTools" type="button">Scan coding apps ↻</button></div>
+          <p class="muted">Find supported editors from Windows Start Menu shortcuts and PATH. The scan reads app names and shortcut locations only; it does not inspect your personal documents.</p>
+          <div id="developmentToolsFeedback" class="provider-feedback">Run a scan to find coding editors on this PC.</div>
+          <div id="developmentToolsList" class="development-tools-list"><div class="empty-state"><strong>No editor scan yet</strong><small>Choose Scan coding apps to begin.</small></div></div>
+        </section>
         <section class="panel"><div class="panel-heading"><div><p class="eyebrow">ACTION LOG</p><h3>Latest desktop operation</h3></div></div><p id="desktopLastAction" class="provider-feedback">No action recorded.</p></section>
         <p class="security-footnote">First milestone limitations: Windows only; English/ASCII typing; no autonomous task planner, app launcher, arbitrary shell, file editing, or browser workflow yet. These will be added in stages after local testing.</p>
       </section>
@@ -136,7 +141,13 @@
         </section>
         <section class="panel memory-list-panel"><div class="panel-heading"><div><p class="eyebrow">SAVED NOTES</p><h3>Your approved memories</h3></div><button class="small-btn" id="refreshMemories" type="button">Refresh ↻</button></div><div id="memoryList" class="memory-list"><div class="empty-state"><span class="empty-icon">▧</span><strong>No memory loaded</strong><small>Connect the local backend to view your saved notes.</small></div></div></section>
       </section>
-      <section class="page" id="view-integrations"><div class="page-heading"><p class="eyebrow">APP CONNECTIONS</p><h1>System <em>Integrations</em></h1><p class="muted">Connections shown here are planned targets, not verified local app connections.</p></div><div class="integration-grid"><div class="integration-card"><b>GH</b><span><strong>GitHub</strong><small>Repository workflow</small></span><em>CONNECTED TO CHATGPT</em></div><section class="panel github-local-panel"><div class="panel-heading"><div><p class="eyebrow">AXEL • LOCAL CONNECTION</p><h3>GitHub Read-only Access</h3></div><span class="provider-state" id="githubLocalState">NOT CONNECTED</span></div><p class="muted">Save a fine-grained GitHub token with read-only repository permissions. It is stored in your PC's operating-system credential vault, never in browser storage or this repository.</p><div class="provider-controls"><label>GitHub token<input id="githubLocalToken" type="password" autocomplete="new-password" placeholder="Paste fine-grained token"></label><button class="primary-btn" id="saveGithubLocalToken" type="button">Save securely</button><button class="small-btn" id="testGithubLocal" type="button">Test connection</button></div><div class="provider-feedback" id="githubLocalFeedback">Local PC app required. Write access is not used by this integration.</div><div class="provider-controls"><label>Repository owner<input id="githubRepoOwner" value="mateenfasial06-png"></label><label>Repository name<input id="githubRepoName" value="aiteampc"></label><button class="small-btn" id="inspectGithubRepo" type="button">Inspect repository</button></div><pre class="github-repo-result" id="githubRepoResult">Repository details will appear here after a successful connection.</pre></section><div class="integration-card"><b>GM</b><span><strong>Gmail</strong><small>Inbox and drafts</small></span><em>PLANNED</em></div><div class="integration-card"><b>GC</b><span><strong>Google Calendar</strong><small>Scheduling</small></span><em>PLANNED</em></div><div class="integration-card"><b>WA</b><span><strong>WhatsApp Business</strong><small>Approved messaging</small></span><em>PLANNED</em></div><div class="integration-card"><b>HB</b><span><strong>HubSpot</strong><small>CRM workflow</small></span><em>PLANNED</em></div><div class="integration-card"><b>LI</b><span><strong>LinkedIn</strong><small>Professional research</small></span><em>PLANNED</em></div></div></section>
+      <section class="page" id="view-integrations">
+        <div class="page-heading"><p class="eyebrow">LOCAL PC • BROWSER WORKFLOWS</p><h1>Local <em>Workflows</em></h1><p class="muted">AI Army uses the apps and browser sessions already open on your own PC. No GitHub, Vercel, Gmail or other app API tokens are required.</p></div>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">NO CONNECTOR REQUIRED</p><h3>Operate apps like a human</h3></div><span class="provider-state">LOCAL ONLY</span></div>
+          <p class="muted">AXEL and BLAZE will use the visible desktop: open your installed editor, type and click, inspect project files, and use your already signed-in browser. You remain in control of login, passwords, OTPs, file permissions and public deployment approvals.</p>
+          <div class="guard-row"><span>GitHub</span><b>BROWSER UI • PLANNED</b></div><div class="guard-row"><span>Vercel</span><b>BROWSER UI • PLANNED</b></div><div class="guard-row"><span>External app APIs</span><b>NOT USED</b></div>
+        </section>
+      </section>
       <section class="page" id="view-security">
         <div class="page-heading"><p class="eyebrow">GUARDRAILS • OWNER CONTROL</p><h1>Security & <em>Approvals</em></h1><p class="muted">Review agent proposals before any connected tool can act. Approval records consent only; it does not execute tools.</p></div>
         <div class="security-grid">
