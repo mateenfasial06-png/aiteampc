@@ -408,7 +408,7 @@ $("#browserCaptureButton")?.addEventListener("click",async()=>{
   $("#browserOperatorFeedback").textContent="Captured visible screen: "+r.browser_title;
  }catch(error){$("#browserOperatorFeedback").textContent="Capture failed. Focus a recognized browser window first."}
 });
-let browserVisionState={targets:[],selectedIndex:-1,width:0,height:0};
+let browserVisionState={targets:[],selectedIndex:-1,width:0,height:0,visionToken:null};
 function selectBrowserVisionTarget(index){
  const target=browserVisionState.targets[index];if(!target)return;
  browserVisionState.selectedIndex=index;
@@ -444,7 +444,7 @@ $("#browserAnalyzeButton")?.addEventListener("click",async()=>{
  try{
   const result=await apiRequest("/browser/analyze",{method:"POST",body:JSON.stringify({slot,model:"gemini-2.5-flash",prompt:"Describe the visible page and list clearly visible buttons, links and form fields. Give approximate positions as percentages from top-left. Return only the requested JSON."})});
   const parsed=JSON.parse(result.analysis);
-  browserVisionState={targets:Array.isArray(parsed.targets)?parsed.targets:[],selectedIndex:-1,width:result.width,height:result.height};
+  browserVisionState={targets:Array.isArray(parsed.targets)?parsed.targets:[],selectedIndex:-1,width:result.width,height:result.height,visionToken:result.vision_token};
   $("#browserScreenPreview").src="data:image/png;base64,"+result.image_base64;$("#browserScreenPreview").hidden=false;$("#browserScreenPlaceholder").hidden=true;
   renderBrowserVisionTargets();
   output.textContent=parsed.summary+"\n\n"+result.note+"\nScreenshot: "+result.width+" × "+result.height+" px.";
@@ -454,18 +454,21 @@ $("#browserAnalyzeButton")?.addEventListener("click",async()=>{
 });
 $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
  const index=browserVisionState.selectedIndex,target=browserVisionState.targets[index];
- if(!target||!browserVisionState.width||!browserVisionState.height)return;
- if(!window.confirm("Approve one click on the visible target '"+target.label+"'? Make sure the browser page has not moved since the screenshot."))return;
- const x=Math.max(0,Math.min(browserVisionState.width-1,Math.round(target.x_percent*browserVisionState.width/100)));
- const y=Math.max(0,Math.min(browserVisionState.height-1,Math.round(target.y_percent*browserVisionState.height/100)));
- const button=$("#browserClickSelectedTarget");button.disabled=true;
+ if(!target||!browserVisionState.visionToken)return;
+ const button=$("#browserClickSelectedTarget");
+ button.disabled=true;
+ button.textContent="Verifying screenshot…";
  try{
-  await apiRequest("/browser/click",{method:"POST",body:JSON.stringify({x,y,button:"left",clicks:1})});
-  $("#browserOperatorFeedback").textContent="User-approved click sent to '"+target.label+"' at ("+x+", "+y+").";
-  $("#browserSelectedTargetInfo").textContent="Click sent. Capture and analyze again before choosing another target.";
-  browserVisionState.selectedIndex=-1;
- }catch(error){$("#browserOperatorFeedback").textContent="Target click blocked. Focus the recognized browser and verify the current page."}
- finally{button.disabled=browserVisionState.selectedIndex<0}
+  const result=await apiRequest("/browser/click-target",{method:"POST",body:JSON.stringify({vision_token:browserVisionState.visionToken,target_index:index})});
+  $("#browserOperatorFeedback").textContent="User-approved click sent to '"+target.label+"' at ("+result.x+", "+result.y+").";
+  $("#browserSelectedTargetInfo").textContent="Click sent. The one-time visual approval is consumed; capture and analyze again before another click.";
+  browserVisionState.selectedIndex=-1;browserVisionState.visionToken=null;
+ }catch(error){
+  $("#browserOperatorFeedback").textContent="Target click blocked: the browser screen may have changed or approval expired. Analyze again.";
+  $("#browserSelectedTargetInfo").textContent="Visual approval consumed or expired. Run a fresh screenshot analysis.";
+  browserVisionState.selectedIndex=-1;browserVisionState.visionToken=null;
+ }
+ finally{button.textContent="Click selected target";button.disabled=true}
 });
 $("#browserClickButton")?.addEventListener("click",async()=>{
  const x=Number($("#browserClickX").value),y=Number($("#browserClickY").value);
