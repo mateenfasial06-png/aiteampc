@@ -368,3 +368,48 @@ def test_chat_rejects_malformed_conversation_id():
             "conversation_id": "not-a-uuid",
         })
     assert response.status_code == 422
+
+
+def test_falcon_queue_requires_approval_and_creates_dependency_order(monkeypatch):
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Inspect", "agent_id": "axel", "objective": "Review local code."},
+        {"title": "Research", "agent_id": "ares", "objective": "Compare public documentation."},
+        {"title": "Summarize", "agent_id": "maximus", "objective": "Prepare findings."},
+    ])
+    with TestClient(app) as client:
+        plan = client.post("/api/v1/plans", json={
+            "request": "Review a project safely.", "provider": "groq", "slot": 1, "model": "test-model"
+        }).json()
+        blocked = client.post(f"/api/v1/plans/{plan['id']}/enqueue")
+        assert blocked.status_code == 409
+        client.post(f"/api/v1/plans/{plan['id']}/decision", json={"decision": "approved"})
+        queued = client.post(f"/api/v1/plans/{plan['id']}/enqueue")
+        assert queued.status_code == 200
+        run = queued.json()
+        assert run["status"] == "queued"
+        assert [step["status"] for step in run["steps"]] == ["queued", "blocked", "blocked"]
+        assert run["steps"][0]["depends_on_step_id"] is None
+        assert run["steps"][1]["depends_on_step_id"] == run["steps"][0]["id"]
+        assert run["steps"][2]["depends_on_step_id"] == run["steps"][1]["id"]
+        duplicate = client.post(f"/api/v1/plans/{plan['id']}/enqueue")
+        assert duplicate.status_code == 409
+        assert client.get("/api/v1/runs").json()[0]["id"] == run["id"]
+        assert client.get("/api/v1/tasks").json() == []
+
+
+def test_falcon_queued_run_can_be_cancelled_before_execution(monkeypatch):
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Review", "agent_id": "axel", "objective": "Read source only."}
+    ])
+    with TestClient(app) as client:
+        plan = client.post("/api/v1/plans", json={
+            "request": "Review a project.", "provider": "groq", "slot": 1, "model": "test-model"
+        }).json()
+        client.post(f"/api/v1/plans/{plan['id']}/decision", json={"decision": "approved"})
+        run = client.post(f"/api/v1/plans/{plan['id']}/enqueue").json()
+        cancelled = client.post(f"/api/v1/runs/{run['id']}/cancel")
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+        assert cancelled.json()["steps"][0]["status"] == "cancelled"
+        repeated = client.post(f"/api/v1/runs/{run['id']}/cancel")
+        assert repeated.status_code == 409
