@@ -219,3 +219,12 @@ This section records implementation progress without changing the product requir
 **Confirmed integration boundary:** Do not add external app API connectors or app-specific API tokens for GitHub, Vercel, Gmail, WhatsApp or similar services. Website tasks are intended to use the user's visible, signed-in browser session with explicit approval. Groq and Gemini remain model-provider APIs, not external app integrations.
 
 The software remains **not release-ready**. Do not create the final ZIP until the release acceptance criteria in this document and the technical audit are verified.
+
+
+## 17. Shared-core architecture implementation — 2026-12-16
+
+The canonical folder map is frozen in `docs/AI_ARMY_ARCHITECTURE.md`. The repository now includes shared contracts, the nine-agent catalogue with persona/voice/skill metadata, bounded runtime, core composition root, FALCON routing configuration, fail-closed permission policy, one-time request-bound approval tickets, registered Windows desktop/browser/IDE/workspace/file/terminal/hardware/resource/process adapters, scoped memory storage and API, internal event bus, knowledge records, scheduler contracts, monitoring snapshot and restart-recovery policy. The backend initializes the shared core during application startup and exposes a core capability status endpoint.
+
+SQLite schema is now version 10, including persistent browser workflow events and five-scope memory entries. Browser queue and execution history remain distinct from automatic execution: every browser action still requires fresh analysis and separate approval.
+
+**Important boundary:** The shared registry and adapters are established, but all existing API endpoints have not yet been migrated through the registry and central policy. Voice engines, full scheduler execution, complete first-run wizard, native desktop packaging, and end-to-end autonomous tool orchestration remain to be implemented. No test or actual-PC verification is claimed for this architecture batch. Do not prepare the release ZIP until the consolidated verification phase is completed.
