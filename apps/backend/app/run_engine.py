@@ -60,6 +60,12 @@ def recover_interrupted_runs() -> int:
     return len(rows)
 
 
+def ensure_accepting_runs() -> None:
+    with _lock:
+        if _emergency_stop_latched:
+            raise RuntimeError("Emergency Stop is active. Restart AI Army before queueing or starting another run.")
+
+
 def latch_emergency_stop() -> None:
     global _emergency_stop_latched
     with _lock:
