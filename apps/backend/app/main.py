@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
+from . import github_client
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -342,6 +343,9 @@ def delete_memory(memory_id: str) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+class GitHubTokenPayload(BaseModel):
+    token: str = Field(min_length=1, max_length=512)
+
 class ProviderKeyPayload(BaseModel):
     api_key: str = Field(min_length=12, max_length=512)
 
@@ -383,6 +387,49 @@ def post_provider_test(provider: str, payload: ProviderTestPayload) -> dict:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Provider test failed. Check key, model and network.") from exc
+
+
+@app.get("/api/v1/github/status", tags=["integrations"])
+def github_status() -> dict:
+    return {"configured": github_client.token_configured(), "mode": "read_only"}
+
+
+@app.put("/api/v1/github/token", tags=["integrations"])
+def put_github_token(payload: GitHubTokenPayload) -> dict:
+    try:
+        github_client.save_token(payload.token)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="OS secure credential storage is unavailable.") from exc
+    return {"saved": True, "storage": "operating_system_credential_store"}
+
+
+@app.post("/api/v1/github/test", tags=["integrations"])
+def test_github_connection() -> dict:
+    try:
+        result = github_client.test_connection()
+        return {"connected": True, "login": result["login"], "mode": "read_only"}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="GitHub connection test failed.") from exc
+
+
+@app.get("/api/v1/github/repos/{owner}/{repo}", tags=["integrations"])
+def read_github_repository(owner: str, repo: str) -> dict:
+    try:
+        return github_client.get_repository(owner, repo)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/github/repos/{owner}/{repo}/contents", tags=["integrations"])
+def read_github_contents(owner: str, repo: str, path: str = "") -> dict | list:
+    try:
+        return github_client.get_repository_contents(owner, repo, path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 @app.post("/api/v1/chat", tags=["chat"])
 def post_chat(payload: ChatPayload) -> dict:
