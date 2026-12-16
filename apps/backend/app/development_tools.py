@@ -52,7 +52,18 @@ def _common_install_candidates() -> list[tuple[str, Path]]:
     program = Path(env["ProgramFiles"]) if env.get("ProgramFiles") else None
     program_x86 = Path(env["ProgramFiles(x86)"]) if env.get("ProgramFiles(x86)") else None
     candidates: list[tuple[str, Path]] = []
-    roots = [root for root in (local, program, program_x86) if root]
+    roots = [root for root in (program, program_x86) if root]
+    if local:
+        user_programs = local / "Programs"
+        candidates.extend([
+            ("Visual Studio Code", user_programs / "Microsoft VS Code" / "Code.exe"),
+            ("Visual Studio Code Insiders", user_programs / "Microsoft VS Code Insiders" / "Code - Insiders.exe"),
+            ("Cursor", user_programs / "Cursor" / "Cursor.exe"),
+            ("Windsurf", user_programs / "Windsurf" / "Windsurf.exe"),
+            ("Sublime Text", user_programs / "Sublime Text" / "sublime_text.exe"),
+            ("Notepad++", user_programs / "Notepad++" / "notepad++.exe"),
+            ("Zed", user_programs / "Zed" / "Zed.exe"),
+        ])
     for root in roots:
         candidates.extend([
             ("Visual Studio Code", root / "Microsoft VS Code" / "Code.exe"),
