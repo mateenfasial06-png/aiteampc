@@ -49,12 +49,14 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Official OAuth/API integrations where available
 - [ ] Voice STT/TTS adapters, spoken prompts, transcript correction and male voice selection where available
 - [ ] Scheduler, reports, monitoring and backups
-- [x] Initial Windows local launcher scripts and quick-start guide (developer setup only; not a native desktop app)
-- [ ] Root main.py bootstrap and first-run wizard
-- [ ] Native desktop shell / Windows packaging and operator documentation
+- [x] Root Windows local launcher and quick-start guide (developer setup only; not a native desktop app)
+- [x] Root main.py bootstrap launcher (first-run wizard still pending)
+- [ ] Native desktop shell / Windows packaging (operator docs are in progress)
 - [ ] Security, resource and recovery tests
 
 ## Current truth
-The FastAPI backend foundation previously passed 10 tests in GitHub Actions on a Windows runner; the dashboard JavaScript syntax check also passed. The new memory CRUD and scoped-chat changes have triggered fresh CI runs and must be treated as pending until those runs complete. This does not replace testing on the user's actual PC; hardware scanning, voice, desktop packaging, browser rendering, and real-device integration remain unverified.
+The latest completed Windows CI run passed **38 backend tests**, the Python launcher compile check, dependency installation, and the dashboard JavaScript syntax check. This is automated CI only; it does not replace testing on the user's actual PC.
 
-The dashboard is a static frontend preview. Its demo tasks are stored only in the current browser session. It does not yet run LLMs, access local PC files, connect to email/WhatsApp, or execute agent tools. Those require the backend, local setup, hardware audit and explicit account authorization.
+Implemented since the original foundation: root bootstrap launcher, Groq/Gemini provider chat and keyring slots, memory CRUD, approval-record CRUD, PC inventory, resource estimates, opt-in Windows desktop controls, foreground-window title lookup, universal editor discovery/launch, and a user-selected read-only workspace preview. These are bounded features, not a complete autonomous agent system.
+
+Still not implemented: real FALCON orchestration, independent agent workers, permission-enforced tool execution, authenticated local session, safe code editing, terminal runner, visual browser automation, voice, scheduler, reports/backup recovery, first-run wizard, native desktop shell and installer. Several dashboard pages remain previews/placeholders. Actual PC hardware, screen control, audio, voice, editor launch and clean-install behavior are not yet verified. See [Full Project Audit](FULL_PROJECT_AUDIT.md) for the complete dependency and release checklist.
