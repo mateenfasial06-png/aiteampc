@@ -382,6 +382,19 @@ $("#focusDesktopWindow")?.addEventListener("click",async()=>{
  finally{button.disabled=false}
 });
 
+$("#openDesktopWebsite")?.addEventListener("click",async()=>{
+ const input=$("#desktopWebsiteUrl"),feedback=$("#desktopWebsiteFeedback"),button=$("#openDesktopWebsite");
+ const url=input?.value.trim();if(!url){feedback.textContent="Enter a public HTTPS website address.";return}
+ button.disabled=true;feedback.textContent="Opening the website in your default browser…";
+ try{
+  const result=await apiRequest("/desktop/open-website",{method:"POST",body:JSON.stringify({url})});
+  feedback.textContent=result.last_action+" • Visible browser session; no app API used.";
+  $("#desktopLastAction").textContent=result.last_action;
+ }catch(error){feedback.textContent="Website was blocked or could not be opened. Use a public HTTPS address and enable the operator."}
+ finally{button.disabled=false}
+});
+
+
 
 // Universal coding editor discovery. The server only launches IDs returned by its local scanner.
 function renderDevelopmentTools(data){
