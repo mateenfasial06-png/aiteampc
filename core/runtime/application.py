@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from core.agents.catalog import load_catalog
 from core.events.bus import EventBus
 from core.orchestration.router import load_routing_policy
+from core.models.routing import load_model_routing
 from core.permissions.policy import PolicyEngine
 from core.runtime.manager import RuntimeManager
 from core.tools.catalog import load_tool_catalog
@@ -16,6 +17,7 @@ from core.tools.windows_adapter import register_windows_tools
 class CoreApplication:
     agents: dict
     routing: dict
+    model_routing: dict
     declared_tools: dict
     policy: PolicyEngine
     events: EventBus
@@ -32,6 +34,7 @@ class CoreApplication:
         return cls(
             agents=load_catalog(),
             routing=load_routing_policy(),
+            model_routing=load_model_routing(),
             declared_tools=load_tool_catalog(),
             policy=policy,
             events=events,
