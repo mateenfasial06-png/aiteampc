@@ -9,8 +9,8 @@
 
 AI Army is a working **local foundation**, not yet a complete autonomous desktop AI operating system.
 
-The latest completed passing Windows CI run at this audit update (run #247, ID `49739844969`) passed:
-- Windows backend test suite: **69 passed**
+The latest completed passing Windows CI run at this audit update (run #265, ID `49740580861`) passed:
+- Windows backend test suite: **77 passed**
 - Dashboard JavaScript syntax check: **passed**
 - Python launcher compile check: **passed**
 - Runtime dependency installation: **passed**
@@ -55,27 +55,27 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 |---|---|---|
 | Windows launcher | Root `main.py` creates `.venv`, installs requirements after confirmation, starts local API/dashboard and stops child processes | Not packaged as a native app; end-to-end installation/update/uninstall not tested |
 | Backend | FastAPI, loopback-only host guard, health endpoint, per-launch local session token | Generic central permission enforcement across every tool is not complete |
-| Database | SQLite with versioned migrations 1-3, audit events, workspace-change and terminal-command records | No full automated database backup/restore workflow |
+| Database | SQLite with versioned migrations 1-4, audit events, workspace-change, terminal-command and agent-plan records | No full automated database backup/restore workflow |
 | Nine agents | Nine registry profiles and skill prompt packs | Profiles are not nine autonomous agents; no live independent workers |
 | Chat | Groq/Gemini provider calls; API keys saved through OS keyring; one-turn chat route | No robust multi-turn conversation manager, streaming, provider failover, token/cost budget or local model runtime |
-| Tasks | Local task create/list/update/delete | Only queued/completed states; no worker queue, running/failed/waiting states, retries, deadlines or handoffs |
+| Tasks | Local task create/list/update/delete; FALCON can generate saved 1-8 step plans assigned to registered agents and owner can approve/reject | Approved plans do not create/run tasks; no worker queue, running/failed/waiting states, retries, deadlines or handoffs |
 | Memory | Basic CRUD and global/agent selection for chat context | No complete private/shared/project memory architecture, provenance, retention or migrations |
-| Approvals | Exact workspace edit proposals and terminal command proposals are bound to immutable IDs and explicit decisions | Other tool classes still need the same proposal-to-execution enforcement |
+| Approvals | Exact workspace edit proposals and terminal command proposals are bound to immutable IDs and explicit decisions; FALCON plans have saved approve/reject status | Plan approval does not execute tasks; other tool classes still need proposal-to-execution enforcement |
 | Emergency stop | Disables desktop operator, cancels active terminal processes and locks terminal execution until backend restart; typing cancels at chunk checkpoints | A PyAutoGUI call already in progress cannot always be interrupted immediately; no agent queue exists yet |
 | PC scanner | Read-only Windows hardware/OS, audio/display enumeration and registered software inventory | No verified GPU VRAM/temperature or complete portable-app inventory |
 | Resource manager | Conservative RAM/CPU-based concurrency estimate | Estimates only; no model benchmark or real workload scheduler |
 | Universal editor discovery | Allowlisted editor/CLI detection from PATH, common Windows install roots and Start Menu shortcuts; selected workspace can be passed to discovered editors where supported | No version detection; portable and uncommon custom installs may be missed |
 
-| Desktop operator | Opt-in Windows screen capture, mouse, ASCII typing, limited hotkeys, scroll, foreground title, visible-window listing and app switching | No visual reasoning loop, natural-language planner, Unicode input, reliable hard interrupt or browser workflow |
+| Desktop operator | Opt-in Windows screen capture, mouse, ASCII typing, limited hotkeys, scroll, foreground title, visible-window listing/app switching, and user-initiated public HTTPS opening in the default browser | No visual reasoning loop, page/DOM inspection, form automation, Unicode input or reliable hard interrupt |
 | Workspace | Persisted user-selected folder; bounded UTF-8 previews; AXEL proposal/diff/approval/apply, local backup and proposal-based restore | Existing UTF-8 text files only (200 KB); no new-file creation or deletion; filesystem race hardening and real-PC QA remain |
-| Terminal runner | Fixed Python/pytest, Git, Node/npm and .NET command allowlist; exact proposal approval, selected-workspace cwd, 120-second timeout, 24 KB output cap and Emergency Stop cancellation | No arbitrary shell, admin commands, package install or unrestricted process control; latest IDE changes pending CI |
+| Terminal runner | Fixed Python/pytest, Git, Node/npm and .NET command allowlist; exact proposal approval, selected-workspace cwd, 120-second timeout, 24 KB output cap and Emergency Stop cancellation | No arbitrary shell, admin commands, package install or unrestricted process control |
 | Dashboard | Responsive dark UI, agent cards, tasks, PC scan, operator, project/workspace, memory/settings/approval views | Several views remain placeholders/demo UI; no browser visual/accessibility QA |
 | Security config | Role profiles, per-launch local session token, request middleware and structured audit events | YAML permission profiles are not yet enforced by one central tool executor across all actions |
 | CI | Windows backend tests and dashboard JS syntax check | No lint/type checks, dependency security scan, packaging tests or real UI automation |
 
 ## 4. Important gaps and inconsistencies found
 
-1. **Master requirements still needs a current implementation-status appendix.** Keep the product specification intact, but distinguish shipped foundation features from future requirements.
+1. **Master requirements now includes an implementation-status appendix.** Keep the product specification intact and continue updating the appendix as features are verified.
 2. **No external app connectors.** The current product decision remains no GitHub/Vercel/Gmail/WhatsApp API connectors or API tokens. Use the user's visible, signed-in browser session for approved website workflows. Groq/Gemini are model providers, not app integrations.
 3. **Desktop emergency stop is not a hard real-time interrupt.** Active typing cancels at chunk checkpoints and terminal processes are terminated, but an in-flight PyAutoGUI click/screenshot or other OS call may complete before stop takes effect.
 4. **Approval enforcement is feature-specific, not yet universal.** File edits and terminal commands have bound proposal/approval/execution flows; all other tool actions still need the same central enforcement.
@@ -106,7 +106,8 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 
 ### Phase C — Real agent system
 - [ ] Implement MAXIMUS multi-turn conversation and task intake.
-- [ ] Implement FALCON planner, task queue, dependencies, retries, timeouts and result review.
+- [x] Add FALCON draft-plan generation (1-8 validated specialist steps), persistent plan storage and explicit approve/reject; approval does not execute tasks.
+- [ ] Implement FALCON task queue, dependencies, retries, timeouts and result review.
 - [ ] Add real agent handoffs with structured inputs/outputs and bounded budgets.
 - [ ] Add shared, private, personal and project memory with access enforcement.
 - [ ] Add provenance, task history, evidence and real status transitions.
@@ -115,7 +116,8 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 ### Phase D — PC and browser operator
 - [ ] Build screenshot → visual interpretation → action → verification loop.
 - [x] Add safe visible-window listing and app switching; universal app workflows remain.
-- [ ] Add visible browser navigation and user-confirmed actions for GitHub/Vercel and other websites.
+- [x] Add user-initiated public HTTPS URL opening in the system default browser; no external app API connectors.
+- [ ] Add visual browser reading and user-confirmed actions for GitHub/Vercel and other websites.
 - [ ] Add upload/deploy verification and rollback guidance.
 - [ ] Add reliable stop, action preview, timeout and recovery behavior.
 
