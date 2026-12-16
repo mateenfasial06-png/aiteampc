@@ -3,14 +3,16 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 from core.contracts import ToolRequest, ToolResult
+from core.permissions.approvals import ApprovalGate
 from core.permissions.policy import PolicyEngine
 
 ToolHandler = Callable[[dict[str, Any]], Any]
 
 
 class ToolRegistry:
-    def __init__(self, policy: PolicyEngine) -> None:
+    def __init__(self, policy: PolicyEngine, approvals: ApprovalGate | None = None) -> None:
         self.policy = policy
+        self.approvals = approvals or ApprovalGate()
         self._handlers: dict[tuple[str, str], tuple[str, ToolHandler]] = {}
 
     def register(self, tool_name: str, action: str, permission_profile: str, handler: ToolHandler) -> None:
@@ -23,15 +25,21 @@ class ToolRegistry:
         return [{"tool": tool, "action": action, "permission_profile": profile}
                 for (tool, action), (profile, _) in sorted(self._handlers.items())]
 
-    def execute(self, request: ToolRequest, *, approved: bool = False) -> ToolResult:
+    def execute(self, request: ToolRequest) -> ToolResult:
         key = (request.tool_name, request.action)
         entry = self._handlers.get(key)
         if entry is None:
             return ToolResult(False, request.tool_name, request.action, error="Tool action is not registered.")
         profile, handler = entry
-        decision = self.policy.evaluate(request.agent_id, profile, request.action, approved=approved)
-        if not decision.allowed:
+        decision = self.policy.evaluate(request.agent_id, profile, request.action)
+        if decision.requires_approval and not self.approvals.consume(request.approval_id, request):
+            return ToolResult(False, request.tool_name, request.action, error="A fresh, matching, single-use user approval is required.")
+        if not decision.allowed and not decision.requires_approval:
             return ToolResult(False, request.tool_name, request.action, error=decision.reason)
+        if decision.requires_approval:
+            decision = self.policy.evaluate(request.agent_id, profile, request.action, approved=True)
+            if not decision.allowed:
+                return ToolResult(False, request.tool_name, request.action, error=decision.reason)
         try:
             output = handler(request.arguments)
             return ToolResult(True, request.tool_name, request.action, output=output)
