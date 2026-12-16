@@ -52,7 +52,7 @@ def test_desktop_mouse_coordinates_and_keyboard_allowlist(monkeypatch):
     clicked = desktop_control.click(200, 300)
     typed = desktop_control.type_text("hello VS Code")
     hotkey = desktop_control.hotkey(["ctrl", "s"])
-    assert moved["ok"] and clicked["ok"] and typed["characters"] == 12
+    assert moved["ok"] and clicked["ok"] and typed["characters"] == 13
     assert hotkey["ok"] and fake.hotkeyed == ("ctrl", "s")
     try:
         desktop_control.press("win")
