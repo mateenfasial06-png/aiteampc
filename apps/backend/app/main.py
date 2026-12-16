@@ -373,7 +373,6 @@ def emergency_stop() -> dict[str, bool | str]:
 
 
 class BrowserVisionPayload(BaseModel):
-    image_base64: str = Field(min_length=100, max_length=8000000)
     prompt: str = Field(default="Identify the visible page's main purpose and clearly visible interactive controls.", min_length=1, max_length=2000)
     slot: int = Field(default=1, ge=1, le=4)
     model: str = Field(default="gemini-2.5-flash", min_length=1, max_length=100)
@@ -1131,8 +1130,8 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
     try:
         # A fresh screenshot is captured from the active recognized browser; the client
         # image is not trusted as evidence that the browser is still foreground.
-        browser_operator.screenshot()
-        result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, payload.image_base64)
+        capture = browser_operator.screenshot()
+        result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, capture["image_base64"])
         record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
                            outcome="success", metadata={"model": payload.model})
         return {"analysis": result, "provider": "gemini", "model": payload.model,
