@@ -58,3 +58,26 @@ def activate_emergency_stop() -> dict[str, bool]:
 
 def action_requires_approval(action_name: str) -> bool:
     return action_name in PROTECTED_ACTIONS
+
+
+def clear_emergency_stop() -> dict[str, bool]:
+    """Persist an explicit owner reset; automation remains disabled."""
+    now = utc_now()
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO system_state(key, value, updated_at) VALUES (?, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at""",
+            ("emergency_stop", "false", now),
+        )
+        connection.execute(
+            """INSERT INTO system_state(key, value, updated_at) VALUES (?, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at""",
+            ("automation_enabled", "false", now),
+        )
+    return get_system_state()
+
+
+def require_emergency_stop_inactive(action: str) -> None:
+    """Guard legacy direct-action routes until they are fully registry-backed."""
+    if get_system_state()["emergency_stop"]:
+        raise PermissionError(f"{action} is blocked while Emergency Stop is active.")
