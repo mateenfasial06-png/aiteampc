@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import json
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Response, status
+import os\n\nfrom fastapi import FastAPI, HTTPException, Response, status, Request\nfrom fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
 from . import desktop_control, development_tools, workspace
@@ -18,7 +18,7 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead\nfrom .session_security import validate_local_session
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -51,6 +51,32 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "PUT"],
     allow_headers=["Content-Type"],
 )
+
+
+@app.middleware("http")
+async def require_local_session(request: Request, call_next):
+    # Health is intentionally public so the launcher can detect startup.
+    if request.url.path == "/api/v1/health" or request.method == "OPTIONS":
+        return await call_next(request)
+
+    # CI uses an explicit test-only bypass; the launcher never sets this flag.
+    if os.getenv("AI_ARMY_TEST_MODE") == "1":
+        return await call_next(request)
+
+    accepted, reason = validate_local_session(
+        request.headers.get("x-ai-army-session", ""),
+        os.getenv("AI_ARMY_SESSION_TOKEN", ""),
+        request.headers.get("origin"),
+    )
+    if not accepted:
+        if reason == "session_unavailable":
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "No local session is configured. Start AI Army with main.py."},
+            )
+        status_code = 403 if reason == "origin_not_allowed" else 401
+        return JSONResponse(status_code=status_code, content={"detail": "Local session validation failed."})
+    return await call_next(request)
 
 
 def now_iso() -> str:
