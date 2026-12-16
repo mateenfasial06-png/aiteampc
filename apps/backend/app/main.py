@@ -197,7 +197,12 @@ ALLOWED_TOOL_IDS = {item["id"] for item in TOOL_CATALOGUE}
 
 @app.get("/api/v1/tools/catalogue", tags=["tools"])
 def tool_catalogue() -> list[dict]:
-    return TOOL_CATALOGUE
+    items = [dict(item) for item in TOOL_CATALOGUE]
+    if github_client.token_configured():
+        for item in items:
+            if item["id"] == "axel_github_read":
+                item["status"] = "configured_read_only"
+    return items
 
 
 @app.get("/api/v1/approvals", response_model=list[ToolApprovalRead], tags=["approvals"])
