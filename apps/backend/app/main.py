@@ -497,17 +497,23 @@ def reset_emergency_stop(payload: EmergencyStopResetPayload) -> dict:
     if payload.confirm is not True:
         raise HTTPException(status_code=400, detail="Explicit confirmation is required to reset Emergency Stop.")
     try:
+        state = clear_emergency_stop()
         run_engine.reset_emergency_stop_latch()
         core = getattr(app.state, "core", None)
         if core is not None:
             core.reset_emergency_stop()
-        state = clear_emergency_stop()
         desktop_control.disable()
         terminal_runner.cancel_all()
         record_audit_event("emergency_stop_reset", actor="local_user", outcome="success",
                            metadata={"automation_enabled": False, "desktop_enabled": False})
         return {"message": "Emergency Stop reset. Automation and desktop remain disabled.", **state}
     except RuntimeError as exc:
+        # Any partial reset failure restores the persistent and in-memory stop gates.
+        state = activate_emergency_stop()
+        run_engine.latch_emergency_stop()
+        core = getattr(app.state, "core", None)
+        if core is not None:
+            core.emergency_stop()
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
