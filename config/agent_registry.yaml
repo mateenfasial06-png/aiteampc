@@ -42,6 +42,6 @@ agents:
     permissions_profile: creative
   - id: orion
     name: ORION
-    role: Integration Manager
+    role: System & Security Manager
     accent: "#8B5CF6"
-    permissions_profile: integrations
+    permissions_profile: system_security
