@@ -99,3 +99,17 @@ def test_launcher_rejects_missing_workspace_folder(tmp_path, monkeypatch):
         pass
     else:
         raise AssertionError("A missing workspace must not be launched")
+
+
+def test_scanner_finds_editor_in_common_install_root(tmp_path, monkeypatch):
+    executable = tmp_path / "Programs" / "Cursor" / "Cursor.exe"
+    executable.parent.mkdir(parents=True)
+    executable.write_bytes(b"")
+    monkeypatch.setattr(development_tools.shutil, "which", lambda command: None)
+    monkeypatch.setattr(development_tools, "_common_install_candidates",
+                        lambda: [("Cursor", executable)])
+    monkeypatch.setattr(development_tools.os, "name", "posix")
+    result = development_tools.scan_development_tools()
+    assert result["count"] == 1
+    assert result["tools"][0]["name"] == "Cursor"
+    assert result["tools"][0]["source"] == "Common install location"
