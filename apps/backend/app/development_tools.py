@@ -169,9 +169,9 @@ def scan_development_tools() -> dict[str, Any]:
         "platform_supported": os.name == "nt",
         "count": len(public_tools),
         "tools": public_tools,
-        "scope": "Known development editors found on PATH and in Windows Start Menu shortcuts.",
+        "scope": "Known development editors found on PATH, common Windows install roots and Windows Start Menu shortcuts.",
         "complete": False,
-        "note": "Portable editors, custom install locations without shortcuts, and unregistered tools may be missed.",
+        "note": "Portable editors, uncommon custom install locations, and unregistered tools may still be missed.",
     }
 
 
