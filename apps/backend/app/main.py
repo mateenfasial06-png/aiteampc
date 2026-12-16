@@ -377,6 +377,11 @@ class BrowserVisionPayload(BaseModel):
     slot: int = Field(default=1, ge=1, le=4)
     model: str = Field(default="gemini-2.5-flash", min_length=1, max_length=100)
 
+class BrowserVisionTargetClickPayload(BaseModel):
+    vision_token: str = Field(min_length=32, max_length=64, pattern="^[a-f0-9]{32}$")
+    target_index: int = Field(ge=0, le=11)
+
+
 class DesktopClickPayload(BaseModel):
     x: int = Field(ge=0, le=20000)
     y: int = Field(ge=0, le=20000)
@@ -1132,9 +1137,11 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
         # image is not trusted as evidence that the browser is still foreground.
         capture = browser_operator.screenshot()
         result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, capture["image_base64"])
+        vision_token = browser_operator.register_vision_targets(capture, result)
         record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
                            outcome="success", metadata={"model": payload.model})
         return {"analysis": result, "provider": "gemini", "model": payload.model,
+                "vision_token": vision_token,
                 "image_base64": capture["image_base64"],
                 "width": capture["width"], "height": capture["height"],
                 "browser_title": capture["browser_title"],
@@ -1146,3 +1153,17 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Gemini visual analysis failed. Check the selected key, model availability and network connection.") from exc
 
+
+
+@app.post("/api/v1/browser/click-target", tags=["browser"])
+def browser_click_target(payload: BrowserVisionTargetClickPayload) -> dict:
+    try:
+        result = browser_operator.click_vision_target(payload.vision_token, payload.target_index)
+        record_audit_event("browser_visual_target_clicked", actor="local_user",
+                           target=result.get("target", "visual_target"), outcome="success",
+                           metadata={"x": result.get("x"), "y": result.get("y")})
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
