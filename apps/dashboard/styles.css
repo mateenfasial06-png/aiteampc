@@ -142,3 +142,14 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .browser-vision-targets button[aria-pressed="true"]{border-color:#e5a323;background:#3a2c12;color:#ffe0a0}
 .browser-vision-targets small{display:block;color:#9eb3c9;margin-top:3px}
 #browserClickSelectedTarget:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* Sequential browser workflow: queued steps are descriptive until freshly re-analyzed and individually approved. */
+.browser-workflow{margin-top:14px;padding:14px;background:#0a1422;border:1px solid #263950;border-radius:10px}
+.browser-workflow h4{margin:0;color:var(--text);font-size:13px}
+.browser-workflow-queue{display:grid;gap:8px;margin:12px 0;padding-left:22px}
+.browser-workflow-queue li{padding:8px 10px;border:1px solid #263950;border-radius:8px;background:#0d1b2b;color:var(--text)}
+.browser-workflow-queue li strong,.browser-workflow-queue li small{display:block}
+.browser-workflow-queue li strong{font-size:11px}
+.browser-workflow-queue li small{margin-top:4px;color:#91a5bd;font-size:10px;line-height:1.5}
+#browserQueueSelectedTarget:disabled{opacity:.45;cursor:not-allowed}
