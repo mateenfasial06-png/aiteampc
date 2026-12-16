@@ -136,6 +136,26 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
                 (3, _utc_now()),
             )
+        if 4 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_plans (
+                    id TEXT PRIMARY KEY,
+                    request TEXT NOT NULL CHECK(length(request) BETWEEN 1 AND 4000),
+                    provider TEXT NOT NULL CHECK(provider IN ('groq','gemini')),
+                    model TEXT NOT NULL,
+                    plan_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
+                    created_at TEXT NOT NULL,
+                    decided_at TEXT
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_agent_plans_created_at ON agent_plans(created_at DESC)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+                (4, _utc_now()),
+            )
         connection.commit()
 
 
@@ -175,26 +195,6 @@ def get_connection(path: Path = DATABASE_PATH) -> Iterator[sqlite3.Connection]:
     connection.execute("PRAGMA foreign_keys = ON")
     try:
         yield connection
-        if 4 not in applied:
-            connection.execute(
-                """CREATE TABLE IF NOT EXISTS agent_plans (
-                    id TEXT PRIMARY KEY,
-                    request TEXT NOT NULL CHECK(length(request) BETWEEN 1 AND 4000),
-                    provider TEXT NOT NULL CHECK(provider IN ('groq','gemini')),
-                    model TEXT NOT NULL,
-                    plan_json TEXT NOT NULL,
-                    status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),
-                    created_at TEXT NOT NULL,
-                    decided_at TEXT
-                )"""
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS idx_agent_plans_created_at ON agent_plans(created_at DESC)"
-            )
-            connection.execute(
-                "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
-                (4, _utc_now()),
-            )
         connection.commit()
     except Exception:
         connection.rollback()
