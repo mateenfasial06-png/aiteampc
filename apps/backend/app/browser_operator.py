@@ -148,6 +148,9 @@ def register_vision_targets(capture: dict, analysis: str) -> str:
         for key in list(_vision_tokens):
             if _vision_tokens[key]["expires"] <= now:
                 _vision_tokens.pop(key, None)
+        if len(_vision_tokens) >= 64:
+            oldest = min(_vision_tokens, key=lambda key: _vision_tokens[key]["expires"])
+            _vision_tokens.pop(oldest, None)
         _vision_tokens[token] = record
     return token
 
