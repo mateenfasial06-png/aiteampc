@@ -244,6 +244,14 @@ def desktop_disable() -> dict:
     return desktop_control.disable()
 
 
+@app.get("/api/v1/desktop/foreground-window", tags=["desktop"])
+def desktop_foreground_window() -> dict:
+    try:
+        return desktop_control.foreground_window()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/desktop/screenshot", tags=["desktop"])
 def desktop_screenshot() -> dict:
     try:
