@@ -9,8 +9,8 @@
 
 AI Army is a working **local foundation**, not yet a complete autonomous desktop AI operating system.
 
-The latest completed passing Windows CI run at this audit update (run #265, ID `49740580861`) passed:
-- Windows backend test suite: **77 passed**
+The latest completed passing Windows CI run at this audit update (run #298, ID `49742789788`) passed:
+- Windows backend test suite: **83 passed**
 - Dashboard JavaScript syntax check: **passed**
 - Python launcher compile check: **passed**
 - Runtime dependency installation: **passed**
