@@ -237,6 +237,8 @@ def _visible_windows() -> list[dict[str, str]]:
             found.append({"id": str(int(handle)), "title": title[:512]})
         return True
 
+    user32.EnumWindows.argtypes = [enum_callback_type, wintypes.LPARAM]
+    user32.EnumWindows.restype = wintypes.BOOL
     callback = enum_callback_type(collect)
     if not user32.EnumWindows(callback, 0):
         raise RuntimeError("Could not enumerate visible Windows applications.")
