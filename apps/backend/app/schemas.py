@@ -35,6 +35,10 @@ class AgentRead(BaseModel):
     role: str
     accent: str
     permissions_profile: str
+    identity: str = "male_persona"
+    persona: str = ""
+    voice_preference: str = "male_sounding_if_available"
+    skills: list[str] = Field(default_factory=list)
 
 
 class HealthRead(BaseModel):
