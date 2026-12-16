@@ -158,7 +158,12 @@ def test_memory_rejects_unknown_agent_and_credentials():
 
 def test_chat_receives_only_global_and_selected_agent_memories(monkeypatch):
     captured = {}
-    monkeypatch.setattr(main_module, "chat_completion", lambda provider, slot, model, message, agent_id: captured.update({"message": message, "agent_id": agent_id}) or "ok")
+
+    def fake_chat(provider, slot, model, message, agent_id, **kwargs):
+        captured.update({"message": message, "agent_id": agent_id, **kwargs})
+        return "ok"
+
+    monkeypatch.setattr(main_module, "chat_completion", fake_chat)
     with TestClient(app) as client:
         global_note = client.post("/api/v1/memories", json={"content": "Global preference note", "category": "preference", "agent_id": "all"})
         agent_note = client.post("/api/v1/memories", json={"content": "ARES research note", "category": "fact", "agent_id": "ares"})
@@ -167,9 +172,9 @@ def test_chat_receives_only_global_and_selected_agent_memories(monkeypatch):
         for record in (global_note.json(), agent_note.json(), other_note.json()):
             client.delete("/api/v1/memories/" + record["id"])
     assert response.status_code == 200
-    assert "Global preference note" in captured["message"]
-    assert "ARES research note" in captured["message"]
-    assert "TITAN private note" not in captured["message"]
+    assert "Global preference note" in captured["skill_context"]
+    assert "ARES research note" in captured["skill_context"]
+    assert "TITAN private note" not in captured["skill_context"]
     assert captured["agent_id"] == "ares"
 
 
