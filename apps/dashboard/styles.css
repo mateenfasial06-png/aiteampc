@@ -78,3 +78,21 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .tool-status-row span{display:grid;gap:4px;min-width:0}.tool-status-row strong{font-size:12px;color:#e6eef8}.tool-status-row small{font-size:10px;color:var(--muted);line-height:1.4}
 .tool-state{flex:none;font-size:8px;letter-spacing:.7px}.tool-state.disconnected{color:#f0bd70}.tool-state.readonly{color:#76d9ad}
 @media(max-width:700px){.approval-list,.tool-catalogue{grid-template-columns:1fr}}
+
+
+/* Local desktop operator */
+.pc-operator-panel{margin-bottom:14px}
+.pc-operator-panel .pc-actions{flex-wrap:wrap}
+.provider-state.connected{color:var(--green);border-color:#2e705f}
+.desktop-preview-wrap{margin-top:16px;min-height:160px;border:1px solid #263950;border-radius:10px;background:#080e18;overflow:hidden}
+#desktopScreenPreview{display:block;width:100%;height:auto;max-height:620px;object-fit:contain;background:#05080e}
+.desktop-preview-wrap .empty-state{min-height:160px}
+.pc-control-grid{margin:14px 0}
+.desktop-control-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.desktop-control-row label,.pc-operator-panel label,.pc-control-grid label{display:grid;gap:6px;color:#8798ae;font:9px var(--mono);letter-spacing:.7px}
+.desktop-control-row input,.pc-control-grid textarea{width:100%;min-width:0;box-sizing:border-box;background:#0b1422;border:1px solid #2a3a50;border-radius:8px;color:var(--text);padding:10px;font-size:11px}
+.pc-control-grid textarea{resize:vertical;margin-top:8px}
+.pc-control-grid .pc-actions{flex-wrap:wrap}
+.pc-control-grid button:disabled,.pc-operator-panel button:disabled{opacity:.5;cursor:not-allowed}
+.github-repo-result{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){.desktop-control-row{grid-template-columns:1fr 1fr}.pc-control-grid .pc-actions{gap:7px}}
