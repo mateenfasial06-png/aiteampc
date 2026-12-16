@@ -55,9 +55,9 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 |---|---|---|
 | Windows launcher | Root `main.py` creates `.venv`, installs requirements after confirmation, starts local API/dashboard and stops child processes | Not packaged as a native app; end-to-end installation/update/uninstall not tested |
 | Backend | FastAPI, loopback-only host guard, health endpoint, per-launch local session token | Generic central permission enforcement across every tool is not complete |
-| Database | SQLite with versioned migrations 1-4, audit events, workspace-change, terminal-command and agent-plan records | No full automated database backup/restore workflow |
+| Database | SQLite with versioned migrations 1-5, audit events, workspace-change, terminal-command, agent-plan and conversation-history records | No full automated database backup/restore workflow |
 | Nine agents | Nine registry profiles and skill prompt packs | Profiles are not nine autonomous agents; no live independent workers |
-| Chat | Groq/Gemini provider calls; API keys saved through OS keyring; one-turn chat route | No robust multi-turn conversation manager, streaming, provider failover, token/cost budget or local model runtime |
+| Chat | Groq/Gemini multi-turn chat; conversation messages stored in SQLite; up to 20 recent messages/12,000 characters passed as context; New chat resets the active thread | No conversation browser/resume UI after app reload, streaming, provider failover, token/cost budget or local model runtime |
 | Tasks | Local task create/list/update/delete; FALCON can generate saved 1-8 step plans assigned to registered agents and owner can approve/reject | Approved plans do not create/run tasks; no worker queue, running/failed/waiting states, retries, deadlines or handoffs |
 | Memory | Basic CRUD and global/agent selection for chat context | No complete private/shared/project memory architecture, provenance, retention or migrations |
 | Approvals | Exact workspace edit proposals and terminal command proposals are bound to immutable IDs and explicit decisions; FALCON plans have saved approve/reject status | Plan approval does not execute tasks; other tool classes still need proposal-to-execution enforcement |
@@ -105,8 +105,9 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 - [ ] Add new-file creation and richer project-wide patch workflows with the same safeguards.
 
 ### Phase C — Real agent system
-- [ ] Implement MAXIMUS multi-turn conversation and task intake.
+- [ ] Implement MAXIMUS voice, natural-language task intake and conversation resume/history browser.
 - [x] Add FALCON draft-plan generation (1-8 validated specialist steps), persistent plan storage and explicit approve/reject; approval does not execute tasks.
+- [x] Add MAXIMUS multi-turn Groq/Gemini chat with local SQLite conversation history and bounded recent context.
 - [ ] Implement FALCON task queue, dependencies, retries, timeouts and result review.
 - [ ] Add real agent handoffs with structured inputs/outputs and bounded budgets.
 - [ ] Add shared, private, personal and project memory with access enforcement.
