@@ -16,7 +16,7 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database
 from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead
 
 app = FastAPI(
     title="AI Army API",
@@ -177,6 +177,99 @@ def emergency_stop() -> dict[str, bool | str]:
     state = activate_emergency_stop()
     return {"message": "Emergency stop activated.", **state}
 
+
+
+
+# Tool catalogue is capability metadata only. No tool executor is registered yet.
+TOOL_CATALOGUE = [
+    {"id": "ares_web_research", "name": "Web research", "agent_id": "ares", "description": "Search public web sources and collect citations.", "status": "not_connected"},
+    {"id": "ares_source_verification", "name": "Source verification", "agent_id": "ares", "description": "Cross-check claims against independent sources.", "status": "not_connected"},
+    {"id": "axel_github_read", "name": "GitHub repository reader", "agent_id": "axel", "description": "Inspect repository files, issues and pull requests.", "status": "not_connected"},
+    {"id": "axel_code_change", "name": "Code change proposal", "agent_id": "axel", "description": "Prepare a reviewed patch proposal; does not commit changes.", "status": "not_connected"},
+    {"id": "axel_test_runner", "name": "Local test runner", "agent_id": "axel", "description": "Run project tests in the user's local workspace.", "status": "not_connected"},
+    {"id": "blaze_pc_scan", "name": "Read-only PC inventory", "agent_id": "blaze", "description": "Use the separately available user-triggered PC scanner.", "status": "available_read_only"},
+    {"id": "blaze_workspace_files", "name": "Approved workspace files", "agent_id": "blaze", "description": "Read or organize only folders explicitly approved by the user.", "status": "not_connected"},
+    {"id": "blaze_browser", "name": "Browser navigation", "agent_id": "blaze", "description": "Navigate websites with explicit permission and action logging.", "status": "not_connected"},
+]
+ALLOWED_TOOL_IDS = {item["id"] for item in TOOL_CATALOGUE}
+
+
+@app.get("/api/v1/tools/catalogue", tags=["tools"])
+def tool_catalogue() -> list[dict]:
+    return TOOL_CATALOGUE
+
+
+@app.get("/api/v1/approvals", response_model=list[ToolApprovalRead], tags=["approvals"])
+def list_tool_approvals(status_filter: str | None = None) -> list[ToolApprovalRead]:
+    if status_filter and status_filter not in {"pending", "approved", "rejected"}:
+        raise HTTPException(status_code=422, detail="Invalid approval status.")
+    query = "SELECT * FROM tool_approvals"
+    params: tuple = ()
+    if status_filter:
+        query += " WHERE status = ?"
+        params = (status_filter,)
+    query += " ORDER BY created_at DESC LIMIT 100"
+    with get_connection() as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [
+        ToolApprovalRead(
+            id=row["id"], agent_id=row["agent_id"], tool_name=row["tool_name"],
+            summary=row["summary"], details=json.loads(row["details_json"]),
+            status=row["status"], created_at=row["created_at"], decided_at=row["decided_at"],
+        )
+        for row in rows
+    ]
+
+
+@app.post("/api/v1/approvals", response_model=ToolApprovalRead, status_code=status.HTTP_201_CREATED, tags=["approvals"])
+def create_tool_approval(payload: ToolProposalCreate) -> ToolApprovalRead:
+    if payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    if payload.tool_name not in ALLOWED_TOOL_IDS:
+        raise HTTPException(status_code=422, detail="Tool is not in the registered capability catalogue.")
+    summary = payload.summary.strip()
+    if not summary:
+        raise HTTPException(status_code=422, detail="Proposal summary cannot be blank.")
+    now = now_iso()
+    record = {
+        "id": str(uuid4()), "agent_id": payload.agent_id,
+        "tool_name": payload.tool_name, "summary": summary,
+        "details_json": json.dumps(payload.details, ensure_ascii=False),
+        "status": "pending", "created_at": now, "decided_at": None,
+    }
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO tool_approvals
+               (id, agent_id, tool_name, summary, details_json, status, created_at, decided_at)
+               VALUES (:id, :agent_id, :tool_name, :summary, :details_json, :status, :created_at, :decided_at)""",
+            record,
+        )
+    return ToolApprovalRead(
+        id=record["id"], agent_id=record["agent_id"], tool_name=record["tool_name"],
+        summary=record["summary"], details=payload.details, status="pending",
+        created_at=now, decided_at=None,
+    )
+
+
+@app.post("/api/v1/approvals/{approval_id}/decision", response_model=ToolApprovalRead, tags=["approvals"])
+def decide_tool_approval(approval_id: str, payload: ToolApprovalDecision) -> ToolApprovalRead:
+    decided_at = now_iso()
+    with get_connection() as connection:
+        row = connection.execute("SELECT * FROM tool_approvals WHERE id = ?", (approval_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Approval request not found.")
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="This approval request has already been decided.")
+        connection.execute(
+            "UPDATE tool_approvals SET status = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
+            (payload.decision, decided_at, approval_id),
+        )
+        updated = connection.execute("SELECT * FROM tool_approvals WHERE id = ?", (approval_id,)).fetchone()
+    return ToolApprovalRead(
+        id=updated["id"], agent_id=updated["agent_id"], tool_name=updated["tool_name"],
+        summary=updated["summary"], details=json.loads(updated["details_json"]),
+        status=updated["status"], created_at=updated["created_at"], decided_at=updated["decided_at"],
+    )
 
 
 @app.get("/api/v1/memories", response_model=list[MemoryRead], tags=["memory"])
