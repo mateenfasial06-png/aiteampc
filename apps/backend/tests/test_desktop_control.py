@@ -99,3 +99,27 @@ def test_foreground_window_route_is_local_operator_gated(monkeypatch):
     with TestClient(app) as client:
         response = client.get("/api/v1/desktop/foreground-window")
     assert response.status_code == 409
+
+
+def test_emergency_stop_cancels_long_typing_at_next_chunk(monkeypatch):
+    fake = setup_fake(monkeypatch)
+    desktop_control.enable()
+    original_write = fake.write
+    writes = []
+
+    def write_then_stop(chunk, **kwargs):
+        writes.append(chunk)
+        original_write(chunk, **kwargs)
+        if len(writes) == 1:
+            desktop_control.disable()
+
+    fake.write = write_then_stop
+    try:
+        desktop_control.type_text("abcdefghijklmnopqrstuvwxyz0123456789")
+    except RuntimeError as exc:
+        assert "cancelled" in str(exc).lower()
+    else:
+        raise AssertionError("Emergency Stop should cancel typing before the next chunk")
+
+    assert len(writes) == 1
+    assert desktop_control.status()["enabled"] is False
