@@ -316,7 +316,7 @@ def desktop_scroll(payload: DesktopScrollPayload) -> dict:
 TOOL_CATALOGUE = [
     {"id": "ares_web_research", "name": "Web research", "agent_id": "ares", "description": "Search public web sources and collect citations.", "status": "not_connected"},
     {"id": "ares_source_verification", "name": "Source verification", "agent_id": "ares", "description": "Cross-check claims against independent sources.", "status": "not_connected"},
-    {"id": "axel_github_read", "name": "GitHub repository reader", "agent_id": "axel", "description": "Inspect repository files, issues and pull requests.", "status": "not_connected"},
+    {"id": "axel_browser_repo_workflow", "name": "GitHub browser workflow", "agent_id": "axel", "description": "Use the owner’s signed-in browser session; no GitHub API token or connector.", "status": "manual_browser"},
     {"id": "axel_code_change", "name": "Code change proposal", "agent_id": "axel", "description": "Prepare a reviewed patch proposal; does not commit changes.", "status": "not_connected"},
     {"id": "axel_test_runner", "name": "Local test runner", "agent_id": "axel", "description": "Run project tests in the user's local workspace.", "status": "not_connected"},
     {"id": "blaze_pc_scan", "name": "Read-only PC inventory", "agent_id": "blaze", "description": "Use the separately available user-triggered PC scanner.", "status": "available_read_only"},
