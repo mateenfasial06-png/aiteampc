@@ -23,8 +23,8 @@ def test_database_migrations_are_versioned_and_repeatable(tmp_path):
             )
         }
 
-    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,)]
-    assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events", "workspace_changes", "terminal_commands", "agent_plans", "conversations", "conversation_messages", "task_runs", "run_steps"} <= tables
+    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,)]
+    assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events", "workspace_changes", "terminal_commands", "agent_plans", "conversations", "conversation_messages", "task_runs", "run_steps", "browser_workflows"} <= tables
 
 
 def test_audit_event_persists_structured_metadata(tmp_path):
@@ -64,3 +64,26 @@ def test_audit_event_rejects_oversized_metadata(tmp_path):
 
     with pytest.raises(ValueError, match="exceeds 4000"):
         record_audit_event("test_event", metadata={"payload": "x" * 5000}, path=database)
+
+
+def test_browser_workflow_storage_is_initialized_and_persistent(tmp_path):
+    database = tmp_path / "army.sqlite3"
+    initialize_database(database)
+    with sqlite3.connect(database) as connection:
+        initial = connection.execute(
+            "SELECT steps_json FROM browser_workflows WHERE id='default'"
+        ).fetchone()
+        connection.execute(
+            "UPDATE browser_workflows SET steps_json=? WHERE id='default'",
+            ('[{"id":"step-1","label":"Open menu","purpose":"Select the visible menu"}]',),
+        )
+        saved = connection.execute(
+            "SELECT steps_json FROM browser_workflows WHERE id='default'"
+        ).fetchone()
+    assert initial == ("[]",)
+    assert '"Open menu"' in saved[0]
+    initialize_database(database)
+    with sqlite3.connect(database) as connection:
+        assert connection.execute(
+            "SELECT steps_json FROM browser_workflows WHERE id='default'"
+        ).fetchone() == saved
