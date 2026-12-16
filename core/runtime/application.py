@@ -48,6 +48,12 @@ class CoreApplication:
         self.events.publish("system.emergency_stop", result)
         return result
 
+    def reset_emergency_stop(self) -> None:
+        """Reset core execution gates after the persistent owner reset."""
+        self.runtime.reset_emergency_stop()
+        self.policy.set_emergency_stop(False)
+        self.events.publish("system.emergency_stop_reset", {"reset": True})
+
     def shutdown(self) -> None:
         self.emergency_stop()
         self.runtime.shutdown()
