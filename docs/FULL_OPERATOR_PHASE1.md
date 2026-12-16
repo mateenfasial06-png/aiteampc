@@ -43,13 +43,15 @@ The desktop operator is disabled every time the backend starts. The owner must e
 
 The local dashboard now includes a **Scan coding apps** action. It checks known IDE/editor commands on PATH and matching Windows Start Menu shortcuts, including Visual Studio Code, Visual Studio, Cursor, Windsurf, JetBrains IDEs, Android Studio, Sublime Text, Notepad++, Zed, OpenCode CLI, Aider CLI and Claude Code CLI. The scanner is read-only. Launch is limited to an editor ID returned by the scanner; the API never accepts an arbitrary executable path or shell command. The owner confirms each launch in the dashboard.
 
+The Project Manager page now opens a native Windows folder picker. After the owner selects a project folder, the dashboard can list a bounded file inventory and preview approved UTF-8 text files. The first phase is read-only: hidden/generated folders, symbolic links, `.env` files and secret-like files are blocked; previews are capped at 200 KB per file. The selected folder is held in memory and must be selected again after restarting the backend.
+
 This first discovery pass may miss portable applications, custom installations without Start Menu shortcuts, and tools not in the allowlist. It does not claim to enumerate every application installed on Windows.
 
 ## Next phases
 
 1. Expand read-only PC inventory for development runtimes, browsers and additional IDEs, while keeping a clear incomplete-inventory warning.
-2. Add active-window awareness and approved workspace selection.
-3. Add editor-neutral project file reading/editing, integrated terminal use and test verification (not limited to VS Code).
+2. Add editor-neutral, user-approved code editing with backups and change review.
+3. Add an allowlisted terminal task runner and test verification (not limited to VS Code).
 4. Add visible browser control for user-authorized GitHub/Vercel workflows and manual upload/deploy steps; no app API tokens or connectors.
 5. Add the agent planner that translates natural-language tasks into observable, reversible desktop actions and verifies each step.
 
