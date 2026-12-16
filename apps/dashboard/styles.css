@@ -60,3 +60,21 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .pc-app-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(90px,.6fr) minmax(100px,.8fr);gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--border);font-size:12px}
 .pc-app-row strong{font-weight:650;overflow-wrap:anywhere}.pc-app-row span,.pc-app-row small{color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:620px){.pc-app-row{grid-template-columns:1fr 1fr}.pc-app-row small{grid-column:1/-1}}
+
+
+/* Local owner approval queue and capability registry */
+.approval-panel,.tool-catalogue-panel{margin:18px 0}
+.approval-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.approval-card{min-width:0;border:1px solid var(--border);border-radius:12px;padding:14px;background:linear-gradient(145deg,rgba(18,35,57,.88),rgba(9,18,31,.9))}
+.approval-card-head,.approval-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.approval-agent,.approval-status{font-size:9px;font-weight:850;letter-spacing:1px;color:var(--cyan)}
+.approval-status.pending{color:#f3c66d}
+.approval-card h4{margin:12px 0 5px;color:#eaf2fc;font-size:14px}
+.approval-tool{margin:0;color:var(--muted);font-size:11px}
+.approval-card pre{max-height:120px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#081322;border:1px solid #23364e;border-radius:8px;padding:9px;color:#a9bdd3;font-size:10px}
+.approval-actions{justify-content:flex-start;margin-top:10px}
+.tool-catalogue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.tool-status-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--border);border-radius:10px;padding:11px;background:rgba(255,255,255,.02)}
+.tool-status-row span{display:grid;gap:4px;min-width:0}.tool-status-row strong{font-size:12px;color:#e6eef8}.tool-status-row small{font-size:10px;color:var(--muted);line-height:1.4}
+.tool-state{flex:none;font-size:8px;letter-spacing:.7px}.tool-state.disconnected{color:#f0bd70}.tool-state.readonly{color:#76d9ad}
+@media(max-width:700px){.approval-list,.tool-catalogue{grid-template-columns:1fr}}
