@@ -92,7 +92,7 @@ function renderTasks(){
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
-function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();window.scrollTo({top:0,behavior:"smooth"})}
 async function refreshFromApi(){
  try{
   const [agentsData,tasksData]=await Promise.all([apiRequest("/agents"),apiRequest("/tasks")]);
@@ -242,4 +242,32 @@ $("#memoryList").addEventListener("click",async event=>{
   try{await apiRequest("/memories/"+encodeURIComponent(del.dataset.deleteMemory),{method:"DELETE"});if(editingMemoryId===del.dataset.deleteMemory)resetMemoryForm();await loadMemories();setMemoryFeedback("Memory deleted from local storage.","success")}
   catch{setMemoryFeedback("Could not delete this memory.","error")}
  }
+});
+
+
+// Owner-controlled approval queue. A decision records consent only; no tool runs here.
+function setApprovalFeedback(message,kind=""){
+ const el=$("#approvalFeedback");if(!el)return;el.textContent=message;el.className="provider-feedback"+(kind?" "+kind:"");
+}
+async function loadApprovals(){
+ if(!apiAvailable){setApprovalFeedback("Local backend is offline. Start AI Army on your PC first.","error");return}
+ try{
+  const [items,catalogue]=await Promise.all([apiRequest("/approvals?status_filter=pending"),apiRequest("/tools/catalogue")]);
+  const list=$("#approvalList");
+  if(!items.length)list.innerHTML='<div class="empty-state"><span class="empty-icon">✓</span><strong>No pending approvals</strong><small>Nothing is waiting for your decision.</small></div>';
+  else list.innerHTML=items.map(item=>'<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">'+escapeHtml(item.agent_id.toUpperCase())+'</span><span class="approval-status pending">PENDING</span></div><h4>'+escapeHtml(item.summary)+'</h4><p class="approval-tool">'+escapeHtml(item.tool_name)+'</p><pre>'+escapeHtml(JSON.stringify(item.details||{},null,2))+'</pre><div class="approval-actions"><button class="primary-btn" type="button" data-approval-decision="approved" data-approval-id="'+escapeHtml(item.id)+'">Approve</button><button class="small-btn" type="button" data-approval-decision="rejected" data-approval-id="'+escapeHtml(item.id)+'">Reject</button></div></article>').join("");
+  $("#toolCatalogue").innerHTML=catalogue.map(item=>'<div class="tool-status-row"><span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.description)+'</small></span><b class="tool-state '+(item.status==="available_read_only"?"readonly":"disconnected")+'">'+(item.status==="available_read_only"?"READ ONLY":"NOT CONNECTED")+'</b></div>').join("");
+  setApprovalFeedback(items.length+" pending proposal(s). Approval does not execute an action.","success");
+ }catch(error){setApprovalFeedback("Could not load approvals. Check the local API.","error")}
+}
+$("#refreshApprovals")?.addEventListener("click",loadApprovals);
+$("#approvalList")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-approval-decision]");if(!button)return;
+ const id=button.dataset.approvalId,decision=button.dataset.approvalDecision;
+ if(!window.confirm((decision==="approved"?"Approve":"Reject")+" this proposal? Approval records consent only and will not execute it."))return;
+ button.disabled=true;
+ try{
+  await apiRequest("/approvals/"+encodeURIComponent(id)+"/decision",{method:"POST",body:JSON.stringify({decision})});
+  await loadApprovals();setApprovalFeedback("Decision recorded. No external or PC action was executed.","success");
+ }catch(error){button.disabled=false;setApprovalFeedback("Could not record the decision. Refresh and try again.","error")}
 });
