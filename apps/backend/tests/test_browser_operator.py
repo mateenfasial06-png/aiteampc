@@ -125,3 +125,45 @@ def test_gemini_vision_rejects_malformed_structured_response(monkeypatch):
     image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
     with pytest.raises(RuntimeError, match="structured visual targets"):
         providers.analyze_image("gemini", 1, "gemini-2.5-flash", "Describe", image)
+
+
+def test_visual_target_click_requires_exact_unchanged_screenshot(monkeypatch):
+    import base64
+    import json
+    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nvisual-test").decode("ascii")
+    capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Example - Google Chrome"}
+    analysis = json.dumps({"targets": [{"label": "Continue", "x_percent": 50, "y_percent": 25}]})
+    token = browser_operator.register_vision_targets(capture, analysis)
+    monkeypatch.setattr(browser_operator, "screenshot", lambda: dict(capture))
+    actions = []
+    monkeypatch.setattr(browser_operator, "click", lambda x, y: actions.append((x, y)) or {"ok": True})
+    result = browser_operator.click_vision_target(token, 0)
+    assert actions == [(500, 200)]
+    assert result["target"] == "Continue"
+
+
+def test_visual_target_click_rejects_changed_screenshot_and_consumes_token(monkeypatch):
+    import base64
+    import json
+    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nfirst").decode("ascii")
+    changed = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nchanged").decode("ascii")
+    capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Chrome"}
+    token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "Save", "x_percent": 50, "y_percent": 50}]}))
+    monkeypatch.setattr(browser_operator, "screenshot", lambda: {**capture, "image_base64": changed})
+    actions = []
+    monkeypatch.setattr(browser_operator, "click", lambda *args: actions.append(args))
+    with pytest.raises(RuntimeError, match="screen changed"):
+        browser_operator.click_vision_target(token, 0)
+    with pytest.raises(ValueError, match="expired"):
+        browser_operator.click_vision_target(token, 0)
+    assert actions == []
+
+
+def test_visual_target_click_rejects_invalid_target_index(monkeypatch):
+    import base64
+    import json
+    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nvisual-test").decode("ascii")
+    capture = {"image_base64": image, "width": 100, "height": 100, "browser_title": "Chrome"}
+    token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "OK", "x_percent": 10, "y_percent": 10}]}))
+    with pytest.raises(ValueError, match="valid target"):
+        browser_operator.click_vision_target(token, 3)
