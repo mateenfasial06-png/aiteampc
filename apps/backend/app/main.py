@@ -357,6 +357,7 @@ def run_pc_scan() -> dict:
 def emergency_stop() -> dict[str, bool | str]:
     desktop_control.disable()
     terminal_runner.cancel_all()
+    run_engine.latch_emergency_stop()
     run_engine.cancel_all_runs()
     state = activate_emergency_stop()
     record_audit_event("emergency_stop_activated", actor="local_user", outcome="success")
