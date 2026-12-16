@@ -42,3 +42,22 @@ def test_launcher_rejects_unknown_tool_id(monkeypatch):
         assert "not found" in str(exc)
     else:
         raise AssertionError("Unknown executable IDs must not be launched")
+
+
+
+def test_cli_coding_agent_opens_a_separate_terminal(monkeypatch):
+    target = r"C:\\Tools\\opencode.cmd"
+    tool_id = development_tools._tool_id("cli", target)
+    monkeypatch.setattr(
+        development_tools, "_discover_tools",
+        lambda: [{"id": tool_id, "name": "OpenCode CLI", "source": "PATH",
+                  "launch_kind": "cli", "launch_target": target}],
+    )
+    launched = {}
+    monkeypatch.setattr(development_tools, "os", SimpleNamespace(name="nt", environ={}))
+    monkeypatch.setattr(development_tools.subprocess, "Popen",
+                        lambda args, **kwargs: launched.update(args=args, kwargs=kwargs))
+    result = development_tools.launch_development_tool(tool_id)
+    assert result["launched"] == "OpenCode CLI"
+    assert launched["args"] == ["cmd.exe", "/k", f'"{target}"']
+    assert launched["kwargs"]["shell"] is False
