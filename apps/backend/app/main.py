@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
-from . import github_client
+from . import github_client, desktop_control
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -175,10 +175,99 @@ def run_pc_scan() -> dict:
 
 @app.post("/api/v1/system/emergency-stop", tags=["system"])
 def emergency_stop() -> dict[str, bool | str]:
+    desktop_control.disable()
     state = activate_emergency_stop()
     return {"message": "Emergency stop activated.", **state}
 
 
+
+
+
+# Local desktop operator: disabled at every backend start; user must enable it in the PC dashboard.
+@app.get("/api/v1/desktop/status", tags=["desktop"])
+def desktop_status() -> dict:
+    return desktop_control.status()
+
+
+@app.post("/api/v1/desktop/enable", tags=["desktop"])
+def desktop_enable() -> dict:
+    try:
+        return desktop_control.enable()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/disable", tags=["desktop"])
+def desktop_disable() -> dict:
+    return desktop_control.disable()
+
+
+@app.post("/api/v1/desktop/screenshot", tags=["desktop"])
+def desktop_screenshot() -> dict:
+    try:
+        return desktop_control.screenshot()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/move", tags=["desktop"])
+def desktop_move(payload: DesktopMovePayload) -> dict:
+    try:
+        return desktop_control.move(payload.x, payload.y)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/click", tags=["desktop"])
+def desktop_click(payload: DesktopClickPayload) -> dict:
+    try:
+        return desktop_control.click(payload.x, payload.y, payload.button, payload.clicks)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/type", tags=["desktop"])
+def desktop_type(payload: DesktopTypePayload) -> dict:
+    try:
+        return desktop_control.type_text(payload.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/press", tags=["desktop"])
+def desktop_press(payload: DesktopPressPayload) -> dict:
+    try:
+        return desktop_control.press(payload.key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/hotkey", tags=["desktop"])
+def desktop_hotkey(payload: DesktopHotkeyPayload) -> dict:
+    try:
+        return desktop_control.hotkey(payload.keys)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/scroll", tags=["desktop"])
+def desktop_scroll(payload: DesktopScrollPayload) -> dict:
+    try:
+        return desktop_control.scroll(payload.amount)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 # Tool catalogue is capability metadata only. No tool executor is registered yet.
@@ -347,6 +436,28 @@ def delete_memory(memory_id: str) -> Response:
         raise HTTPException(status_code=404, detail="Memory not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+
+class DesktopClickPayload(BaseModel):
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+    button: str = Field(default="left", pattern="^(left|right)$")
+    clicks: int = Field(default=1, ge=1, le=2)
+
+class DesktopMovePayload(BaseModel):
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+
+class DesktopTypePayload(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+class DesktopPressPayload(BaseModel):
+    key: str = Field(min_length=1, max_length=20)
+
+class DesktopHotkeyPayload(BaseModel):
+    keys: list[str] = Field(min_length=2, max_length=3)
+
+class DesktopScrollPayload(BaseModel):
+    amount: int = Field(ge=-10, le=10)
 
 class GitHubTokenPayload(BaseModel):
     token: str = Field(min_length=1, max_length=512)
