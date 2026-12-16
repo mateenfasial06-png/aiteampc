@@ -79,6 +79,16 @@ approval_required:
   - purchase_or_payment
   - financial_transfer
   - live_trade
+  - click_visual_target
+  - type_text
+  - press_key
+  - hotkey
+  - scroll
+  - navigate_public_https
+  - apply_approved_edit
+  - run_approved_command
+  - launch_editor
+  - switch_application
 
 emergency_stop:
   enabled: true
