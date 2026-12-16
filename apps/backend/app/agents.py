@@ -8,7 +8,7 @@ from .config import AGENT_REGISTRY_PATH
 
 
 @lru_cache(maxsize=1)
-def get_agents() -> list[dict[str, str]]:
+def get_agents() -> list[dict]:
     if not AGENT_REGISTRY_PATH.exists():
         raise RuntimeError(f"Agent registry not found: {AGENT_REGISTRY_PATH}")
 
@@ -30,7 +30,14 @@ def get_agents() -> list[dict[str, str]]:
         if agent_id in seen_ids:
             raise RuntimeError(f"Duplicate agent id: {agent_id}")
         seen_ids.add(agent_id)
-        normalized.append({key: str(item[key]) for key in required})
+        profile = {key: str(item[key]) for key in required}
+        profile.update({
+            "identity": str(item.get("identity", "male_persona")),
+            "persona": str(item.get("persona", "")),
+            "voice_preference": str(item.get("voice_preference", "male_sounding_if_available")),
+            "skills": [str(skill) for skill in item.get("skills", []) if isinstance(skill, str)],
+        })
+        normalized.append(profile)
 
     return normalized
 
