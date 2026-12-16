@@ -28,6 +28,7 @@ let tasks=[];
 let apiAvailable=false;
 let maximusConversationId=null;
 let conversationSignature=null;
+let conversationStorageKey=null;
 function safeRead(){try{return JSON.parse(sessionStorage.getItem("ai-army-demo-tasks")||"[]")}catch{return[]}}
 function saveTasks(){try{sessionStorage.setItem("ai-army-demo-tasks",JSON.stringify(tasks))}catch{}}
 async function apiRequest(path,options={}){
@@ -235,10 +236,15 @@ async function sendMaximusMessage(event){
  const provider=document.querySelector('#chatProvider').value,slot=Number(document.querySelector('#chatSlot').value),model=document.querySelector(provider==='groq'?'#groqModel':'#geminiModel').value;
  addChatBubble('user',message);input.value='';send.disabled=true;const pending=addChatBubble('assistant','MAXIMUS is thinking…');
  const signature=[selectedAgentId,provider,slot,model].join("|");
- if(conversationSignature!==signature){maximusConversationId=null;conversationSignature=signature}
+ if(conversationSignature!==signature){
+  conversationSignature=signature;
+  conversationStorageKey="ai-army-conversation-"+signature;
+  try{maximusConversationId=sessionStorage.getItem(conversationStorageKey)||null}catch{maximusConversationId=null}
+ }
  try{
   const result=await apiRequest('/chat',{method:'POST',body:JSON.stringify({provider:provider,slot:slot,model:model,message:message,agent_id:selectedAgentId,conversation_id:maximusConversationId})});
   maximusConversationId=result.conversation_id||null;
+  try{if(conversationStorageKey&&maximusConversationId)sessionStorage.setItem(conversationStorageKey,maximusConversationId)}catch{}
   pending.textContent=result.reply;
   document.querySelector('#runtimeSummary').textContent='MULTI-TURN CHAT READY';
  }catch(error){pending.textContent='Could not reach AI provider. Confirm local backend, saved key slot and model.'}
@@ -258,6 +264,12 @@ document.addEventListener('click',function(event){const button=event.target.clos
 document.querySelector('#testGroq').addEventListener('click',function(){if(isLocalDashboard)testProvider('groq')});
 document.querySelector('#testGemini').addEventListener('click',function(){if(isLocalDashboard)testProvider('gemini')});
 document.querySelector('#providerChatForm').addEventListener('submit',function(e){if(!isLocalDashboard){e.preventDefault();return}sendMaximusMessage(e)});
+document.querySelector('#newMaximusConversation')?.addEventListener('click',function(){
+ if(conversationStorageKey){try{sessionStorage.removeItem(conversationStorageKey)}catch{}}
+ maximusConversationId=null;conversationSignature=null;conversationStorageKey=null;
+ const root=document.querySelector('#chatTranscript');
+ root.innerHTML='<div class="chat-welcome"><div class="chat-welcome-orb">M</div><strong>MAXIMUS chat test</strong><span>New conversation. Send a message when ready.</span></div>';
+});
 [['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density'],['accentSetting','ai-army-accent']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
 applyAppearanceSettings();
 const refreshOriginal=refreshFromApi;
