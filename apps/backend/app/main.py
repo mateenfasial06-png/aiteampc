@@ -392,6 +392,13 @@ class BrowserWorkflowPayload(BaseModel):
     steps: list[BrowserWorkflowStepPayload] = Field(max_length=5)
 
 
+class BrowserWorkflowEventPayload(BaseModel):
+    step_id: str = Field(min_length=1, max_length=80)
+    label: str = Field(min_length=1, max_length=80)
+    event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
+    detail: str = Field(default="", max_length=500)
+
+
 class DesktopClickPayload(BaseModel):
     x: int = Field(ge=0, le=20000)
     y: int = Field(ge=0, le=20000)
@@ -1208,3 +1215,31 @@ def save_browser_workflow(payload: BrowserWorkflowPayload) -> dict:
     record_audit_event("browser_workflow_saved", actor="local_user", target="default",
                        outcome="success", metadata={"step_count": len(steps)})
     return {"steps": steps, "updated_at": now}
+
+
+@app.post("/api/v1/browser/workflow/events", tags=["browser"])
+def record_browser_workflow_event(payload: BrowserWorkflowEventPayload) -> dict:
+    event_id = str(uuid4())
+    now = now_iso()
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO browser_workflow_events
+               (id, step_id, label, event_type, detail, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (event_id, payload.step_id, payload.label, payload.event_type, payload.detail, now),
+        )
+    return {"id": event_id, "step_id": payload.step_id, "label": payload.label,
+            "event_type": payload.event_type, "detail": payload.detail, "created_at": now}
+
+
+@app.get("/api/v1/browser/workflow/events", tags=["browser"])
+def list_browser_workflow_events(limit: int = 50) -> dict:
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100.")
+    with get_connection() as connection:
+        rows = connection.execute(
+            """SELECT id, step_id, label, event_type, detail, created_at
+               FROM browser_workflow_events ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+    return {"events": [dict(row) for row in rows]}
