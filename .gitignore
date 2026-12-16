@@ -22,12 +22,11 @@ dist/
 build/
 coverage/
 
-# Local data and logs
-data/pc_scan*.json
-data/pc_scan*.tmp
-data/local/
+# Local-only state, reports, memory, logs and backups
+data/
 memory/local/
 logs/
+backups/
 *.log
 *.sqlite
 *.db
