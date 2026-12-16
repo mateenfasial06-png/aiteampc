@@ -1135,6 +1135,9 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
         record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
                            outcome="success", metadata={"model": payload.model})
         return {"analysis": result, "provider": "gemini", "model": payload.model,
+                "image_base64": capture["image_base64"],
+                "width": capture["width"], "height": capture["height"],
+                "browser_title": capture["browser_title"],
                 "note": "Suggestions only. No browser actions were performed."}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
