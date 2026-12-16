@@ -33,6 +33,15 @@ COMMANDS = {
 }
 
 
+def _external_argv(executable: str, *arguments: str) -> list[str]:
+    # Windows PATH commonly resolves npm to npm.cmd, which CreateProcess cannot
+    # launch directly. Only fixed, internally selected arguments reach cmd.exe.
+    if os.name == "nt" and Path(executable).suffix.casefold() in {".cmd", ".bat"}:
+        command_line = '"' + executable + '" ' + " ".join(arguments)
+        return [os.environ.get("COMSPEC", "cmd.exe"), "/d", "/s", "/c", command_line]
+    return [executable, *arguments]
+
+
 def _command_argv(command_id: str, root: Path) -> list[str]:
     if command_id not in COMMANDS:
         raise ValueError("Command is not in the approved terminal allowlist.")
@@ -55,7 +64,7 @@ def _command_argv(command_id: str, root: Path) -> list[str]:
         if not executable:
             raise RuntimeError("npm was not found on PATH.")
         if command_id == "npm_version":
-            return [executable, "--version"]
+            return _external_argv(executable, "--version")
         package = root / "package.json"
         if not package.is_file():
             raise ValueError("No package.json exists in the selected workspace root.")
@@ -66,7 +75,7 @@ def _command_argv(command_id: str, root: Path) -> list[str]:
         script = "test" if command_id == "npm_test" else "build"
         if not isinstance(data.get("scripts"), dict) or not data["scripts"].get(script):
             raise ValueError(f"No existing npm '{script}' script is defined.")
-        return [executable, "run", script]
+        return _external_argv(executable, "run", script)
     if command_id in {"dotnet_test", "dotnet_build"}:
         executable = shutil.which("dotnet")
         if not executable:
