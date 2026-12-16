@@ -1,0 +1,62 @@
+"""Windows/local adapters exposed through the shared policy-controlled registry.
+
+These adapters wrap existing backend modules; API routes are migrated to this
+registry incrementally. Never call these functions directly from model output.
+"""
+from __future__ import annotations
+from typing import Any
+
+from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, terminal_runner, workspace
+from core.tools.registry import ToolRegistry
+
+
+def register_windows_tools(registry: ToolRegistry) -> None:
+    def add(tool: str, action: str, profile: str, handler) -> None:
+        registry.register(tool, action, profile, handler)
+
+    # Emergency stop is deliberately available even while the policy is locked.
+    def stop(_: dict[str, Any]) -> dict:
+        desktop_control.disable()
+        terminal_runner.cancel_all()
+        registry.policy.set_emergency_stop(True)
+        return {"stopped": True, "desktop": desktop_control.status()}
+
+    add("system", "emergency_stop", "system_security", stop)
+
+    # Desktop and visible-window controls.
+    add("desktop", "capture_screen", "pc_operator", lambda _: desktop_control.screenshot())
+    add("desktop", "inspect_visible_window", "pc_operator", lambda _: desktop_control.foreground_window())
+    add("desktop", "list_windows", "pc_operator", lambda _: desktop_control.list_windows())
+    add("desktop", "focus_window", "pc_operator", lambda a: desktop_control.focus_window(str(a["window_id"])))
+    add("desktop", "move_mouse", "pc_operator", lambda a: desktop_control.move(int(a["x"]), int(a["y"])))
+    add("desktop", "click", "pc_operator", lambda a: desktop_control.click(int(a["x"]), int(a["y"]), str(a.get("button", "left")), int(a.get("clicks", 1))))
+    add("desktop", "type_text", "pc_operator", lambda a: desktop_control.type_text(str(a["text"])))
+    add("desktop", "press_key", "pc_operator", lambda a: desktop_control.press(str(a["key"])))
+    add("desktop", "hotkey", "pc_operator", lambda a: desktop_control.hotkey(list(a["keys"])))
+    add("desktop", "scroll", "pc_operator", lambda a: desktop_control.scroll(int(a["amount"])))
+
+    # Browser actions are limited to a recognized foreground browser.
+    add("browser", "list_browser_windows", "pc_operator", lambda _: browser_operator.list_windows())
+    add("browser", "focus_browser", "pc_operator", lambda a: browser_operator.focus_window(str(a["window_id"])))
+    add("browser", "capture_browser", "pc_operator", lambda _: browser_operator.screenshot())
+    add("browser", "navigate_public_https", "pc_operator", lambda a: browser_operator.navigate(str(a["url"])))
+    add("browser", "click", "pc_operator", lambda a: browser_operator.click(int(a["x"]), int(a["y"]), str(a.get("button", "left")), int(a.get("clicks", 1))))
+    add("browser", "type_text", "pc_operator", lambda a: browser_operator.type_text(str(a["text"])))
+    add("browser", "press_key", "pc_operator", lambda a: browser_operator.press(str(a["key"])))
+    add("browser", "scroll", "pc_operator", lambda a: browser_operator.scroll(int(a["amount"])))
+
+    # Universal IDE discovery and launch.
+    add("applications", "discover_installed_editors", "pc_operator", lambda _: development_tools.scan_development_tools())
+    add("applications", "launch_editor", "pc_operator", lambda a: development_tools.launch_development_tool(str(a["tool_id"]), a.get("workspace_path")))
+
+    # Workspace-scoped file operations. Edits and restores remain proposal-based.
+    add("filesystem", "list_workspace", "pc_operator", lambda _: workspace.list_workspace_files())
+    add("filesystem", "read_workspace_file", "pc_operator", lambda a: workspace.read_workspace_text(str(a["relative_path"])))
+    add("filesystem", "propose_file_edit", "developer", lambda a: file_editor.propose_edit(str(a["relative_path"]), str(a["new_content"])))
+    add("filesystem", "apply_approved_edit", "developer", lambda a: file_editor.apply_change(str(a["change_id"])))
+    add("filesystem", "propose_restore", "developer", lambda a: file_editor.propose_restore(str(a["change_id"])))
+
+    # Terminal runner keeps its own exact-command approval, workspace and timeout checks.
+    add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
+    add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
+    add("terminal", "cancel_command", "developer", lambda _: (terminal_runner.cancel_all() or {"cancelled": True}))
