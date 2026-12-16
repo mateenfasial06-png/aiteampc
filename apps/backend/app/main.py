@@ -111,6 +111,22 @@ def health() -> HealthRead:
     )
 
 
+@app.get("/api/v1/core/status", tags=["system"])
+def core_status() -> dict:
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    return {
+        "initialized": True,
+        "agents": sorted(core.agents.keys()),
+        "declared_capabilities": sorted(core.declared_tools.keys()),
+        "registered_actions": core.tools.describe(),
+        "emergency_stop": core.policy.emergency_stop,
+        "runtime_workers": 1,
+        "external_app_api_connectors": False,
+    }
+
+
 @app.get("/api/v1/skills", tags=["skills"])
 def list_skills() -> list[dict]:
     return list_agent_skills()
