@@ -1,7 +1,7 @@
 # AI Army — Master Requirements
 
 **Repository:** mateenfasial06-png/aiteampc  
-**Status:** Planning baseline; implementation has not yet started.  
+**Status:** Active build; local foundation implemented, full autonomous product still in progress. See [Full Project Audit](docs/FULL_PROJECT_AUDIT.md) for verified status and release checklist.  
 **Primary target:** Windows 10 desktop PC  
 **Design direction:** Hybrid Dark command center with clean, readable panels.
 
@@ -21,7 +21,7 @@ The system must be practical, modular, hardware-aware, free-first where feasible
 6. **AXEL — Software Engineer:** Coding, websites, applications, APIs, debugging, tests, and Git workflows.
 7. **HUNTER — Business Development:** Lead research and verification, proposals, outreach drafts, CRM preparation, and business development for Dain AI Solutions. External outreach requires user approval.
 8. **NOLAN — Creative Director:** Branding, design direction, content, SEO, social campaigns, video concepts, and creative assets.
-9. **ORION — Integration Manager:** Integration discovery, setup guidance, connection health, API capability checks, permission reviews, and integration status reporting.
+9. **ORION — System & Security Manager:** Local system health, permission enforcement, security monitoring, audit review, emergency-stop oversight, and safe recovery guidance.
 
 All nine assistants should have male identities/personas and male-sounding voices where a suitable voice is available. Each should have its own avatar, accent colour, workspace, skills, task history, and agent memory.
 
@@ -34,11 +34,11 @@ Core areas:
 - Agent Army status cards and individual workspaces
 - Task inbox, task details, and agent-to-agent handoffs
 - Project manager and project workspaces
-- Universal Inbox for supported connected sources
+- Local task inbox and user-approved browser workflow queue
 - Knowledge and Skills Library
 - Scheduler and automation controls
 - Performance monitor and daily reports
-- Integrations and connection health
+- Local workflows and browser-session status (no external app API connectors)
 - System health, security center, approvals, and emergency stop
 - Voice input/output controls and notifications
 
@@ -103,16 +103,9 @@ Never request passwords, OTPs, private keys, or raw account credentials in chat.
 
 ## 8. Integrations
 
-Potential integrations to evaluate include GitHub, Gmail, Google Calendar, browser automation, WhatsApp Business, HubSpot, LinkedIn, Netlify, Vercel, and other services the user authorizes.
+Product decision: do not build external app API connectors or ask for GitHub, Vercel, Gmail, WhatsApp, HubSpot, LinkedIn or other app API tokens. Where website work is needed, use the user's visible, signed-in browser session and explicit approval. Groq/Gemini model-provider keys are separate and may be configured locally for AI inference.
 
-For every integration, verify:
-- Official supported API or connector availability
-- Required permissions and least-privilege scope
-- Pricing, rate limits, quotas, and regional availability
-- Data retention and privacy implications
-- Whether the connection works from the local Windows application
-
-Do not assume that a ChatGPT connector automatically grants local application access. WhatsApp automation must use supported official APIs and comply with opt-in, template, and platform rules. No unsolicited bulk messaging or spam.
+For every browser workflow, verify the visible website origin, current signed-in state, requested action and exact target before acting. Never extract passwords, OTPs, cookies or private keys. Require approval before sending, publishing, account/security changes or other protected actions.
 
 ## 9. Universal inbox and business workflows
 
@@ -189,7 +182,7 @@ Never commit real secrets. Keep credentials out of tracked configuration files; 
 6. Implement task queue, FALCON orchestration, approvals, and emergency stop.
 7. Implement MAXIMUS and then the remaining agent profiles and workspaces.
 8. Add scoped memory and knowledge library.
-9. Add PC/browser tools and integrations one by one, with permission checks.
+9. Add PC tools and visible browser workflows with permission checks; do not add external app API connectors unless the user explicitly changes this decision.
 10. Add voice, scheduler, reports, monitoring, backups, and recovery.
 11. Run security, functionality, and performance tests; document Windows setup.
 
