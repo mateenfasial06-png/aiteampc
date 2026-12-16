@@ -96,3 +96,13 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .pc-control-grid button:disabled,.pc-operator-panel button:disabled{opacity:.5;cursor:not-allowed}
 .github-repo-result{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:760px){.desktop-control-row{grid-template-columns:1fr 1fr}.pc-control-grid .pc-actions{gap:7px}}
+
+
+/* Universal coding environment discovery */
+.coding-environment-panel{margin:14px 0}
+.development-tools-list{display:grid;gap:8px;margin-top:12px}
+.development-tool-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #263950;border-radius:9px;background:#0b1422}
+.development-tool-row span{display:grid;gap:4px;min-width:0}
+.development-tool-row strong{font-size:12px;color:var(--text)}
+.development-tool-row small{font-size:10px;color:#8798ae}
+.development-tool-row button{flex:0 0 auto}
