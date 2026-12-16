@@ -103,7 +103,7 @@ function renderTasks(){
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
-function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();window.scrollTo({top:0,behavior:"smooth"})}
 async function refreshFromApi(){
  try{
   const [agentsData,tasksData]=await Promise.all([apiRequest("/agents"),apiRequest("/tasks")]);
@@ -132,12 +132,59 @@ document.addEventListener("click",async e=>{
   }catch{showToast("Could not update task. Check the local API.");renderTasks()}
   return;
  }
+ const planDecision=e.target.closest("[data-plan-decision]");
+ if(planDecision){
+  const id=planDecision.dataset.planId,decision=planDecision.dataset.planDecision;
+  planDecision.disabled=true;
+  try{
+   await apiRequest("/plans/"+encodeURIComponent(id)+"/decision",{method:"POST",body:JSON.stringify({decision})});
+   showToast(decision==="approved"?"Plan approved for review. No actions were run.":"Plan rejected.");
+   await loadAgentPlans();
+  }catch(error){showToast("Plan decision could not be saved.")}
+  return;
+ }
  const del=e.target.closest("[data-delete]");if(del){
   try{if(apiAvailable)await apiRequest("/tasks/"+encodeURIComponent(del.dataset.delete),{method:"DELETE"});tasks=tasks.filter(t=>t.id!==del.dataset.delete);saveTasks();renderTasks();showToast("Task deleted.")}
   catch{showToast("Could not delete task. Check the local API.")}
   return;
  }
 });
+
+function renderAgentPlans(plans){
+ const root=$("#falconPlanList");if(!root)return;
+ if(!plans.length){root.innerHTML='<div class="empty-state"><strong>No FALCON plans yet</strong><small>Describe an outcome above to generate a draft plan.</small></div>';return}
+ root.innerHTML=plans.map(plan=>{
+  const steps=plan.plan.map((step,index)=>'<li><strong>'+escapeHtml(step.title)+'</strong> <span class="approval-agent">'+escapeHtml(step.agent_id.toUpperCase())+'</span><p class="approval-tool">'+escapeHtml(step.objective)+'</p></li>').join("");
+  const actions=plan.status==="pending"?'<div class="approval-actions"><button class="small-btn" data-plan-decision="approved" data-plan-id="'+escapeHtml(plan.id)+'">Approve plan</button><button class="small-btn" data-plan-decision="rejected" data-plan-id="'+escapeHtml(plan.id)+'">Reject</button></div>':"";
+  return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">FALCON • '+escapeHtml(plan.provider.toUpperCase())+'</span><span class="approval-status '+escapeHtml(plan.status)+'">'+escapeHtml(plan.status.toUpperCase())+'</span></div><h4>'+escapeHtml(plan.request)+'</h4><p class="approval-tool">'+escapeHtml(plan.model)+' • '+plan.plan.length+' planned steps</p><ol>'+steps+'</ol>'+actions+(plan.status==="approved"?'<p class="security-footnote">Plan approved for review only. No tasks or PC actions have been executed.</p>':"")+'</article>';
+ }).join("");
+}
+async function loadAgentPlans(){
+ const feedback=$("#falconPlanFeedback");if(!apiAvailable){if(feedback)feedback.textContent="Connect the local PC backend to use FALCON planning.";return}
+ try{const plans=await apiRequest("/plans");renderAgentPlans(plans)}
+ catch(error){if(feedback)feedback.textContent="Could not load saved plans. Check the local backend."}
+}
+$("#falconPlanProvider")?.addEventListener("change",()=>{
+ const provider=$("#falconPlanProvider").value;
+ $("#falconPlanModel").value=provider==="gemini"?"gemini-2.5-flash":"llama-3.3-70b-versatile";
+});
+$("#falconPlanForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const request=$("#falconPlanRequest").value.trim(),provider=$("#falconPlanProvider").value;
+ const model=$("#falconPlanModel").value.trim(),slot=Number($("#falconPlanSlot").value);
+ const feedback=$("#falconPlanFeedback"),button=$("#falconPlanSubmit");
+ if(!request)return;
+ if(!apiAvailable){feedback.textContent="Start the local PC app and save a provider key first.";return}
+ button.disabled=true;feedback.textContent="FALCON is preparing a draft plan…";
+ try{
+  const plan=await apiRequest("/plans",{method:"POST",body:JSON.stringify({request,provider,slot,model})});
+  feedback.textContent="Draft plan created. Review each step before approving.";
+  $("#falconPlanRequest").value="";
+  const plans=await apiRequest("/plans");renderAgentPlans(plans);
+ }catch(error){feedback.textContent="Plan generation failed. Check provider key, model and request; do not include secrets."}
+ finally{button.disabled=false}
+});
+
 $("#taskForm").addEventListener("submit",async e=>{
  e.preventDefault();const title=$("#taskTitle").value.trim();if(!title)return;
  try{
