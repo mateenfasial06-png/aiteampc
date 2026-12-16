@@ -7,7 +7,7 @@
 
 ## 1. Vision
 
-Build a personal AI operating system with nine coordinated male assistant personas, a central command dashboard, shared and private memory, task routing, approved PC/browser operations, voice interaction, integrations, scheduling, reporting, monitoring, and safe automation.
+Build a personal AI operating system with nine coordinated male assistant personas, a central command dashboard, shared and private memory, task routing, approved PC/browser operations, voice interaction, visible browser workflows, scheduling, reporting, monitoring, and safe automation.
 
 The system must be practical, modular, hardware-aware, free-first where feasible, and honest about external service limits and costs.
 
