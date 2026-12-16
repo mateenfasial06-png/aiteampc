@@ -228,3 +228,18 @@ The canonical folder map is frozen in `docs/AI_ARMY_ARCHITECTURE.md`. The reposi
 SQLite schema is now version 10, including persistent browser workflow events and five-scope memory entries. Browser queue and execution history remain distinct from automatic execution: every browser action still requires fresh analysis and separate approval.
 
 **Important boundary:** The shared registry and adapters are established, but all existing API endpoints have not yet been migrated through the registry and central policy. Voice engines, full scheduler execution, complete first-run wizard, native desktop packaging, and end-to-end autonomous tool orchestration remain to be implemented. No test or actual-PC verification is claimed for this architecture batch. Do not prepare the release ZIP until the consolidated verification phase is completed.
+
+
+## 18. Approved master specification
+
+The user approved the full architecture on 2026-12-16 with these final decisions:
+- Skill scope: all major professional skill departments.
+- Trading: research and paper trading only; no live financial transactions.
+- Memory: local-first.
+- Architecture: approved without corrections.
+
+The canonical specification set is maintained in [Approved Master Specification](docs/APPROVED_MASTER_SPECIFICATION.md), with detailed documents for the [Full Skill Catalogue](docs/FULL_SKILL_CATALOG.md), [Memory Specification](docs/MEMORY_SPECIFICATION.md), [Agent Permissions](docs/AGENT_PERMISSIONS.md), [Model Strategy](docs/MODEL_STRATEGY.md), [Agent and Skill File Map](docs/AGENT_AND_SKILL_FILE_MAP.md), and [Implementation Roadmap](docs/IMPLEMENTATION_ROADMAP.md).
+
+The eight memory categories are separate from the five access scopes. SQLite remains the initial local source of truth. Groq is the preferred hosted primary, Gemini is supported secondary, and any local model is selected only after a read-only hardware scan. The nine agents share a resource-aware runtime; they are not nine separate heavyweight models.
+
+These documents freeze the approved target architecture only. Existing and planned capability status must remain distinct; no implementation, testing or Windows PC verification is claimed by this specification update.
