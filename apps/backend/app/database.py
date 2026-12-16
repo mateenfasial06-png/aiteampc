@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def _utc_now() -> str:
@@ -117,6 +117,24 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             connection.execute(
                 "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
                 (2, _utc_now()),
+            )
+        if 3 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS terminal_commands (
+                    id TEXT PRIMARY KEY,
+                    command_key TEXT NOT NULL,
+                    argv_json TEXT NOT NULL,
+                    workspace_path TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected','completed','failed','timed_out','cancelled','output_limited')),
+                    created_at TEXT NOT NULL,
+                    decided_at TEXT,
+                    finished_at TEXT,
+                    exit_code INTEGER
+                )"""
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+                (3, _utc_now()),
             )
         connection.commit()
 
