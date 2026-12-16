@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+
+from app.database import initialize_database, record_audit_event
+
+
+def test_database_migrations_are_versioned_and_repeatable(tmp_path):
+    database = tmp_path / "state" / "army.sqlite3"
+
+    initialize_database(database)
+    initialize_database(database)
+
+    with sqlite3.connect(database) as connection:
+        versions = connection.execute(
+            "SELECT version FROM schema_migrations ORDER BY version"
+        ).fetchall()
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+
+    assert versions == [(1,)]
+    assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events"} <= tables
+
+
+def test_audit_event_persists_structured_metadata(tmp_path):
+    database = tmp_path / "army.sqlite3"
+    initialize_database(database)
+
+    event_id = record_audit_event(
+        "workspace_change_reviewed",
+        actor="local_user",
+        target="sample-project",
+        metadata={"files_changed": 2},
+        path=database,
+    )
+
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT event_type, actor, target, outcome, metadata_json FROM audit_events WHERE id=?",
+            (event_id,),
+        ).fetchone()
+
+    assert row[0:4] == ("workspace_change_reviewed", "local_user", "sample-project", "success")
+    assert row[4] == '{"files_changed":2}'
+
+
+@pytest.mark.parametrize("outcome", ["pending", "approved!", ""])
+def test_audit_event_rejects_invalid_outcome(tmp_path, outcome):
+    database = tmp_path / "army.sqlite3"
+    initialize_database(database)
+
+    with pytest.raises(ValueError, match="Invalid audit outcome"):
+        record_audit_event("test_event", outcome=outcome, path=database)
+
+
+def test_audit_event_rejects_oversized_metadata(tmp_path):
+    database = tmp_path / "army.sqlite3"
+    initialize_database(database)
+
+    with pytest.raises(ValueError, match="exceeds 4000"):
+        record_audit_event("test_event", metadata={"payload": "x" * 5000}, path=database)
