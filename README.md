@@ -23,7 +23,7 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 - Groq/Gemini key slots stored in the operating system credential vault.
 - Read-only PC hardware/OS scan and registered Windows application inventory.
 - Universal coding editor discovery from PATH, common Windows install roots and Start Menu shortcuts, with selected-workspace launch where supported.
-- Opt-in Windows desktop control with screen capture, mouse, keyboard and active-window title reading.
+- Opt-in Windows desktop control with screen capture, mouse, keyboard, active-window title reading and visible-window app switching.
 - User-selected local project workspace with bounded UTF-8 text previews and AXEL approval-based file editing, unified diffs, automatic backups and proposal-based restore.
 - Restricted project terminal with a fixed command allowlist, exact-command approval, 120-second timeout, bounded output and Emergency Stop cancellation.
 - Conservative resource estimates and local-only services.
