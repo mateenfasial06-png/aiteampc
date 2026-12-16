@@ -19,3 +19,28 @@ security:
   bind_to_loopback_by_default: true
   require_approval_for_external_actions: true
   emergency_stop_enabled: true
+
+operator:
+  desktop_enabled_by_default: false
+  browser_enabled_by_default: false
+  workspace_required_for_file_edits: true
+  max_terminal_timeout_seconds: 120
+  max_terminal_output_bytes: 24576
+  max_file_edit_bytes: 200000
+  approval_ticket_ttl_seconds: 120
+  require_fresh_screenshot_before_visual_click: true
+  require_user_approval_for_model_driven_clicks: true
+voice:
+  enabled: false
+  activation_mode: push_to_talk
+  transcript_confirmation: true
+  prefer_male_sounding_voice_when_available: true
+  text_fallback: true
+memory:
+  scopes: [user, agent_private, team_shared, project, knowledge]
+  max_entry_characters: 12000
+  preserve_source_provenance: true
+  user_review_required_for_profile_changes: true
+integrations:
+  external_app_api_connectors: false
+  website_access_mode: visible_signed_in_browser
