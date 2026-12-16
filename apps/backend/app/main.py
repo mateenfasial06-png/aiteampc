@@ -10,7 +10,7 @@ import os
 from fastapi import FastAPI, HTTPException, Response, status, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from .providers import provider_status, save_provider_key, test_provider, chat_completion
+from .providers import provider_status, save_provider_key, test_provider, chat_completion, analyze_image
 from .orchestration import generate_plan
 from . import desktop_control, browser_operator, development_tools, workspace, file_editor, terminal_runner, run_engine
 from fastapi.middleware.cors import CORSMiddleware
@@ -370,6 +370,13 @@ def emergency_stop() -> dict[str, bool | str]:
 
 
 
+
+
+class BrowserVisionPayload(BaseModel):
+    image_base64: str = Field(min_length=100, max_length=8000000)
+    prompt: str = Field(default="Identify the visible page's main purpose and clearly visible interactive controls.", min_length=1, max_length=2000)
+    slot: int = Field(default=1, ge=1, le=4)
+    model: str = Field(default="gemini-2.5-flash", min_length=1, max_length=100)
 
 class DesktopClickPayload(BaseModel):
     x: int = Field(ge=0, le=20000)
@@ -1117,3 +1124,21 @@ def browser_scroll(payload: DesktopScrollPayload) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/analyze", tags=["browser"])
+def browser_analyze(payload: BrowserVisionPayload) -> dict:
+    try:
+        # A fresh screenshot is captured from the active recognized browser; the client
+        # image is not trusted as evidence that the browser is still foreground.
+        browser_operator.screenshot()
+        result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, payload.image_base64)
+        record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
+                           outcome="success", metadata={"model": payload.model})
+        return {"analysis": result, "provider": "gemini", "model": payload.model,
+                "note": "Suggestions only. No browser actions were performed."}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
