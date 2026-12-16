@@ -421,6 +421,7 @@ def test_falcon_queued_run_can_be_cancelled_before_execution(monkeypatch):
 def test_falcon_run_executes_specialists_in_dependency_order(monkeypatch):
     calls = []
     finished = threading.Event()
+    release_worker = threading.Event()
 
     monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
         {"title": "Inspect", "agent_id": "axel", "objective": "Review the supplied project brief."},
@@ -431,6 +432,7 @@ def test_falcon_run_executes_specialists_in_dependency_order(monkeypatch):
         calls.append({"provider": provider, "slot": slot, "agent": agent_id, "message": message})
         if len(calls) == 2:
             finished.set()
+        release_worker.wait(3)
         return f"{agent_id.upper()} verified analytical result."
 
     monkeypatch.setattr(run_engine, "chat_completion", fake_agent)
@@ -448,7 +450,8 @@ def test_falcon_run_executes_specialists_in_dependency_order(monkeypatch):
         assert started.status_code == 200
         assert started.json()["status"] == "running"
         assert client.post(f"/api/v1/runs/{run_id}/start").status_code == 409
-        assert finished.wait(3), "Agent worker did not finish both model steps."
+        release_worker.set()
+        assert finished.wait(3), "Agent worker did not reach the second model step."
         deadline = time.monotonic() + 3
         result = client.get("/api/v1/runs").json()[0]
         while result["status"] == "running" and time.monotonic() < deadline:
