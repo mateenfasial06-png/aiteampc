@@ -498,3 +498,43 @@ def test_falcon_emergency_stop_cancels_active_model_worker(monkeypatch):
     assert final["status"] == "cancelled"
     assert final["steps"][0]["status"] == "cancelled"
     assert final["steps"][0]["result"] == ""
+
+
+def test_falcon_worker_retries_provider_once_and_saves_attempt_count(monkeypatch):
+    calls = []
+    second_attempt = threading.Event()
+    release = threading.Event()
+
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Analyze", "agent_id": "ares", "objective": "Summarize the supplied public topic."}
+    ])
+
+    def flaky_agent(*args, **kwargs):
+        calls.append(len(calls) + 1)
+        if len(calls) == 1:
+            raise TimeoutError("temporary provider issue")
+        second_attempt.set()
+        release.wait(3)
+        return "Recovered result after one retry."
+
+    monkeypatch.setattr(run_engine, "chat_completion", flaky_agent)
+    with TestClient(app) as client:
+        plan = client.post("/api/v1/plans", json={
+            "request": "Summarize a public topic.", "provider": "groq", "slot": 1, "model": "test-model"
+        }).json()
+        client.post(f"/api/v1/plans/{plan['id']}/decision", json={"decision": "approved"})
+        run = client.post(f"/api/v1/plans/{plan['id']}/enqueue").json()
+        started = client.post(f"/api/v1/runs/{run['id']}/start")
+        assert started.status_code == 200
+        assert second_attempt.wait(3), "Worker did not retry the provider call."
+        release.set()
+        deadline = time.monotonic() + 3
+        result = client.get("/api/v1/runs").json()[0]
+        while result["status"] == "running" and time.monotonic() < deadline:
+            time.sleep(0.01)
+            result = client.get("/api/v1/runs").json()[0]
+
+    assert result["status"] == "completed"
+    assert result["steps"][0]["attempts"] == 2
+    assert result["steps"][0]["result"] == "Recovered result after one retry."
+    assert len(calls) == 2
