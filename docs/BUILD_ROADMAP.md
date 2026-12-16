@@ -38,7 +38,8 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Agent-to-agent structured handoffs
 - [x] Initial user-approved local memory CRUD API and dashboard controls (scope-limited; automated verification in progress)
 - [ ] Full personal, agent-private, shared and project memory with migrations, provenance and policy enforcement
-- [ ] MAXIMUS multi-turn chat, voice conversation and task intake
+- [x] MAXIMUS multi-turn Groq/Gemini chat with SQLite conversation history, bounded recent context and New chat reset
+- [ ] MAXIMUS voice conversation and natural-language task intake
 
 ## Milestone 5 — Agent capabilities
 - [ ] Implement specialist profiles and tools one at a time
@@ -59,8 +60,8 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Security, resource and recovery tests
 
 ## Current truth
-The latest completed passing Windows CI run (Run #265) passed **77 backend tests**, the Python launcher compile check, dependency installation, and dashboard JavaScript syntax check. It includes FALCON draft-plan validation, persistence and approval APIs, visible-window app switching, and safe public HTTPS browser launch. CI does not replace testing on the user's actual PC.
+The latest verified backend CI run (Run #280) passed **81 backend tests**. The latest dashboard JavaScript syntax check (Run #284) also passed. The backend code has not changed since Run #280; the final workflow for the newest dashboard-only refinements is still completing. Verified coverage includes multi-turn chat history, FALCON draft plans, visible-window app switching and safe public HTTPS browser launch. CI does not replace testing on the user's actual PC.
 
-Implemented since the original foundation: root bootstrap launcher, Groq/Gemini provider chat and keyring slots, memory CRUD, versioned SQLite migrations (schema v4) and local audit events, FALCON draft planning with saved approval/rejection, per-launch local session authentication, PC inventory, resource estimates, opt-in Windows desktop controls, foreground-window title lookup, CI-verified visible-window app switching, and user-initiated public HTTPS browser launch, expanded universal editor discovery/launch with selected-workspace opening, persistent selected workspace, AXEL approval-based file edits with diff/backup/restore, and an allowlisted terminal runner with exact-command approval, timeout/output limits and Emergency Stop cancellation. These are bounded features, not a complete autonomous agent system.
+Implemented since the original foundation: root bootstrap launcher, Groq/Gemini provider chat and keyring slots, memory CRUD, versioned SQLite migrations (schema v5) and local audit events, MAXIMUS multi-turn conversation history, FALCON draft planning with saved approval/rejection, per-launch local session authentication, PC inventory, resource estimates, opt-in Windows desktop controls, foreground-window title lookup, CI-verified visible-window app switching, and user-initiated public HTTPS browser launch, expanded universal editor discovery/launch with selected-workspace opening, persistent selected workspace, AXEL approval-based file edits with diff/backup/restore, and an allowlisted terminal runner with exact-command approval, timeout/output limits and Emergency Stop cancellation. These are bounded features, not a complete autonomous agent system.
 
 Still not implemented: FALCON task execution/queue/retries, independent agent workers, unified permission enforcement across all tools, visual browser automation (only safe user-initiated URL opening exists), voice, scheduler, reports/backup recovery, first-run wizard, native desktop shell and installer. Several dashboard pages remain previews/placeholders. Actual PC hardware, screen control, audio, voice, editor launch and clean-install behavior are not yet verified. See [Full Project Audit](FULL_PROJECT_AUDIT.md) for the complete dependency and release checklist.
