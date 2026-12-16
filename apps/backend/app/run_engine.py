@@ -149,7 +149,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
     try:
         with get_connection() as connection:
             run = connection.execute(
-                """SELECT r.*, p.provider, p.model, p.status AS plan_status
+                """SELECT r.*, p.provider, p.provider_slot, p.model, p.status AS plan_status
                    FROM task_runs r JOIN agent_plans p ON p.id=r.plan_id WHERE r.id=?""",
                 (run_id,),
             ).fetchone()
