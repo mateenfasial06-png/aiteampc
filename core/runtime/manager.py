@@ -35,8 +35,9 @@ class RuntimeManager:
     def emergency_stop(self) -> dict[str, int]:
         self._stop.set()
         with self._lock:
-            pending = [future for future in self._futures if future.cancel()]
-        return {"cancelled_before_start": len(pending), "in_flight": len(self._futures) - len(pending)}
+            futures = tuple(self._futures)
+        cancelled = sum(1 for future in futures if future.cancel())
+        return {"cancelled_before_start": cancelled, "in_flight": len(futures) - cancelled}
 
     def shutdown(self) -> None:
         self.emergency_stop()
