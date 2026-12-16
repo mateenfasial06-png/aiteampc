@@ -200,7 +200,7 @@ def foreground_window() -> dict:
         buffer = ctypes.create_unicode_buffer(length + 1)
         user32.GetWindowTextW(handle, buffer, length + 1)
         _ensure_active()
-        return {"title": buffer.value[:512], "available": True}
+        return {"id": str(int(handle)), "title": buffer.value[:512], "available": True}
     except Exception as exc:
         if isinstance(exc, RuntimeError):
             raise
