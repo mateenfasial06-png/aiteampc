@@ -126,6 +126,8 @@
             <div class="pc-actions"><button class="small-btn" id="browserQueueSelectedTarget" type="button" disabled>Add selected target to workflow</button><button class="small-btn" id="browserClearWorkflow" type="button">Clear workflow</button></div>
             <ol id="browserWorkflowQueue" class="browser-workflow-queue"><li class="muted">No workflow steps queued.</li></ol>
             <p id="browserWorkflowStatus" class="provider-feedback" aria-live="polite">Workflow is idle. Queue a visible target to begin.</p>
+            <div class="panel-heading"><h4>Recent execution history</h4><span class="provider-state">LOCAL SQLITE</span></div>
+            <ol id="browserWorkflowHistory" class="browser-workflow-queue"><li class="muted">No recorded events yet.</li></ol>
           </section>
           <div class="desktop-preview-wrap browser-preview-wrap"><img id="browserScreenPreview" alt="Visible browser screenshot preview" hidden><div id="browserTargetOverlay" class="browser-target-overlay" aria-label="AI suggested visible controls"></div><div id="browserScreenPlaceholder" class="empty-state"><strong>No browser capture yet</strong><small>Switch to a recognized browser and capture its visible screen.</small></div></div>
         </section>
