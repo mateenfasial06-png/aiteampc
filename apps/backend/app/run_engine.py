@@ -215,7 +215,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                     )
                 try:
                     result_text = chat_completion(
-                        run["provider"], 1, run["model"], prompt, step["agent_id"],
+                        run["provider"], run["provider_slot"], run["model"], prompt, step["agent_id"],
                         skill_context=system,
                     )
                     if not isinstance(result_text, str) or not result_text.strip():
