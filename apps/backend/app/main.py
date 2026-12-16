@@ -886,7 +886,7 @@ def post_chat(payload: ChatPayload) -> dict:
                 break
             bounded.append(item)
             total += size
-        history = bounded
+        history = list(reversed(bounded))
     try:
         with get_connection() as connection:
             memory_rows = connection.execute(
