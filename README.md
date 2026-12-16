@@ -29,6 +29,12 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 - Restricted project terminal with a fixed command allowlist, exact-command approval, 120-second timeout, bounded output and Emergency Stop cancellation.
 - Conservative resource estimates and local-only services.
 
+## Final architecture
+
+The repository now has a canonical shared-core layout under `core/`: agent catalogue, bounded runtime, FALCON routing contracts, fail-closed permission policy, tool registry, scoped memory, internal events, knowledge records, scheduler contracts, monitoring, recovery policy, voice adapter contracts and project context. The detailed folder map and action pipeline are documented in [AI Army Architecture](docs/AI_ARMY_ARCHITECTURE.md).
+
+The core package is being wired to the existing backend adapters. Its presence does not mean every declared capability is already operational; the browser, desktop, file, terminal, voice and scheduler adapters must all be connected through the same permission and audit path before the full Operator claim is made.
+
 ## Current limitations
 
 This is an active build, not the completed autonomous AI operating system. FALCON can start approved plans through an explicit user action. Workers call the selected Groq/Gemini model for each specialist step, pass the prior result to the next step, save results, retry a failed model call once, and support cancellation/Emergency Stop. This first worker mode is analysis and report generation only: it has no PC, browser, terminal, email, account, publishing or payment tools. An in-flight provider HTTP request cannot be forcibly interrupted; cancellation is persisted immediately and its late result is discarded. The first-run profile wizard, live voice interface, full nine-agent tool orchestration, visual browser automation and native desktop installer are still being built. MAXIMUS conversation context continues within the active dashboard tab; the New chat control starts a fresh thread. Agent cards are role profiles, not nine always-on independent processes; FALCON invokes one specialist model call at a time when a run is explicitly started.
