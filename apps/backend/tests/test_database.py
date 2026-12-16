@@ -23,7 +23,7 @@ def test_database_migrations_are_versioned_and_repeatable(tmp_path):
             )
         }
 
-    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,)]
+    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,)]
     assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events", "workspace_changes", "terminal_commands", "agent_plans", "conversations", "conversation_messages", "task_runs", "run_steps"} <= tables
 
 
