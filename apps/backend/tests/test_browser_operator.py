@@ -108,7 +108,7 @@ def test_gemini_vision_discards_out_of_bounds_targets(monkeypatch):
     monkeypatch.setattr(providers, "_request", lambda *_: {
         "candidates": [{"content": {"parts": [{"text": '{"summary":"Page","targets":[{"label":"Bad","x_percent":120,"y_percent":40},{"label":"Good","x_percent":50,"y_percent":60}]}'}]}}]
     })
-    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nmock-png").decode("ascii")
+    image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
     result = providers.analyze_image("gemini", 1, "gemini-2.5-flash", "Describe", image)
     assert '"Good"' in result
     assert '"Bad"' not in result
@@ -122,6 +122,6 @@ def test_gemini_vision_rejects_malformed_structured_response(monkeypatch):
     monkeypatch.setattr(providers, "_request", lambda *_: {
         "candidates": [{"content": {"parts": [{"text": "not json"}]}}]
     })
-    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nmock-png").decode("ascii")
+    image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
     with pytest.raises(RuntimeError, match="structured visual targets"):
         providers.analyze_image("gemini", 1, "gemini-2.5-flash", "Describe", image)
