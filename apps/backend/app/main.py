@@ -101,6 +101,15 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def require_actions_unlocked(action: str) -> None:
+    """Fail closed for legacy direct-action routes until registry migration is complete."""
+    try:
+        require_emergency_stop_inactive(action)
+    except PermissionError as exc:
+        raise HTTPException(status_code=423, detail=str(exc)) from exc
+
+
+
 
 @app.get("/api/v1/health", response_model=HealthRead, tags=["system"])
 def health() -> HealthRead:
@@ -144,6 +153,7 @@ def issue_core_tool_approval(payload: CoreToolRequestPayload) -> dict:
 
 @app.post("/api/v1/core/execute", tags=["tools"])
 def execute_core_tool(payload: CoreToolExecutePayload) -> dict:
+    require_actions_unlocked("Core tool execution")
     core = getattr(app.state, "core", None)
     if core is None:
         raise HTTPException(status_code=503, detail="Shared core is not initialized.")
@@ -251,6 +261,7 @@ def list_agent_plans() -> list[AgentPlanRead]:
 
 @app.post("/api/v1/plans", response_model=AgentPlanRead, status_code=status.HTTP_201_CREATED, tags=["orchestration"])
 def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
+    require_actions_unlocked("Agent planning")
     request_text = payload.request.strip()
     if not request_text:
         raise HTTPException(status_code=422, detail="Plan request cannot be blank.")
@@ -304,6 +315,7 @@ def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead
 
 @app.post("/api/v1/plans/{plan_id}/enqueue", tags=["orchestration"])
 def enqueue_approved_plan(plan_id: str) -> dict:
+    require_actions_unlocked("Queueing an approved plan")
     """Create a durable, dependency-ordered run from an approved plan; never executes it."""
     try:
         run_engine.ensure_accepting_runs()
@@ -360,6 +372,7 @@ def list_task_runs() -> list[dict]:
 
 @app.post("/api/v1/runs/{run_id}/start", tags=["orchestration"])
 def start_task_run(run_id: str) -> dict:
+    require_actions_unlocked("Starting a task run")
     try:
         return run_engine.start_run(run_id)
     except ValueError as exc:
@@ -497,16 +510,16 @@ def reset_emergency_stop(payload: EmergencyStopResetPayload) -> dict:
     if payload.confirm is not True:
         raise HTTPException(status_code=400, detail="Explicit confirmation is required to reset Emergency Stop.")
     try:
-        state = clear_emergency_stop()
+        terminal_runner.reset_cancel_lock()
         run_engine.reset_emergency_stop_latch()
         core = getattr(app.state, "core", None)
         if core is not None:
             core.reset_emergency_stop()
+        state = clear_emergency_stop()
         desktop_control.disable()
-        terminal_runner.cancel_all()
         record_audit_event("emergency_stop_reset", actor="local_user", outcome="success",
                            metadata={"automation_enabled": False, "desktop_enabled": False})
-        return {"message": "Emergency Stop reset. Automation and desktop remain disabled.", **state}
+        return {"message": "Emergency Stop reset. Automation and desktop remain disabled; enable the desktop operator separately.", **state}
     except RuntimeError as exc:
         # Any partial reset failure restores the persistent and in-memory stop gates.
         state = activate_emergency_stop()
@@ -689,6 +702,7 @@ def decide_workspace_change(change_id: str, payload: WorkspaceChangeDecisionPayl
 
 @app.post("/api/v1/workspace/changes/{change_id}/apply", tags=["workspace"])
 def apply_workspace_change(change_id: str) -> dict:
+    require_actions_unlocked("Applying a workspace edit")
     try:
         result = file_editor.apply_change(change_id)
         record_audit_event("workspace_file_applied", actor="local_user", target=change_id,
@@ -742,6 +756,7 @@ def decide_terminal_command(command_id: str, payload: TerminalCommandDecisionPay
 
 @app.post("/api/v1/terminal/commands/{command_id}/run", tags=["terminal"])
 def run_terminal_command(command_id: str) -> dict:
+    require_actions_unlocked("Running a terminal command")
     try:
         result = terminal_runner.run_command(command_id)
         record_audit_event("terminal_command_finished", actor="local_user", target=command_id,
@@ -769,6 +784,7 @@ def get_development_tools() -> dict:
 
 @app.post("/api/v1/development-tools/launch", tags=["development"])
 def launch_development_tool(payload: DevelopmentToolLaunchPayload) -> dict:
+    require_actions_unlocked("Launching a development application")
     try:
         selected = workspace.current_workspace()
         folder = selected["workspace"]["path"] if selected["selected"] else None
@@ -809,6 +825,7 @@ def desktop_disable() -> dict:
 
 @app.post("/api/v1/desktop/open-website", tags=["desktop"])
 def desktop_open_website(payload: DesktopOpenWebsitePayload) -> dict:
+    require_actions_unlocked("Opening a website")
     try:
         result = desktop_control.open_secure_website(payload.url)
         record_audit_event("desktop_website_opened", actor="local_user", target=result["host"],
@@ -830,6 +847,7 @@ def desktop_windows() -> dict:
 
 @app.post("/api/v1/desktop/focus", tags=["desktop"])
 def desktop_focus_window(payload: DesktopWindowFocusPayload) -> dict:
+    require_actions_unlocked("Focusing a desktop window")
     try:
         result = desktop_control.focus_window(payload.window_id)
         record_audit_event("desktop_window_focused", actor="local_user", target=payload.window_id,
@@ -851,6 +869,7 @@ def desktop_foreground_window() -> dict:
 
 @app.post("/api/v1/desktop/screenshot", tags=["desktop"])
 def desktop_screenshot() -> dict:
+    require_actions_unlocked("Desktop screenshot")
     try:
         return desktop_control.screenshot()
     except RuntimeError as exc:
@@ -859,6 +878,7 @@ def desktop_screenshot() -> dict:
 
 @app.post("/api/v1/desktop/move", tags=["desktop"])
 def desktop_move(payload: DesktopMovePayload) -> dict:
+    require_actions_unlocked("Desktop mouse movement")
     try:
         return desktop_control.move(payload.x, payload.y)
     except ValueError as exc:
@@ -869,6 +889,7 @@ def desktop_move(payload: DesktopMovePayload) -> dict:
 
 @app.post("/api/v1/desktop/click", tags=["desktop"])
 def desktop_click(payload: DesktopClickPayload) -> dict:
+    require_actions_unlocked("Desktop mouse click")
     try:
         return desktop_control.click(payload.x, payload.y, payload.button, payload.clicks)
     except ValueError as exc:
@@ -879,6 +900,7 @@ def desktop_click(payload: DesktopClickPayload) -> dict:
 
 @app.post("/api/v1/desktop/type", tags=["desktop"])
 def desktop_type(payload: DesktopTypePayload) -> dict:
+    require_actions_unlocked("Desktop keyboard typing")
     try:
         return desktop_control.type_text(payload.text)
     except ValueError as exc:
@@ -889,6 +911,7 @@ def desktop_type(payload: DesktopTypePayload) -> dict:
 
 @app.post("/api/v1/desktop/press", tags=["desktop"])
 def desktop_press(payload: DesktopPressPayload) -> dict:
+    require_actions_unlocked("Desktop key press")
     try:
         return desktop_control.press(payload.key)
     except ValueError as exc:
@@ -899,6 +922,7 @@ def desktop_press(payload: DesktopPressPayload) -> dict:
 
 @app.post("/api/v1/desktop/hotkey", tags=["desktop"])
 def desktop_hotkey(payload: DesktopHotkeyPayload) -> dict:
+    require_actions_unlocked("Desktop keyboard shortcut")
     try:
         return desktop_control.hotkey(payload.keys)
     except ValueError as exc:
@@ -909,6 +933,7 @@ def desktop_hotkey(payload: DesktopHotkeyPayload) -> dict:
 
 @app.post("/api/v1/desktop/scroll", tags=["desktop"])
 def desktop_scroll(payload: DesktopScrollPayload) -> dict:
+    require_actions_unlocked("Desktop scrolling")
     try:
         return desktop_control.scroll(payload.amount)
     except ValueError as exc:
@@ -1257,6 +1282,7 @@ def browser_windows() -> dict:
 
 @app.post("/api/v1/browser/focus", tags=["browser"])
 def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
+    require_actions_unlocked("Browser window focus")
     try:
         return browser_operator.focus_window(payload.window_id)
     except ValueError as exc:
@@ -1267,6 +1293,7 @@ def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
 
 @app.post("/api/v1/browser/screenshot", tags=["browser"])
 def browser_screenshot() -> dict:
+    require_actions_unlocked("Browser screenshot")
     try:
         return browser_operator.screenshot()
     except RuntimeError as exc:
@@ -1275,6 +1302,7 @@ def browser_screenshot() -> dict:
 
 @app.post("/api/v1/browser/navigate", tags=["browser"])
 def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
+    require_actions_unlocked("Browser navigation")
     try:
         result = browser_operator.navigate(payload.url)
         record_audit_event("browser_navigation", actor="local_user", target=result["host"], outcome="success")
@@ -1287,6 +1315,7 @@ def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
 
 @app.post("/api/v1/browser/click", tags=["browser"])
 def browser_click(payload: DesktopClickPayload) -> dict:
+    require_actions_unlocked("Browser click")
     try:
         return browser_operator.click(payload.x, payload.y, payload.button, payload.clicks)
     except ValueError as exc:
@@ -1297,6 +1326,7 @@ def browser_click(payload: DesktopClickPayload) -> dict:
 
 @app.post("/api/v1/browser/type", tags=["browser"])
 def browser_type(payload: DesktopTypePayload) -> dict:
+    require_actions_unlocked("Browser typing")
     try:
         return browser_operator.type_text(payload.text)
     except ValueError as exc:
@@ -1307,6 +1337,7 @@ def browser_type(payload: DesktopTypePayload) -> dict:
 
 @app.post("/api/v1/browser/press", tags=["browser"])
 def browser_press(payload: DesktopPressPayload) -> dict:
+    require_actions_unlocked("Browser key press")
     try:
         return browser_operator.press(payload.key)
     except ValueError as exc:
@@ -1317,6 +1348,7 @@ def browser_press(payload: DesktopPressPayload) -> dict:
 
 @app.post("/api/v1/browser/scroll", tags=["browser"])
 def browser_scroll(payload: DesktopScrollPayload) -> dict:
+    require_actions_unlocked("Browser scrolling")
     try:
         return browser_operator.scroll(payload.amount)
     except ValueError as exc:
@@ -1327,6 +1359,7 @@ def browser_scroll(payload: DesktopScrollPayload) -> dict:
 
 @app.post("/api/v1/browser/analyze", tags=["browser"])
 def browser_analyze(payload: BrowserVisionPayload) -> dict:
+    require_actions_unlocked("Browser screenshot analysis")
     try:
         # A fresh screenshot is captured from the active recognized browser; the client
         # image is not trusted as evidence that the browser is still foreground.
@@ -1352,6 +1385,7 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
 
 @app.post("/api/v1/browser/click-target", tags=["browser"])
 def browser_click_target(payload: BrowserVisionTargetClickPayload) -> dict:
+    require_actions_unlocked("Browser visual target click")
     try:
         result = browser_operator.click_vision_target(payload.vision_token, payload.target_index)
         record_audit_event("browser_visual_target_clicked", actor="local_user",
