@@ -79,3 +79,23 @@ def test_desktop_type_rejects_non_ascii_for_first_milestone(monkeypatch):
     else:
         raise AssertionError("Non-ASCII typing is not supported in this milestone")
     desktop_control.disable()
+
+
+
+def test_foreground_window_requires_windows(monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(desktop_control, "os", SimpleNamespace(name="posix"))
+    try:
+        desktop_control.foreground_window()
+    except RuntimeError as exc:
+        assert "Windows" in str(exc)
+    else:
+        raise AssertionError("Foreground window lookup must be Windows-only")
+
+
+def test_foreground_window_route_is_local_operator_gated(monkeypatch):
+    monkeypatch.setattr(desktop_control, "foreground_window",
+                        lambda: (_ for _ in ()).throw(RuntimeError("Operator disabled")))
+    with TestClient(app) as client:
+        response = client.get("/api/v1/desktop/foreground-window")
+    assert response.status_code == 409
