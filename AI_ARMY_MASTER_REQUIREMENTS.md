@@ -213,7 +213,7 @@ Still to verify or decide:
 - Exact CPU, GPU, VRAM, and Windows build.
 - Final local model and runtime.
 - Exact dashboard framework and backend.
-- Which external integrations are available to the local app and their costs.
+- Which websites should be supported through visible browser UI and what approval boundaries apply; do not add external app API connectors.
 - Final voice engine and available male voices.
 - Detailed autonomy and approval preferences.
 
