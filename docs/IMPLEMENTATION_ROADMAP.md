@@ -1,0 +1,118 @@
+# AI Army — Approved Implementation Roadmap
+
+**Status:** Approved plan; implementation not started by this specification commit.  
+**Rule:** Audit and reuse existing code before adding files. Do not duplicate backend adapters or memory stores.
+
+## Phase 0 — Specification freeze and repository reconciliation
+- Publish approved master specification and supporting documents.
+- Inventory existing files, routes, tables, skills, configs and tests.
+- Mark each capability as existing, partial, missing, deprecated or duplicate.
+- Map target architecture to actual repository paths.
+- Produce a file-by-file change plan before coding.
+
+**Exit gate:** User can review the complete file map and change list. No application code changed in this phase.
+
+## Phase 1 — Core foundation and policy unification
+- Complete central contracts and config validation.
+- Consolidate agent catalogue and task/run records.
+- Make all action-capable backend routes use the central tool registry/policy.
+- Ensure adapter-level validation, audit and bounded execution.
+- Preserve current auth, SQLite migrations and Emergency Stop.
+
+**Exit gate:** No legacy action route bypasses central policy; existing data migrates safely.
+
+## Phase 2 — Agent runtime and orchestration
+- Complete MAXIMUS intent handling and FALCON plan/dispatch/handoff/review.
+- Define structured agent task context and output contracts.
+- Add dependency, retry, concurrency, time and delegation budgets.
+- Preserve explicit start/approval for protected runs.
+- Prevent loops and duplicate execution.
+
+**Exit gate:** Multi-agent task flow demonstrably hands off results and verifies completion without unbounded execution.
+
+## Phase 3 — Skill engine and all departments
+- Implement skill schema, registry, loader and validator.
+- Add the approved department packages from the Full Skill Catalogue.
+- Map skill ownership, memory access and tool requirements.
+- Add versioning, disable/rollback and quality checks.
+- Keep untrusted executable extensions disabled by default.
+
+**Exit gate:** Each enabled skill loads, executes a real bounded workflow and passes its declared checks.
+
+## Phase 4 — Memory and knowledge
+- Reconcile current memories table and scoped memory_entries.
+- Implement eight categories and five scopes without duplicating permission systems.
+- Add provenance, confidence, sensitivity, expiry and versioning.
+- Add retrieval, deduplication, conflict handling and user Memory Center controls.
+- Preserve old records with conservative migration.
+
+**Exit gate:** Scope tests, secret rejection, migration preservation, retrieval and user review/delete flows verified.
+
+## Phase 5 — PC, browser and development workflows
+- Migrate desktop/browser/file/terminal actions to central registry.
+- Complete app/IDE discovery and selected-project opening.
+- Improve visual target freshness and action evidence.
+- Add bounded project workflows and result verification.
+- Preserve visible-only operation and explicit protected approvals.
+
+**Exit gate:** Approved PC/browser tasks operate in selected context, log outcomes and stop safely.
+
+## Phase 6 — Specialist department workflows
+- Coding and software project workflows.
+- Research and source verification.
+- Business/public lead research and draft outreach.
+- Finance analysis, market research and paper-trading simulator.
+- Data, e-commerce and marketing workflows.
+- Creative/media workflows.
+- System health and recovery workflows.
+
+**Exit gate:** Each department has demonstrable end-to-end examples and evidence.
+
+## Phase 7 — Voice and scheduler
+- Read-only hardware scan and compatibility assessment.
+- Push-to-talk STT/TTS with visible microphone state and text fallback.
+- Male-sounding voice preference where a suitable option exists.
+- Scheduler with disabled-by-default jobs, bounded execution and audit.
+- Notifications and interruption behaviour.
+
+**Exit gate:** Voice and schedules can be enabled, interrupted, audited and disabled safely.
+
+## Phase 8 — Dashboard completion
+- Reconcile current dashboard before adding panels.
+- Complete Home, Agents, Tasks, Projects, Skills, Memory, PC, Browser, Coding, Trading, Research, Business, Scheduler, System, Security and Settings pages.
+- Connect every control to a real API result.
+- Add accessible status, lightweight animations and responsive layouts.
+- Keep Emergency Stop persistently visible.
+
+**Exit gate:** No decorative/inert control is presented as operational.
+
+## Phase 9 — Integration, security and recovery
+- End-to-end integration across UI, API, core, tools, memory and model manager.
+- Audit protected actions and approval expiry/replay protection.
+- Validate backup/restore and interrupted task recovery.
+- Verify resource limits, provider failure and cancellation.
+- Review secrets, paths, browser restrictions and permissions.
+
+**Exit gate:** All release-blocking safety and integration checks pass.
+
+## Phase 10 — Consolidated verification and Windows release
+- Run the consolidated automated suite after implementation is complete.
+- Clean-install test on Windows 10.
+- Scan actual CPU/RAM/GPU/VRAM/disk.
+- Verify launch, shutdown, recovery and resource usage.
+- Verify representative workflows across all nine agents and skill departments.
+- Record limitations and known issues.
+- Produce final user guide and ZIP only after target-PC acceptance.
+
+**Exit gate:** Actual Windows PC verification passes; no false completion claims.
+
+## Change management
+
+- Preserve current main branch history and user data.
+- Use migrations, not database resets.
+- Avoid duplicate requirements files and unnecessary helper scripts.
+- Every new file must have a documented owner and purpose.
+- Existing modules are reused or migrated; do not create parallel implementations.
+- Keep runtime dependencies minimal and justified.
+- Do not begin destructive changes without a recoverable plan.
+- Tests are deliberately deferred until the approved feature set has been implemented, consistent with the user's project instruction; however, safety checks and implementation-time validation remain necessary to avoid accumulating broken code.
