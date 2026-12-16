@@ -40,7 +40,8 @@ The system scanner reads hardware/OS information and up to 500 registered Window
 ## Security
 
 - Enter provider keys only in the local dashboard. Keys are stored via the OS credential vault and must never be committed to GitHub or pasted into chat.
-- The API and dashboard bind to 127.0.0.1 only; do not expose them to your LAN or internet.\n- Each launcher session creates a fresh random local API token, passes it to the dashboard through a one-time URL fragment, and keeps it in that browser tab's session storage. The backend fails closed when no token is configured; the public health endpoint is limited to startup checks.
+- The API and dashboard bind to 127.0.0.1 only; do not expose them to your LAN or internet.
+- Each launcher session creates a fresh random local API token, passes it to the dashboard through a one-time URL fragment, and keeps it in that browser tab's session storage. The backend fails closed when no token is configured; the public health endpoint is limited to startup checks.
 - External messages, public publishing, software installation, destructive file operations, system changes, and financial actions require explicit approval.
 - The finance profile is analysis-only. Automation defaults to disabled and emergency stop defaults to active.
 
