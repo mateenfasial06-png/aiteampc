@@ -11,9 +11,16 @@ DEFAULT_POLICY = ROOT / "config" / "permissions.yaml"
 
 
 class PolicyEngine:
-    def __init__(self, policy_path: Path | None = None) -> None:
+    def __init__(
+        self,
+        policy_path: Path | None = None,
+        *,
+        agent_profiles: dict[str, str] | None = None,
+    ) -> None:
         self.policy_path = policy_path or DEFAULT_POLICY
         self.policy = self._load()
+        # Empty/missing identity maps fail closed for all non-emergency actions.
+        self.agent_profiles = dict(agent_profiles or {})
         self.emergency_stop = True
 
     def _load(self) -> dict[str, Any]:
@@ -33,6 +40,11 @@ class PolicyEngine:
             return PermissionDecision(True, reason="Emergency Stop is always permitted.")
         if self.emergency_stop:
             return PermissionDecision(False, reason="Emergency Stop is active.")
+        assigned_profile = self.agent_profiles.get(agent_id)
+        if assigned_profile is None:
+            return PermissionDecision(False, reason="Agent identity is unknown or the canonical identity map is unavailable.")
+        if assigned_profile != profile_name:
+            return PermissionDecision(False, reason="Agent is not assigned to this permission profile.")
         defaults = self.policy.get("defaults", {})
         profile = self.policy["profiles"].get(profile_name)
         if not isinstance(profile, dict):
