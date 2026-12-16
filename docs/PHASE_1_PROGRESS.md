@@ -33,12 +33,24 @@
 | `core/runtime/application.py` | Loads validated model routing at startup |
 | `apps/backend/app/main.py` | Exposes routing policy in core status |
 
+
+### 3. Durable Emergency Stop coordination
+- The persisted SQLite `system_state.emergency_stop` value is now applied to the shared core policy at backend startup.
+- Desktop Enable no longer clears the global Emergency Stop gate.
+- Added an explicit authenticated reset endpoint requiring `confirm: true`. It does not enable desktop control or automation.
+- Reset is rejected while task-run workers, core runtime futures, or terminal child processes are still active.
+- A partial reset failure restores the persisted Emergency Stop and re-latches the core/task-runner gates.
+- The terminal cancellation latch now has a guarded reset path.
+- Added a dashboard Reset Emergency Stop control with a confirmation prompt. The user must separately enable desktop operation afterwards.
+- Legacy direct-action routes for core execution, planning/run start, workspace edit application, terminal execution, development-app launch, desktop and browser actions now check the durable Emergency Stop state and return HTTP 423 while it is active.
+- Emergency Stop itself, cancellation, read-only status and read-only inventory remain available.
+
 ## Explicitly not complete yet
 
 - Provider calls still use the existing API-selected provider/model. This increment does not silently change the chat experience or claim that model routing is fully operational.
 - No automatic fallback, retries, model download or local model execution.
-- Central tool-registry migration across all action-capable API routes is not complete.
-- Emergency-stop unification is not complete.
+- Central tool-registry migration across all action-capable API routes is not complete. The new durable stop guard is a safety backstop, not a replacement for per-agent policy/approval enforcement.
+- Emergency Stop persistence and cross-runtime reset coordination have been implemented in this increment; a full central policy/approval migration for every legacy route remains incomplete.
 - Agent tool handoffs and skill package runtime are not implemented in this increment.
 - No tests were run, in accordance with the user's instruction to defer the consolidated test phase. This is not a claim that the changes pass tests.
 
