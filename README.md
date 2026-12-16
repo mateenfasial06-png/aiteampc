@@ -34,7 +34,7 @@ This is an active build, not the completed autonomous AI operating system. The f
 
 AXEL currently edits existing UTF-8 text files up to 200 KB inside the selected workspace. Every edit requires a proposal, review and explicit approval; a local backup is created before applying. Restore is a separate proposal. The terminal exposes only predefined Python/pytest, Git, Node/npm and .NET commands; no arbitrary shell or package-install command is exposed. Every exact command requires approval, runs only in the selected workspace, has a 120-second timeout and a 24 KB output cap. Emergency Stop terminates active terminal processes and locks further terminal execution until AI Army restarts.
 
-The system scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). The editor scanner checks a limited allowlist of PATH commands and Start Menu shortcuts; portable apps and custom installs may be missed. Workspace inspection reads only files under a folder explicitly selected by the user, with secrets and generated folders blocked.
+The system scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). The editor scanner checks a limited allowlist of PATH commands, common Windows install roots and Start Menu shortcuts; portable apps and uncommon custom installs may be missed. Workspace inspection reads only files under a folder explicitly selected by the user, with secrets and generated folders blocked.
 
 ## Security
 
