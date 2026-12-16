@@ -420,8 +420,21 @@ function loadBrowserWorkflowQueue(){
 }
 let browserWorkflowQueue=loadBrowserWorkflowQueue();
 function saveBrowserWorkflowQueue(){
- try{localStorage.setItem(BROWSER_WORKFLOW_STORAGE_KEY,JSON.stringify(browserWorkflowQueue))}catch{
-  const status=$("#browserWorkflowStatus");if(status)status.textContent="Workflow queue could not be saved in this browser. Keep this tab open.";
+ try{localStorage.setItem(BROWSER_WORKFLOW_STORAGE_KEY,JSON.stringify(browserWorkflowQueue))}catch{}
+ apiRequest("/browser/workflow",{method:"PUT",body:JSON.stringify({steps:browserWorkflowQueue.map(({id,label,purpose})=>({id,label,purpose}))})})
+  .then(()=>{const status=$("#browserWorkflowStatus");if(status)status.dataset.storage="saved"})
+  .catch(()=>{const status=$("#browserWorkflowStatus");if(status){status.dataset.storage="local-only";status.textContent="Backend storage unavailable; this queue is saved only in this browser for now."}});
+}
+async function loadBrowserWorkflowQueueFromBackend(){
+ try{
+  const saved=await apiRequest("/browser/workflow");
+  if(Array.isArray(saved.steps)){
+   browserWorkflowQueue=saved.steps.slice(0,5).map(step=>({...step,state:"Pending fresh analysis and explicit click approval"}));
+   try{localStorage.setItem(BROWSER_WORKFLOW_STORAGE_KEY,JSON.stringify(browserWorkflowQueue))}catch{}
+   renderBrowserWorkflow();
+  }
+ }catch{
+  const status=$("#browserWorkflowStatus");if(status)status.textContent="Using this browser's saved queue; local backend workflow history is currently unavailable.";
  }
 }
 function renderBrowserWorkflow(){
@@ -489,6 +502,7 @@ $("#browserClearWorkflow")?.addEventListener("click",()=>{
  $("#browserQueueSelectedTarget").disabled=browserVisionState.selectedIndex<0;
 });
 renderBrowserWorkflow();
+loadBrowserWorkflowQueueFromBackend();
 $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
  const index=browserVisionState.selectedIndex,target=browserVisionState.targets[index];
  if(!target||!browserVisionState.visionToken)return;
