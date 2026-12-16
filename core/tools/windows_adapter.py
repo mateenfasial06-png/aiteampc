@@ -59,7 +59,7 @@ def register_windows_tools(registry: ToolRegistry) -> None:
 
     # Workspace-scoped file operations. Edits and restores remain proposal-based.
     add("filesystem", "list_workspace", "pc_operator", lambda _: workspace.list_workspace_files())
-    add("filesystem", "read_workspace_file", "pc_operator", lambda a: workspace.read_workspace_text(str(a["relative_path"])))
+    add("filesystem", "read_workspace_file", "developer", lambda a: workspace.read_workspace_text(str(a["relative_path"])))
     add("filesystem", "propose_file_edit", "developer", lambda a: file_editor.propose_edit(str(a["relative_path"]), str(a["new_content"])))
     add("filesystem", "apply_approved_edit", "developer", lambda a: file_editor.apply_change(str(a["change_id"])))
     add("filesystem", "propose_restore", "developer", lambda a: file_editor.propose_restore(str(a["change_id"])))
