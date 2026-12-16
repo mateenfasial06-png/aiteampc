@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 def _utc_now() -> str:
@@ -234,6 +234,24 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_browser_workflow_events_created ON browser_workflow_events(created_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (9, _utc_now()))
+        if 10 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS memory_entries (
+                    id TEXT PRIMARY KEY,
+                    scope TEXT NOT NULL CHECK(scope IN ('user','agent_private','team_shared','project','knowledge')),
+                    owner_agent_id TEXT NOT NULL DEFAULT '',
+                    project_id TEXT NOT NULL DEFAULT '',
+                    content TEXT NOT NULL CHECK(length(content) BETWEEN 1 AND 12000),
+                    category TEXT NOT NULL DEFAULT 'fact',
+                    source_type TEXT NOT NULL DEFAULT 'user',
+                    source_ref TEXT NOT NULL DEFAULT '',
+                    version INTEGER NOT NULL DEFAULT 1 CHECK(version >= 1),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_entries_scope_owner ON memory_entries(scope, owner_agent_id, project_id, updated_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (10, _utc_now()))
         connection.commit()
 
 
