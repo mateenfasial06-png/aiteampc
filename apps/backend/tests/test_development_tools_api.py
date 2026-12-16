@@ -19,7 +19,7 @@ def test_development_tools_api_lists_available_editors(monkeypatch):
 
 def test_development_tools_api_launch_requires_scanned_id(monkeypatch):
     monkeypatch.setattr(development_tools, "launch_development_tool",
-                        lambda tool_id: {"launched": "Cursor", "source": "PATH"})
+                        lambda tool_id, workspace_path=None: {"launched": "Cursor", "source": "PATH", "workspace_opened": False})
     with TestClient(app) as client:
         response = client.post("/api/v1/development-tools/launch",
                                json={"tool_id": "a" * 16})
