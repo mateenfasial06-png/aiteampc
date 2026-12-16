@@ -106,6 +106,8 @@ def launch_development_tool(tool_id: str) -> dict[str, str]:
     target = selected["launch_target"]
     if selected["launch_kind"] == "shortcut":
         os.startfile(target)  # type: ignore[attr-defined]
+    elif Path(target).suffix.casefold() in {".cmd", ".bat"}:
+        os.startfile(target)  # type: ignore[attr-defined]
     else:
         subprocess.Popen([target], shell=False, close_fds=True)
     return {"launched": selected["name"], "source": selected["source"]}
