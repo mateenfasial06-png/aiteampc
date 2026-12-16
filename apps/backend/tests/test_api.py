@@ -655,3 +655,35 @@ def test_browser_workflow_api_rejects_duplicate_ids_and_more_than_five_steps():
         ]})
     assert duplicate.status_code == 422
     assert too_many.status_code == 422
+
+
+def test_browser_workflow_event_history_is_append_only_and_ordered():
+    with TestClient(app) as client:
+        first = client.post("/api/v1/browser/workflow/events", json={
+            "step_id": "step-a", "label": "Open menu", "event_type": "queued", "detail": "Added to queue"
+        })
+        second = client.post("/api/v1/browser/workflow/events", json={
+            "step_id": "step-a", "label": "Open menu", "event_type": "clicked", "detail": "Approved visible click"
+        })
+        history = client.get("/api/v1/browser/workflow/events?limit=10")
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert history.status_code == 200
+    events = history.json()["events"]
+    assert [event["event_type"] for event in events[:2]] == ["clicked", "queued"]
+    assert events[0]["step_id"] == "step-a"
+    assert events[0]["detail"] == "Approved visible click"
+
+
+def test_browser_workflow_event_history_rejects_invalid_values():
+    with TestClient(app) as client:
+        invalid_type = client.post("/api/v1/browser/workflow/events", json={
+            "step_id": "step-a", "label": "Open menu", "event_type": "password-read"
+        })
+        oversized_detail = client.post("/api/v1/browser/workflow/events", json={
+            "step_id": "step-a", "label": "Open menu", "event_type": "blocked", "detail": "x" * 501
+        })
+        invalid_limit = client.get("/api/v1/browser/workflow/events?limit=101")
+    assert invalid_type.status_code == 422
+    assert oversized_detail.status_code == 422
+    assert invalid_limit.status_code == 422
