@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import DATABASE_PATH
-from app.database import initialize_database
+from app.database import get_connection, initialize_database
 import app.main as main_module
 import app.run_engine as run_engine
 from app.main import app
