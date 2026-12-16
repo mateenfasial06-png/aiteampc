@@ -290,15 +290,14 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                            metadata={"step_count": len(steps)})
     except Exception as exc:
         now = _now()
+        failure_recorded = False
         with get_connection() as connection:
-            connection.execute(
+            transition = connection.execute(
                 "UPDATE task_runs SET status='failed', updated_at=?, finished_at=? WHERE id=? AND status='running'",
                 (now, now, run_id),
             )
-            failed_run = connection.execute(
-                "SELECT status FROM task_runs WHERE id=?", (run_id,)
-            ).fetchone()
-            if failed_run and failed_run["status"] == "failed":
+            if transition.rowcount == 1:
+                failure_recorded = True
                 connection.execute(
                     "UPDATE run_steps SET status='failed', error=?, updated_at=? WHERE run_id=? AND status='running'",
                     (f"Worker error: {type(exc).__name__}: {str(exc)[:350]}", now, run_id),
@@ -308,7 +307,8 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                        WHERE run_id=? AND status IN ('queued','blocked')""",
                     ("A worker error stopped this run before this step could execute.", now, run_id),
                 )
-        record_audit_event("task_run_worker_error", actor="falcon", target=run_id, outcome="failure")
+        if failure_recorded:
+            record_audit_event("task_run_worker_error", actor="falcon", target=run_id, outcome="failure")
     finally:
         with _lock:
             _cancel_events.pop(run_id, None)
