@@ -40,7 +40,7 @@ def _is_development_name(value: str) -> bool:
     return any(hint in normalized for hint in NAME_HINTS)
 
 
-def scan_development_tools() -> dict[str, Any]:
+def _discover_tools() -> list[dict[str, str]]:
     """Find known coding editors from PATH and Start Menu shortcuts; read-only."""
     found: dict[str, dict[str, str]] = {}
 
@@ -79,10 +79,12 @@ def scan_development_tools() -> dict[str, Any]:
                 continue
 
     tools = sorted(found.values(), key=lambda item: item["name"].casefold())
-    public_tools = [
-        {key: value for key, value in item.items() if key != "launch_target"}
-        for item in tools
-    ]
+    return tools
+
+
+def scan_development_tools() -> dict[str, Any]:
+    tools = _discover_tools()
+    public_tools = [{key: value for key, value in item.items() if key != "launch_target"} for item in tools]
     return {
         "platform_supported": os.name == "nt",
         "count": len(public_tools),
@@ -97,8 +99,8 @@ def launch_development_tool(tool_id: str) -> dict[str, str]:
     """Launch only a known IDE discovered by this scanner; never accepts a caller path."""
     if os.name != "nt":
         raise RuntimeError("Development-app launching is currently supported on Windows only.")
-    scan = scan_development_tools()
-    selected = next((item for item in scan["tools"] if item["id"] == tool_id), None)
+    tools = _discover_tools()
+    selected = next((item for item in tools if item["id"] == tool_id), None)
     if selected is None:
         raise ValueError("That editor was not found in the latest development-tools scan.")
     target = selected["launch_target"]
