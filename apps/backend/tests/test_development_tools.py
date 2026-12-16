@@ -61,3 +61,41 @@ def test_cli_coding_agent_opens_a_separate_terminal(monkeypatch):
     assert result["launched"] == "OpenCode CLI"
     assert launched["args"] == ["cmd.exe", "/k", f'"{target}"']
     assert launched["kwargs"]["shell"] is False
+
+
+def test_launcher_opens_selected_workspace_in_discovered_editor(tmp_path, monkeypatch):
+    target = r"C:\\Tools\\code.exe"
+    tool_id = development_tools._tool_id("executable", target)
+    project = tmp_path / "sample project"
+    project.mkdir()
+    monkeypatch.setattr(
+        development_tools, "_discover_tools",
+        lambda: [{"id": tool_id, "name": "Visual Studio Code", "source": "PATH",
+                  "launch_kind": "executable", "launch_target": target}],
+    )
+    launched = {}
+    monkeypatch.setattr(development_tools, "os", SimpleNamespace(name="nt", environ={}))
+    monkeypatch.setattr(development_tools.subprocess, "Popen",
+                        lambda args, **kwargs: launched.update(args=args, kwargs=kwargs))
+    result = development_tools.launch_development_tool(tool_id, str(project))
+    assert result["workspace_opened"] is True
+    assert launched["args"] == [target, str(project.resolve())]
+    assert launched["kwargs"]["cwd"] == str(project.resolve())
+    assert launched["kwargs"]["shell"] is False
+
+
+def test_launcher_rejects_missing_workspace_folder(tmp_path, monkeypatch):
+    target = r"C:\\Tools\\code.exe"
+    tool_id = development_tools._tool_id("executable", target)
+    monkeypatch.setattr(
+        development_tools, "_discover_tools",
+        lambda: [{"id": tool_id, "name": "Visual Studio Code", "source": "PATH",
+                  "launch_kind": "executable", "launch_target": target}],
+    )
+    monkeypatch.setattr(development_tools, "os", SimpleNamespace(name="nt", environ={}))
+    try:
+        development_tools.launch_development_tool(tool_id, str(tmp_path / "missing"))
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("A missing workspace must not be launched")
