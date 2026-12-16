@@ -139,3 +139,29 @@ def scroll(amount: int) -> dict:
         gui.scroll(amount)
         _last_action = f"Scrolled {amount} wheel units."
         return {"ok": True, "last_action": _last_action}
+
+
+def foreground_window() -> dict:
+    """Return the foreground window title on explicit local request; never captures window contents."""
+    if os.name != "nt":
+        raise RuntimeError("Foreground-window information is currently supported on Windows only.")
+    with _lock:
+        _require_enabled()
+        try:
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            user32.GetForegroundWindow.restype = wintypes.HWND
+            user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+            user32.GetWindowTextLengthW.restype = ctypes.c_int
+            user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+            user32.GetWindowTextW.restype = ctypes.c_int
+            handle = user32.GetForegroundWindow()
+            if not handle:
+                return {"title": "", "available": False}
+            length = min(user32.GetWindowTextLengthW(handle), 512)
+            buffer = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(handle, buffer, length + 1)
+            return {"title": buffer.value[:512], "available": True}
+        except Exception as exc:
+            raise RuntimeError("Could not read the foreground window title.") from exc
