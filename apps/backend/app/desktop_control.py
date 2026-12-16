@@ -277,3 +277,35 @@ def focus_window(window_id: str) -> dict:
     message = "Switched to " + selected["title"] + "."
     _set_last_action(message)
     return {"ok": True, "title": selected["title"], "last_action": message}
+
+
+def open_secure_website(url: str) -> dict:
+    """Open a user-supplied public HTTPS URL in the system's default browser."""
+    from ipaddress import ip_address
+    from urllib.parse import urlsplit
+    import webbrowser
+
+    if not isinstance(url, str) or len(url) > 2048 or any(ch.isspace() for ch in url):
+        raise ValueError("Enter a valid HTTPS website address.")
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").casefold().rstrip(".")
+    if parsed.scheme.casefold() != "https" or not host or parsed.username or parsed.password:
+        raise ValueError("Only public HTTPS URLs without embedded credentials are allowed.")
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        raise ValueError("Local and internal network addresses are blocked.")
+    try:
+        address = ip_address(host)
+    except ValueError:
+        address = None
+    if address and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+        raise ValueError("Private, local and reserved IP addresses are blocked.")
+
+    _require_enabled()
+    _ensure_active()
+    opened = webbrowser.open_new_tab(url)
+    _ensure_active()
+    if not opened:
+        raise RuntimeError("Windows could not open the default browser.")
+    message = "Opened secure website: " + host
+    _set_last_action(message)
+    return {"ok": True, "host": host, "last_action": message}
