@@ -342,7 +342,7 @@ function renderDevelopmentTools(data){
  if(!root)return;
  const tools=data.tools||[];
  if(!tools.length){
-  root.innerHTML='<div class="empty-state"><strong>No supported coding editors found</strong><small>Portable/custom installs may not appear in this first scan.</small></div>';
+  root.innerHTML='<div class="empty-state"><strong>No supported coding tools found</strong><small>Portable/custom installs may not appear in this first scan.</small></div>';
   return;
  }
  root.innerHTML=tools.map(tool=>'<div class="development-tool-row"><span><strong>'+escapeHtml(tool.name)+'</strong><small>'+escapeHtml(tool.source+(tool.launch_kind==="cli"?" • TERMINAL":" • APP"))+'</small></span><button class="small-btn" type="button" data-launch-development-tool="'+escapeHtml(tool.id)+'">Open</button></div>').join("");
