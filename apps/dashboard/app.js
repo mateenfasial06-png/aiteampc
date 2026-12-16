@@ -1,4 +1,15 @@
 const API_BASE = "http://127.0.0.1:8000/api/v1";
+function loadLocalSessionToken(){
+ const key="ai-army-local-session";
+ const params=new URLSearchParams(window.location.hash.replace(/^#/,""));
+ const supplied=params.get("ai-army-session");
+ if(supplied){
+  try{sessionStorage.setItem(key,supplied)}catch{}
+  history.replaceState(null,"",window.location.pathname+window.location.search);
+ }
+ try{return sessionStorage.getItem(key)||""}catch{return ""}
+}
+const API_SESSION_TOKEN=loadLocalSessionToken();
 const FALLBACK_AGENTS = [
 {id:"maximus",name:"MAXIMUS",role:"Personal Assistant",initials:"MX",color:"#54d7f5",desc:"Personal planning, reminders, memory and business opportunity guidance."},
 {id:"falcon",name:"FALCON",role:"Chief Commander",initials:"FC",color:"#a78bfa",desc:"Task breakdown, agent assignment, priorities, scheduling and result verification."},
@@ -18,7 +29,7 @@ let apiAvailable=false;
 function safeRead(){try{return JSON.parse(sessionStorage.getItem("ai-army-demo-tasks")||"[]")}catch{return[]}}
 function saveTasks(){try{sessionStorage.setItem("ai-army-demo-tasks",JSON.stringify(tasks))}catch{}}
 async function apiRequest(path,options={}){
- const response=await fetch(API_BASE+path,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+ const response=await fetch(API_BASE+path,{...options,headers:{"Content-Type":"application/json","X-AI-Army-Session":API_SESSION_TOKEN,...(options.headers||{})}});
  if(!response.ok){const detail=await response.text();throw new Error(detail||"Local API request failed.");}
  return response.status===204?null:response.json();
 }
