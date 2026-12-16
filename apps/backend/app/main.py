@@ -25,6 +25,7 @@ from .skill_loader import get_agent_skill, list_agent_skills
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
+from core.memory.store import MemoryStore
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -125,6 +126,49 @@ def core_status() -> dict:
         "runtime_workers": 1,
         "external_app_api_connectors": False,
     }
+
+
+@app.get("/api/v1/memory/scoped", tags=["memory"])
+def list_scoped_memory(agent_id: str = "user", limit: int = 200) -> list[dict]:
+    if agent_id != "user" and agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    try:
+        return MemoryStore().list_for_agent(agent_id, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/memory/scoped", status_code=status.HTTP_201_CREATED, tags=["memory"])
+def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
+    try:
+        return MemoryStore().create(
+            scope=payload.scope, content=payload.content, actor_agent_id="user",
+            owner_agent_id=payload.owner_agent_id, project_id=payload.project_id,
+            category=payload.category, source_type=payload.source_type, source_ref=payload.source_ref,
+        )
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.patch("/api/v1/memory/scoped/{memory_id}", tags=["memory"])
+def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> dict:
+    try:
+        return MemoryStore().update(memory_id, payload.content, actor_agent_id="user")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.delete("/api/v1/memory/scoped/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["memory"])
+def delete_scoped_memory(memory_id: str) -> Response:
+    try:
+        MemoryStore().delete(memory_id, actor_agent_id="user")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.get("/api/v1/skills", tags=["skills"])
@@ -417,6 +461,20 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class ScopedMemoryCreatePayload(BaseModel):
+    scope: str = Field(pattern="^(user|agent_private|team_shared|project|knowledge)$")
+    content: str = Field(min_length=1, max_length=12000)
+    owner_agent_id: str = Field(default="", max_length=40)
+    project_id: str = Field(default="", max_length=80)
+    category: str = Field(default="fact", max_length=80)
+    source_type: str = Field(default="user", max_length=80)
+    source_ref: str = Field(default="", max_length=1000)
+
+
+class ScopedMemoryUpdatePayload(BaseModel):
+    content: str = Field(min_length=1, max_length=12000)
 
 
 class DesktopClickPayload(BaseModel):
