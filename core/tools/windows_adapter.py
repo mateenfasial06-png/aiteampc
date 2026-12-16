@@ -6,7 +6,7 @@ registry incrementally. Never call these functions directly from model output.
 from __future__ import annotations
 from typing import Any
 
-from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, terminal_runner, workspace
+from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace
 from core.tools.registry import ToolRegistry
 
 
@@ -28,6 +28,7 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("desktop", "inspect_visible_window", "pc_operator", lambda _: desktop_control.foreground_window())
     add("desktop", "list_windows", "pc_operator", lambda _: desktop_control.list_windows())
     add("desktop", "focus_window", "pc_operator", lambda a: desktop_control.focus_window(str(a["window_id"])))
+    add("desktop", "switch_application", "pc_operator", lambda a: desktop_control.focus_window(str(a["window_id"])))
     add("desktop", "move_mouse", "pc_operator", lambda a: desktop_control.move(int(a["x"]), int(a["y"])))
     add("desktop", "click", "pc_operator", lambda a: desktop_control.click(int(a["x"]), int(a["y"]), str(a.get("button", "left")), int(a.get("clicks", 1))))
     add("desktop", "type_text", "pc_operator", lambda a: desktop_control.type_text(str(a["text"])))
@@ -60,3 +61,7 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
     add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
     add("terminal", "cancel_command", "developer", lambda _: (terminal_runner.cancel_all() or {"cancelled": True}))
+
+    # Read-only hardware and resource inventory.
+    add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
+    add("system", "read_resource_usage", "system_security", lambda _: resource_manager.build_resource_status())
