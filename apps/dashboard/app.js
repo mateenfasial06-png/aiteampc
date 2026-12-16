@@ -271,3 +271,56 @@ $("#approvalList")?.addEventListener("click",async event=>{
   await loadApprovals();setApprovalFeedback("Decision recorded. No external or PC action was executed.","success");
  }catch(error){button.disabled=false;setApprovalFeedback("Could not record the decision. Refresh and try again.","error")}
 });
+
+
+// Local AXEL GitHub connector: token stays in OS keyring; API exposes read-only operations only.
+async function loadGithubLocalStatus(){
+ const state=document.querySelector("#githubLocalState"),feedback=document.querySelector("#githubLocalFeedback");
+ if(!state||!feedback)return;
+ try{
+  const result=await apiRequest("/github/status");
+  state.textContent=result.configured?"TOKEN SAVED • READ ONLY":"NOT CONNECTED";
+  state.classList.toggle("connected",result.configured);
+  feedback.textContent=result.configured?"A GitHub token is stored in this PC's OS credential vault. Test it before repository access.":"No local GitHub token saved yet.";
+ }catch{state.textContent="LOCAL BACKEND OFFLINE";feedback.textContent="Start AI Army on your PC to configure this connection."}
+}
+async function saveGithubLocalToken(){
+ const input=document.querySelector("#githubLocalToken"),button=document.querySelector("#saveGithubLocalToken"),feedback=document.querySelector("#githubLocalFeedback");
+ const token=input.value.trim();if(!token){feedback.textContent="Paste a fine-grained GitHub token first.";return}
+ button.disabled=true;
+ try{
+  await apiRequest("/github/token",{method:"PUT",body:JSON.stringify({token})});
+  input.value="";feedback.textContent="Token saved securely in the OS credential vault. Now test the connection.";
+  await loadGithubLocalStatus();
+ }catch{feedback.textContent="Could not save token. Check the local backend and OS credential vault."}
+ finally{button.disabled=false}
+}
+async function testGithubLocal(){
+ const feedback=document.querySelector("#githubLocalFeedback"),button=document.querySelector("#testGithubLocal");
+ button.disabled=true;feedback.textContent="Testing GitHub read-only access…";
+ try{
+  const result=await apiRequest("/github/test",{method:"POST"});
+  feedback.textContent="CONNECTED AS "+result.login+" • READ-ONLY MODE";
+  await loadGithubLocalStatus();
+ }catch(error){feedback.textContent="Connection failed. Check token validity and repository-read permissions."}
+ finally{button.disabled=false}
+}
+async function inspectGithubRepo(){
+ const owner=document.querySelector("#githubRepoOwner").value.trim(),repo=document.querySelector("#githubRepoName").value.trim(),output=document.querySelector("#githubRepoResult"),button=document.querySelector("#inspectGithubRepo");
+ if(!owner||!repo){output.textContent="Enter both repository owner and name.";return}
+ button.disabled=true;output.textContent="Reading repository metadata…";
+ try{
+  const result=await apiRequest("/github/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo));
+  output.textContent=JSON.stringify(result,null,2);
+ }catch{output.textContent="Could not inspect repository. Test the connection and verify the repository permissions."}
+ finally{button.disabled=false}
+}
+const githubTokenInput=document.querySelector("#githubLocalToken");
+if(githubTokenInput){
+ const localOnly=["localhost","127.0.0.1"].includes(window.location.hostname);
+ if(!localOnly){document.querySelector("#githubLocalToken").disabled=true;document.querySelector("#saveGithubLocalToken").disabled=true;document.querySelector("#testGithubLocal").disabled=true;document.querySelector("#inspectGithubRepo").disabled=true;document.querySelector("#githubLocalFeedback").textContent="Hosted preview only. Configure GitHub tokens from the local PC app."}
+ document.querySelector("#saveGithubLocalToken").addEventListener("click",()=>{if(localOnly)saveGithubLocalToken()});
+ document.querySelector("#testGithubLocal").addEventListener("click",()=>{if(localOnly)testGithubLocal()});
+ document.querySelector("#inspectGithubRepo").addEventListener("click",()=>{if(localOnly)inspectGithubRepo()});
+ if(localOnly)loadGithubLocalStatus();
+}
