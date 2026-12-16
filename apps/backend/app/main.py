@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
 from .orchestration import generate_plan
-from . import desktop_control, development_tools, workspace, file_editor, terminal_runner
+from . import desktop_control, development_tools, workspace, file_editor, terminal_runner, run_engine
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -28,6 +28,7 @@ from .session_security import validate_local_session
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_database()
+    run_engine.recover_interrupted_runs()
     yield
 
 
@@ -147,9 +148,9 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
     plan_id = str(uuid4())
     with get_connection() as connection:
         connection.execute(
-            """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at)
-               VALUES (?, ?, ?, ?, ?, 'pending', ?)""",
-            (plan_id, request_text, payload.provider, payload.model, json.dumps(steps, ensure_ascii=False), now),
+            """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at, provider_slot)
+               VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
+            (plan_id, request_text, payload.provider, payload.model, json.dumps(steps, ensure_ascii=False), now, payload.slot),
         )
     record_audit_event("agent_plan_created", actor="falcon", target=plan_id,
                        outcome="success", metadata={"step_count": len(steps), "provider": payload.provider})
@@ -234,19 +235,24 @@ def list_task_runs() -> list[dict]:
     return [get_task_run(row["id"]) for row in ids]
 
 
+@app.post("/api/v1/runs/{run_id}/start", tags=["orchestration"])
+def start_task_run(run_id: str) -> dict:
+    try:
+        return run_engine.start_run(run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/runs/{run_id}/cancel", tags=["orchestration"])
 def cancel_task_run(run_id: str) -> dict:
-    now = now_iso()
-    with get_connection() as connection:
-        run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
-        if not run:
-            raise HTTPException(status_code=404, detail="Task run not found.")
-        if run["status"] != "queued":
-            raise HTTPException(status_code=409, detail="Only a not-yet-started run can be cancelled here.")
-        connection.execute("UPDATE task_runs SET status='cancelled', updated_at=?, finished_at=? WHERE id=?", (now, now, run_id))
-        connection.execute("UPDATE run_steps SET status='cancelled', updated_at=? WHERE run_id=? AND status IN ('queued','blocked')", (now, run_id))
-    record_audit_event("task_run_cancelled", actor="local_user", target=run_id, outcome="success")
-    return get_task_run(run_id)
+    try:
+        return run_engine.cancel_run(run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/tasks", response_model=list[TaskRead], tags=["tasks"])
@@ -348,6 +354,7 @@ def run_pc_scan() -> dict:
 def emergency_stop() -> dict[str, bool | str]:
     desktop_control.disable()
     terminal_runner.cancel_all()
+    run_engine.cancel_all_runs()
     state = activate_emergency_stop()
     record_audit_event("emergency_stop_activated", actor="local_user", outcome="success")
     return {"message": "Emergency stop activated.", **state}
