@@ -92,7 +92,7 @@ function renderTasks(){
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
-function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();window.scrollTo({top:0,behavior:"smooth"})}
 async function refreshFromApi(){
  try{
   const [agentsData,tasksData]=await Promise.all([apiRequest("/agents"),apiRequest("/tasks")]);
@@ -324,3 +324,65 @@ if(githubTokenInput){
  document.querySelector("#inspectGithubRepo").addEventListener("click",()=>{if(localOnly)inspectGithubRepo()});
  if(localOnly)loadGithubLocalStatus();
 }
+
+
+// Full Operator Mode: explicit local enable, direct desktop controls, emergency stop integration.
+async function desktopApi(path,body){
+ return apiRequest("/desktop/"+path,{method:"POST",body:body===undefined?undefined:JSON.stringify(body)});
+}
+function setDesktopOperatorUi(data){
+ const state=$("#desktopOperatorState"),feedback=$("#desktopOperatorFeedback"),enable=$("#enableDesktopOperator"),disable=$("#disableDesktopOperator");
+ if(!state)return;
+ state.textContent=data.enabled?"FULL OPERATOR • ACTIVE":"DISABLED";
+ state.classList.toggle("connected",!!data.enabled);
+ enable.disabled=!!data.enabled;disable.disabled=!data.enabled;
+ feedback.textContent=data.enabled?"Operator active on this Windows PC. Keep the emergency stop accessible.":"Operator disabled. Enable it when you are ready.";
+ if(data.last_action)$("#desktopLastAction").textContent=data.last_action;
+}
+async function loadDesktopStatus(){
+ try{setDesktopOperatorUi(await apiRequest("/desktop/status"))}
+ catch{$("#desktopOperatorState").textContent="LOCAL BACKEND OFFLINE";$("#desktopOperatorFeedback").textContent="Run python main.py on your Windows PC first."}
+}
+async function runDesktopAction(path,body){
+ const feedback=$("#desktopOperatorFeedback");
+ try{
+  const result=await desktopApi(path,body);
+  if(result.last_action)$("#desktopLastAction").textContent=result.last_action;
+  feedback.textContent=result.last_action||"Action completed.";
+  return result;
+ }catch(error){
+  feedback.textContent="Action blocked or failed. Check operator state and local backend.";
+  return null;
+ }
+}
+$("#enableDesktopOperator")?.addEventListener("click",async()=>{
+ const result=await desktopApi("enable");
+ setDesktopOperatorUi(result);
+});
+$("#disableDesktopOperator")?.addEventListener("click",async()=>{
+ try{setDesktopOperatorUi(await desktopApi("disable"))}
+ catch{$("#desktopOperatorFeedback").textContent="Could not reach local operator. Use the terminal emergency stop."}
+});
+$("#captureDesktopScreen")?.addEventListener("click",async()=>{
+ const result=await runDesktopAction("screenshot");
+ if(!result)return;
+ const img=$("#desktopScreenPreview"),placeholder=$("#desktopScreenPlaceholder");
+ img.src="data:image/png;base64,"+result.image_base64;
+ img.hidden=false;placeholder.hidden=true;
+ $("#desktopOperatorFeedback").textContent="Screen captured ("+result.width+" × "+result.height+").";
+});
+$("#desktopMoveMouse")?.addEventListener("click",()=>runDesktopAction("move",{x:Number($("#desktopMouseX").value),y:Number($("#desktopMouseY").value)}));
+$("#desktopClickMouse")?.addEventListener("click",()=>runDesktopAction("click",{x:Number($("#desktopMouseX").value),y:Number($("#desktopMouseY").value),button:"left",clicks:1}));
+$("#desktopDoubleClickMouse")?.addEventListener("click",()=>runDesktopAction("click",{x:Number($("#desktopMouseX").value),y:Number($("#desktopMouseY").value),button:"left",clicks:2}));
+$("#desktopRightClickMouse")?.addEventListener("click",()=>runDesktopAction("click",{x:Number($("#desktopMouseX").value),y:Number($("#desktopMouseY").value),button:"right",clicks:1}));
+$("#desktopScrollUp")?.addEventListener("click",()=>runDesktopAction("scroll",{amount:3}));
+$("#desktopScrollDown")?.addEventListener("click",()=>runDesktopAction("scroll",{amount:-3}));
+$("#desktopTypeButton")?.addEventListener("click",async()=>{
+ const text=$("#desktopTypeText").value;
+ if(!text.trim())return;
+ const result=await runDesktopAction("type",{text});
+ if(result)$("#desktopTypeText").value="";
+});
+$("#desktopEnterKey")?.addEventListener("click",()=>runDesktopAction("press",{key:"enter"}));
+$("#desktopTabKey")?.addEventListener("click",()=>runDesktopAction("press",{key:"tab"}));
+$$("[data-desktop-hotkey]").forEach(button=>button.addEventListener("click",()=>runDesktopAction("hotkey",{keys:button.dataset.desktopHotkey.split(",")})));
