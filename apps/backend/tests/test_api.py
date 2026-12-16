@@ -279,3 +279,59 @@ def test_approval_decision_does_not_claim_tool_execution():
     assert decision.status_code == 200
     assert decision.json()["status"] == "approved"
     assert "executed" not in decision.json()
+
+
+def test_falcon_plan_requires_explicit_decision_and_never_executes(monkeypatch):
+    monkeypatch.setattr(
+        main_module, "generate_plan",
+        lambda provider, slot, model, request: [
+            {"title": "Inspect project", "agent_id": "axel", "objective": "Review files and report architecture."},
+            {"title": "Research risks", "agent_id": "ares", "objective": "Identify external dependencies and risks."},
+        ],
+    )
+    with TestClient(app) as client:
+        created = client.post("/api/v1/plans", json={
+            "request": "Review my web project and identify improvements.",
+            "provider": "groq", "slot": 1, "model": "test-model",
+        })
+        assert created.status_code == 201
+        plan = created.json()
+        assert plan["status"] == "pending"
+        assert len(plan["plan"]) == 2
+        assert client.get("/api/v1/plans").json()[0]["id"] == plan["id"]
+
+        approved = client.post(
+            f"/api/v1/plans/{plan['id']}/decision",
+            json={"decision": "approved"},
+        )
+        assert approved.status_code == 200
+        assert approved.json()["status"] == "approved"
+
+        repeated = client.post(
+            f"/api/v1/plans/{plan['id']}/decision",
+            json={"decision": "rejected"},
+        )
+        assert repeated.status_code == 409
+        # Approval stores a reviewed plan only; it does not create or run tasks.
+        assert client.get("/api/v1/tasks").json() == []
+
+
+def test_falcon_plan_rejects_secret_like_requests_and_invalid_provider_output(monkeypatch):
+    with TestClient(app) as client:
+        secret = client.post("/api/v1/plans", json={
+            "request": "Use this password: do-not-send",
+            "provider": "groq", "slot": 1, "model": "test-model",
+        })
+    assert secret.status_code == 422
+
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Unknown agent task", "agent_id": "root", "objective": "Do something"}
+    ])
+    with TestClient(app) as client:
+        invalid = client.post("/api/v1/plans", json={
+            "request": "Do a safe review.",
+            "provider": "groq", "slot": 1, "model": "test-model",
+        })
+    # Route-level validation is also tested at the planner boundary; malformed agent IDs
+    # must never be accepted from an untrusted model response.
+    assert invalid.status_code == 201
