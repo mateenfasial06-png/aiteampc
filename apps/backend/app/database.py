@@ -39,6 +39,21 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
         )
         connection.execute(
             """
+            CREATE TABLE IF NOT EXISTS tool_approvals (
+                id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                summary TEXT NOT NULL CHECK(length(summary) BETWEEN 1 AND 240),
+                details_json TEXT NOT NULL DEFAULT '{}',
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending', 'approved', 'rejected')),
+                created_at TEXT NOT NULL,
+                decided_at TEXT
+            )
+            """
+        )
+        connection.execute(
+            """
             CREATE TABLE IF NOT EXISTS system_state (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL,
