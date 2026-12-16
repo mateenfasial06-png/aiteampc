@@ -367,7 +367,7 @@ TOOL_CATALOGUE = [
     {"id": "blaze_desktop_control", "name": "Keyboard, mouse and screen control", "agent_id": "blaze", "description": "Opt-in local Windows desktop control; disabled until owner enables it.", "status": "available_opt_in"},
     {"id": "axel_editor_discovery", "name": "Universal coding editor discovery", "agent_id": "axel", "description": "Find supported coding editors installed on this PC.", "status": "available_read_only"},
     {"id": "axel_editor_launcher", "name": "Launch discovered coding editor", "agent_id": "axel", "description": "Launch only a coding editor found by the local read-only scanner.", "status": "available_opt_in"},
-    {"id": "blaze_workspace_files", "name": "Approved workspace files", "agent_id": "blaze", "description": "Read or organize only folders explicitly approved by the user.", "status": "not_connected"},
+    {"id": "blaze_workspace_files", "name": "Approved workspace files", "agent_id": "blaze", "description": "Read-only inspection of the folder explicitly selected by the user.", "status": "available_opt_in"},
     {"id": "blaze_browser", "name": "Browser navigation", "agent_id": "blaze", "description": "Navigate websites with explicit permission and action logging.", "status": "not_connected"},
 ]
 ALLOWED_TOOL_IDS = {item["id"] for item in TOOL_CATALOGUE}
@@ -377,9 +377,12 @@ ALLOWED_TOOL_IDS = {item["id"] for item in TOOL_CATALOGUE}
 def tool_catalogue() -> list[dict]:
     items = [dict(item) for item in TOOL_CATALOGUE]
     desktop_state = desktop_control.status()
+    workspace_state = workspace.current_workspace()
     for item in items:
         if item["id"] == "blaze_desktop_control":
             item["status"] = "enabled" if desktop_state["enabled"] else "available_opt_in"
+        if item["id"] == "blaze_workspace_files":
+            item["status"] = "enabled" if workspace_state["selected"] else "available_opt_in"
     return items
 
 
