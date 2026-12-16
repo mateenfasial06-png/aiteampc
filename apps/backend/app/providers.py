@@ -73,6 +73,52 @@ def _reply(
         return data["candidates"][0]["content"]["parts"][0]["text"]
     raise ValueError("Provider must be groq or gemini.")
 
+
+def analyze_image(provider: str, slot: int, model: str, prompt: str, image_base64: str) -> str:
+    """Analyze a user-captured image with Gemini vision; never performs desktop actions."""
+    import base64
+    import binascii
+
+    if provider != "gemini":
+        raise ValueError("Visual screenshot analysis currently requires Gemini.")
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 2000:
+        raise ValueError("Analysis prompt must contain 1-2000 characters.")
+    if not isinstance(image_base64, str) or len(image_base64) > 8_000_000:
+        raise ValueError("Screenshot payload is too large.")
+    try:
+        raw = base64.b64decode(image_base64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("Screenshot is not valid base64.") from exc
+    if not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        raise ValueError("Only PNG screenshots are accepted.")
+    if len(raw) > 5_000_000:
+        raise ValueError("Screenshot must be 5 MB or smaller.")
+
+    key = _get_key("gemini", slot)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    instruction = (
+        "You are a visual UI observer. Analyze only the supplied screenshot. "
+        "Return concise JSON with keys summary and targets. targets must be an array "
+        "of at most 12 objects with label, purpose, x_percent and y_percent. "
+        "Coordinates are percentages from the top-left of the full image. "
+        "Only identify clearly visible controls; if uncertain, omit them. "
+        "Never infer hidden page content, credentials, passwords, OTPs, or private data. "
+        "Do not instruct automatic actions. The user must verify every target."
+    )
+    data = _request(url, {}, {
+        "systemInstruction": {"parts": [{"text": instruction}]},
+        "contents": [{"role": "user", "parts": [
+            {"text": prompt.strip()},
+            {"inline_data": {"mime_type": "image/png", "data": image_base64}},
+        ]}],
+        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
+    })
+    try:
+        return data["candidates"][0]["content"]["parts"][0]["text"][:12000]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("Gemini did not return a usable visual analysis.") from exc
+
+
 def test_provider(provider: str, model: str, slot: int = 1) -> dict:
     reply = _reply(provider, _get_key(provider, slot), model, "Reply with exactly: AI Army connection test successful.")
     return {"ok": True, "message": reply[:180]}
