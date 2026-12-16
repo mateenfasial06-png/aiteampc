@@ -74,7 +74,7 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 1. **Master requirements status is stale.** It still says implementation has not started, although the launcher, backend, dashboard and local operator exist.
 2. **ORION role conflict.** Current registry/docs call ORION an Integration Manager. The agreed product direction is ORION as System/Security Manager. This must be made consistent in registry, skills, permissions, dashboard and master requirements.
 3. **No external app connectors.** The current product decision is no GitHub/Vercel/Gmail/WhatsApp API connectors or API tokens. Use the user's visible, signed-in browser session for approved website workflows. Groq/Gemini are model providers, not app integrations.
-4. **Runtime minimum mismatch.** README says Python 3.11+, but root launcher currently checks Python 3.10+. Align the check and documentation.
+4. **Resolved during this audit:** root launcher now enforces Python 3.11+, matching the README and CI runtime.
 5. **PC scan UI expects audio/display fields** but the current scanner does not return those fields. Remove the misleading counters or implement real enumeration.
 6. **Workspace selection is in-memory only.** The user must select the folder again after restarting the backend. This is safer than silently restoring access, but must be explained in the UI.
 7. **Desktop emergency stop is not a hard real-time interrupt.** A running PyAutoGUI call may complete or raise before the stop request obtains the same lock. Add an independent cancellation/stop mechanism before autonomous control.
