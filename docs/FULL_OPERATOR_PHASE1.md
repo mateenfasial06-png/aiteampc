@@ -41,7 +41,7 @@ The desktop operator is disabled every time the backend starts. The owner must e
 
 ## Universal coding editor milestone
 
-The local dashboard now includes a **Scan coding apps** action. It checks known IDE/editor commands on PATH and matching Windows Start Menu shortcuts, including Visual Studio Code, Visual Studio, Cursor, Windsurf, JetBrains IDEs, Android Studio, Sublime Text, Notepad++ and Zed. The scanner is read-only. Launch is limited to an editor ID returned by the scanner; the API never accepts an arbitrary executable path or shell command. The owner confirms each launch in the dashboard.
+The local dashboard now includes a **Scan coding apps** action. It checks known IDE/editor commands on PATH and matching Windows Start Menu shortcuts, including Visual Studio Code, Visual Studio, Cursor, Windsurf, JetBrains IDEs, Android Studio, Sublime Text, Notepad++, Zed, OpenCode CLI, Aider CLI and Claude Code CLI. The scanner is read-only. Launch is limited to an editor ID returned by the scanner; the API never accepts an arbitrary executable path or shell command. The owner confirms each launch in the dashboard.
 
 This first discovery pass may miss portable applications, custom installations without Start Menu shortcuts, and tools not in the allowlist. It does not claim to enumerate every application installed on Windows.
 
