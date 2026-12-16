@@ -79,7 +79,7 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 2. **No external app connectors.** The current product decision remains no GitHub/Vercel/Gmail/WhatsApp API connectors or API tokens. Use the user's visible, signed-in browser session for approved website workflows. Groq/Gemini are model providers, not app integrations.
 3. **Desktop emergency stop is not a hard real-time interrupt.** Active typing cancels at chunk checkpoints and terminal processes are terminated, but an in-flight PyAutoGUI click/screenshot or other OS call may complete before stop takes effect.
 4. **Approval enforcement is feature-specific, not yet universal.** File edits and terminal commands have bound proposal/approval/execution flows; all other tool actions still need the same central enforcement.
-5. **Task and agent screens must not imply live work.** Agent cards are profiles; task records are local CRUD, not a running nine-agent queue.
+5. **Task and agent screens must not imply live work.** Agent cards are profiles; FALCON run cards show on-demand model-only execution, not nine always-on independent processes.
 6. **No full manual Windows test has been run.** CI uses mocks for desktop/editor operations; it cannot prove the user's installed apps, display behavior, or real project workflows.
 
 ## 5. Build order — remaining work to reach the full product
@@ -108,8 +108,10 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 - [ ] Implement MAXIMUS voice, natural-language task intake and conversation resume/history browser.
 - [x] Add FALCON draft-plan generation (1-8 validated specialist steps), persistent plan storage and explicit approve/reject; approval does not execute tasks.
 - [x] Add MAXIMUS multi-turn Groq/Gemini chat with local SQLite conversation history and bounded recent context.
-- [ ] Implement FALCON task queue, dependencies, retries, timeouts and result review.
-- [ ] Add real agent handoffs with structured inputs/outputs and bounded budgets.
+- [x] Implement persistent FALCON task queue, dependency ordering, explicit user-started model-only workers, saved results, one retry, cancellation and Emergency Stop.
+- [ ] Implement tool-capable FALCON execution with central permission checks, task deadlines and reviewed action proposals.
+- [x] Add sequential model-result handoffs between assigned specialist steps.
+- [ ] Add structured tool handoffs with budgets, deadlines and verification.
 - [ ] Add shared, private, personal and project memory with access enforcement.
 - [ ] Add provenance, task history, evidence and real status transitions.
 - [ ] Connect each specialist agent to only its allowed tools.
