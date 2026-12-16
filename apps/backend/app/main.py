@@ -182,6 +182,73 @@ def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead
     )
 
 
+@app.post("/api/v1/plans/{plan_id}/enqueue", tags=["orchestration"])
+def enqueue_approved_plan(plan_id: str) -> dict:
+    """Create a durable, dependency-ordered run from an approved plan; never executes it."""
+    now = now_iso()
+    run_id = str(uuid4())
+    with get_connection() as connection:
+        plan = connection.execute("SELECT * FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
+        if not plan:
+            raise HTTPException(status_code=404, detail="Plan not found.")
+        if plan["status"] != "approved":
+            raise HTTPException(status_code=409, detail="Only an approved plan can be queued.")
+        if connection.execute("SELECT 1 FROM task_runs WHERE plan_id=?", (plan_id,)).fetchone():
+            raise HTTPException(status_code=409, detail="This plan already has a task run.")
+        steps = json.loads(plan["plan_json"])
+        if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
+            raise HTTPException(status_code=422, detail="Saved plan is invalid.")
+        connection.execute("INSERT INTO task_runs(id, plan_id, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)", (run_id, plan_id, now, now))
+        previous_id = None
+        for index, step in enumerate(steps):
+            step_id = str(uuid4())
+            connection.execute(
+                """INSERT INTO run_steps
+                   (id, run_id, step_index, title, agent_id, objective, status, depends_on_step_id, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (step_id, run_id, index, step["title"], step["agent_id"], step["objective"],
+                 "queued" if index == 0 else "blocked", previous_id, now, now),
+            )
+            previous_id = step_id
+    record_audit_event("agent_plan_enqueued", actor="local_user", target=run_id,
+                       outcome="success", metadata={"plan_id": plan_id, "step_count": len(steps)})
+    return get_task_run(run_id)
+
+
+def get_task_run(run_id: str) -> dict:
+    with get_connection() as connection:
+        run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
+        if not run:
+            raise HTTPException(status_code=404, detail="Task run not found.")
+        steps = connection.execute("SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)).fetchall()
+    return {"id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
+            "created_at": run["created_at"], "updated_at": run["updated_at"],
+            "started_at": run["started_at"], "finished_at": run["finished_at"],
+            "steps": [dict(step) for step in steps]}
+
+
+@app.get("/api/v1/runs", tags=["orchestration"])
+def list_task_runs() -> list[dict]:
+    with get_connection() as connection:
+        ids = connection.execute("SELECT id FROM task_runs ORDER BY created_at DESC LIMIT 100").fetchall()
+    return [get_task_run(row["id"]) for row in ids]
+
+
+@app.post("/api/v1/runs/{run_id}/cancel", tags=["orchestration"])
+def cancel_task_run(run_id: str) -> dict:
+    now = now_iso()
+    with get_connection() as connection:
+        run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
+        if not run:
+            raise HTTPException(status_code=404, detail="Task run not found.")
+        if run["status"] != "queued":
+            raise HTTPException(status_code=409, detail="Only a not-yet-started run can be cancelled here.")
+        connection.execute("UPDATE task_runs SET status='cancelled', updated_at=?, finished_at=? WHERE id=?", (now, now, run_id))
+        connection.execute("UPDATE run_steps SET status='cancelled', updated_at=? WHERE run_id=? AND status IN ('queued','blocked')", (now, run_id))
+    record_audit_event("task_run_cancelled", actor="local_user", target=run_id, outcome="success")
+    return get_task_run(run_id)
+
+
 @app.get("/api/v1/tasks", response_model=list[TaskRead], tags=["tasks"])
 def list_tasks() -> list[TaskRead]:
     with get_connection() as connection:
