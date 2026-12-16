@@ -72,6 +72,22 @@ def latch_emergency_stop() -> None:
         _emergency_stop_latched = True
 
 
+def reset_emergency_stop_latch() -> None:
+    """Reset only after the durable owner reset and with no active run workers."""
+    global _emergency_stop_latched
+    with _lock:
+        active = [run_id for run_id, thread in _threads.items() if thread.is_alive()]
+        if active:
+            raise RuntimeError("Cannot reset Emergency Stop while task workers are still active.")
+        with get_connection() as connection:
+            row = connection.execute(
+                "SELECT COUNT(*) AS total FROM task_runs WHERE status IN ('queued','running')"
+            ).fetchone()
+        if row and row["total"]:
+            raise RuntimeError("Cancel or resolve all queued/running tasks before resetting Emergency Stop.")
+        _emergency_stop_latched = False
+
+
 def start_run(run_id: str) -> dict:
     """Start a user-authorized, model-only run in a daemon worker."""
     with _lock:
