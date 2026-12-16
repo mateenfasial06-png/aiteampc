@@ -409,7 +409,13 @@ def get_development_tools() -> dict:
 @app.post("/api/v1/development-tools/launch", tags=["development"])
 def launch_development_tool(payload: DevelopmentToolLaunchPayload) -> dict:
     try:
-        return development_tools.launch_development_tool(payload.tool_id)
+        selected = workspace.current_workspace()
+        folder = selected["workspace"]["path"] if selected["selected"] else None
+        result = development_tools.launch_development_tool(payload.tool_id, folder)
+        if result.get("workspace_opened"):
+            record_audit_event("development_workspace_opened", actor="local_user",
+                               target=payload.tool_id, outcome="success")
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
