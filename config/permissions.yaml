@@ -85,6 +85,7 @@ approval_required:
   - financial_transfer
   - live_trade
   - click_visual_target
+  - click
   - type_text
   - press_key
   - hotkey
