@@ -5,9 +5,9 @@ A local-first personal AI workspace for Windows, with nine specialist agent prof
 ## Start
 
 1. Download and extract the project ZIP.
-2. Open the extracted folder in VS Code.
+2. Open the extracted folder in any editor or use PowerShell / Windows Terminal.
 3. Install Python 3.11+.
-4. Open the VS Code terminal and run:
+4. Open a terminal in the extracted folder and run:
 
 ```bash
 python main.py
@@ -22,13 +22,16 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 - User-managed memory notes, optionally scoped to an agent.
 - Groq/Gemini key slots stored in the operating system credential vault.
 - Read-only PC hardware/OS scan and registered Windows application inventory.
+- Universal coding editor discovery for supported IDEs and CLI coding agents.
+- Opt-in Windows desktop control with screen capture, mouse, keyboard and active-window title reading.
+- User-selected local project workspace with bounded, read-only text-file previews.
 - Conservative resource estimates and local-only services.
 
 ## Current limitations
 
-This is an early foundation release, not the completed autonomous AI operating system. The first-run profile wizard, automatic first-run scan flow, live voice interface, complete nine-agent orchestration, PC operator, and native desktop installer are not yet implemented. Agent cards are profiles, not nine independent running models.
+This is an active build, not the completed autonomous AI operating system. The first-run profile wizard, live voice interface, complete nine-agent orchestration, autonomous task planner, safe file editing, terminal task runner, browser automation and native desktop installer are still being built. Agent cards are profiles, not nine independent running models.
 
-The scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). Portable apps may be missed. It does not read personal documents, passwords, browser cookies, or private files.
+The system scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). The editor scanner checks a limited allowlist of PATH commands and Start Menu shortcuts; portable apps and custom installs may be missed. Workspace inspection reads only files under a folder explicitly selected by the user, with secrets and generated folders blocked.
 
 ## Security
 
