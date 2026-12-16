@@ -9,11 +9,13 @@
 
 AI Army is a working **local foundation**, not yet a complete autonomous desktop AI operating system.
 
-The latest completed GitHub Actions run (run ID `49732898297`) passed:
-- Windows backend test suite: **38 passed**
+The latest completed verified Windows CI run at this audit update (run #204, ID `49738700461`) passed:
+- Windows backend test suite: **62 passed**
 - Dashboard JavaScript syntax check: **passed**
 - Python launcher compile check: **passed**
 - Runtime dependency installation: **passed**
+
+Later changes to IDE workspace launch and common install-root discovery are in newer CI runs and must not be treated as verified until those runs finish.
 
 The CI run does not prove real-device behavior. No physical Windows PC was available for this audit, so editor launch, actual mouse/keyboard/screen operation, microphone, audio, voice, GPU model inference, browser workflows and packaged installation remain unverified.
 
@@ -52,37 +54,33 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 | Area | Current state | Remaining limitation |
 |---|---|---|
 | Windows launcher | Root `main.py` creates `.venv`, installs requirements after confirmation, starts local API/dashboard and stops child processes | Not packaged as a native app; end-to-end installation/update/uninstall not tested |
-| Backend | FastAPI, loopback-only host guard, health endpoint | No authenticated per-session access token |
-| Database | SQLite tables for tasks, memories, approvals and system state | No schema migration/versioning or backup/restore workflow |
+| Backend | FastAPI, loopback-only host guard, health endpoint, per-launch local session token | Generic central permission enforcement across every tool is not complete |
+| Database | SQLite with versioned migrations 1-3, audit events, workspace-change and terminal-command records | No full automated database backup/restore workflow |
 | Nine agents | Nine registry profiles and skill prompt packs | Profiles are not nine autonomous agents; no live independent workers |
 | Chat | Groq/Gemini provider calls; API keys saved through OS keyring; one-turn chat route | No robust multi-turn conversation manager, streaming, provider failover, token/cost budget or local model runtime |
 | Tasks | Local task create/list/update/delete | Only queued/completed states; no worker queue, running/failed/waiting states, retries, deadlines or handoffs |
 | Memory | Basic CRUD and global/agent selection for chat context | No complete private/shared/project memory architecture, provenance, retention or migrations |
-| Approvals | Approval request records and approve/reject decisions | Approval is not connected to a real tool execution engine |
-| Emergency stop | Sets fail-closed system state and disables desktop control | No autonomous queue exists to cancel yet; does not currently guarantee interruption of an in-flight desktop call |
-| PC scanner | Read-only Windows hardware/OS and registered software inventory | No verified GPU VRAM, temperature, audio/display enumeration or complete portable-app inventory |
+| Approvals | Exact workspace edit proposals and terminal command proposals are bound to immutable IDs and explicit decisions | Other tool classes still need the same proposal-to-execution enforcement |
+| Emergency stop | Disables desktop operator, cancels active terminal processes and locks terminal execution until backend restart; typing cancels at chunk checkpoints | A PyAutoGUI call already in progress cannot always be interrupted immediately; no agent queue exists yet |
+| PC scanner | Read-only Windows hardware/OS, audio/display enumeration and registered software inventory | No verified GPU VRAM/temperature or complete portable-app inventory |
 | Resource manager | Conservative RAM/CPU-based concurrency estimate | Estimates only; no model benchmark or real workload scheduler |
-| Universal editor discovery | Allowlisted editor/CLI detection from PATH and Start Menu shortcuts; launch by discovered ID | Not a complete inventory; no version detection, no all-install-location search, no project open/edit/run workflow |
+| Universal editor discovery | Allowlisted editor/CLI detection from PATH, common Windows install roots and Start Menu shortcuts; selected workspace can be passed to discovered editors where supported | No version detection; portable and uncommon custom installs may be missed; newest workspace-launch changes await CI |
+
 | Desktop operator | Opt-in Windows screen capture, mouse, ASCII typing, limited hotkeys, scroll and foreground title | No visual reasoning loop, natural-language planner, Unicode input, reliable hard interrupt or browser workflow |
-| Workspace | User-selected folder; bounded read-only file list and UTF-8 previews | No editing, patch/diff, backups, file creation, terminal or test execution |
+| Workspace | Persisted user-selected folder; bounded UTF-8 previews; AXEL proposal/diff/approval/apply, local backup and proposal-based restore | Existing UTF-8 text files only (200 KB); no new-file creation or deletion; filesystem race hardening and real-PC QA remain |
+| Terminal runner | Fixed Python/pytest, Git, Node/npm and .NET command allowlist; exact proposal approval, selected-workspace cwd, 120-second timeout, 24 KB output cap and Emergency Stop cancellation | No arbitrary shell, admin commands, package install or unrestricted process control; latest IDE changes pending CI |
 | Dashboard | Responsive dark UI, agent cards, tasks, PC scan, operator, project/workspace, memory/settings/approval views | Several views remain placeholders/demo UI; no browser visual/accessibility QA |
-| Security config | Role profiles and approval policy files | YAML permissions are not yet enforced by a central tool executor; no session token/audit trail |
+| Security config | Role profiles, per-launch local session token, request middleware and structured audit events | YAML permission profiles are not yet enforced by one central tool executor across all actions |
 | CI | Windows backend tests and dashboard JS syntax check | No lint/type checks, dependency security scan, packaging tests or real UI automation |
 
 ## 4. Important gaps and inconsistencies found
 
-1. **Master requirements status is stale.** It still says implementation has not started, although the launcher, backend, dashboard and local operator exist.
-2. **ORION role conflict.** Current registry/docs call ORION an Integration Manager. The agreed product direction is ORION as System/Security Manager. This must be made consistent in registry, skills, permissions, dashboard and master requirements.
-3. **No external app connectors.** The current product decision is no GitHub/Vercel/Gmail/WhatsApp API connectors or API tokens. Use the user's visible, signed-in browser session for approved website workflows. Groq/Gemini are model providers, not app integrations.
-4. **Resolved during this audit:** root launcher now enforces Python 3.11+, matching the README and CI runtime.
-5. **PC scan UI expects audio/display fields** but the current scanner does not return those fields. Remove the misleading counters or implement real enumeration.
-6. **Workspace selection is in-memory only.** The user must select the folder again after restarting the backend. This is safer than silently restoring access, but must be explained in the UI.
-7. **Desktop emergency stop is not a hard real-time interrupt.** A running PyAutoGUI call may complete or raise before the stop request obtains the same lock. Add an independent cancellation/stop mechanism before autonomous control.
-8. **Localhost is not authentication.** The API binds to loopback and CORS is restricted, but there is no per-session token. Add a random local session token before privileged desktop/browser/file-write tools are enabled.
-9. **Approval records do not enforce execution.** A stored “approved” status currently does not authorize a concrete, bound, one-time tool operation. Build a proposal → review → scoped execution → result/audit flow.
-10. **Task and agent screens must not imply live work.** Agent cards are profiles; task records are local CRUD, not a running agent queue.
-11. **FastAPI startup uses deprecated `on_event`** and CI reports three warnings. Migrate to lifespan handling.
-12. **No full manual Windows test has been run.** The test suite uses mocks for desktop/editor operations; it cannot prove the real user's installed apps or display behavior.
+1. **Master requirements still needs a current implementation-status appendix.** Keep the product specification intact, but distinguish shipped foundation features from future requirements.
+2. **No external app connectors.** The current product decision remains no GitHub/Vercel/Gmail/WhatsApp API connectors or API tokens. Use the user's visible, signed-in browser session for approved website workflows. Groq/Gemini are model providers, not app integrations.
+3. **Desktop emergency stop is not a hard real-time interrupt.** Active typing cancels at chunk checkpoints and terminal processes are terminated, but an in-flight PyAutoGUI click/screenshot or other OS call may complete before stop takes effect.
+4. **Approval enforcement is feature-specific, not yet universal.** File edits and terminal commands have bound proposal/approval/execution flows; all other tool actions still need the same central enforcement.
+5. **Task and agent screens must not imply live work.** Agent cards are profiles; task records are local CRUD, not a running nine-agent queue.
+6. **No full manual Windows test has been run.** CI uses mocks for desktop/editor operations; it cannot prove the user's installed apps, display behavior, or real project workflows.
 
 ## 5. Build order — remaining work to reach the full product
 
