@@ -177,6 +177,7 @@ def run_pc_scan() -> dict:
 def emergency_stop() -> dict[str, bool | str]:
     desktop_control.disable()
     state = activate_emergency_stop()
+    record_audit_event("emergency_stop_activated", actor="local_user", outcome="success")
     return {"message": "Emergency stop activated.", **state}
 
 
