@@ -85,25 +85,24 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 ## 5. Build order — remaining work to reach the full product
 
 ### Phase A — Foundation correctness and security
-- [ ] Update the master requirements status and reconcile ORION's role.
-- [ ] Remove stale roadmap statements and align all documentation with current code.
-- [ ] Align Python minimum to 3.11.
-- [ ] Add database schema versioning/migrations.
-- [ ] Add random per-session local API token and protect privileged endpoints.
-- [ ] Add independent emergency-stop/cancellation path and action audit log.
-- [ ] Enforce permission profiles centrally before any tool execution.
-- [ ] Migrate FastAPI startup to lifespan; remove CI deprecation warnings.
-- [ ] Fix PC scanner/dashboard audio-display field mismatch.
+- [ ] Add a current implementation-status appendix to master requirements.
+- [x] Align Python minimum to 3.11.
+- [x] Add database schema versioning/migrations.
+- [x] Add random per-launch local API session token and protect API endpoints.
+- [x] Add structured audit log and terminal cancellation path.
+- [ ] Enforce permission profiles centrally before every tool execution.
+- [x] Migrate FastAPI startup to lifespan.
+- [x] Fix PC scanner/dashboard audio-display field mismatch.
+- [ ] Complete manual Windows validation and harden interruption of in-flight desktop calls.
 
 ### Phase B — Universal coding operator
-- [ ] Improve editor/runtime inventory: PATH, Start Menu, known install roots and versions.
-- [ ] Keep OpenCode and other CLI agents distinguishable from GUI editors.
-- [ ] Open the selected editor with the selected project folder.
-- [ ] Add workspace-aware file reading, then safe editing with automatic backups.
-- [ ] Show proposed diffs and require approval for risky overwrites.
-- [ ] Add terminal execution with command allowlists, timeouts, output capture and working-directory restrictions.
-- [ ] Add test/build execution and verified results.
-- [ ] Support Git workflows through the visible browser/installed Git UI; no app API connector.
+- [x] Expand editor/runtime inventory across PATH, common install roots and Start Menu shortcuts (versions and uncommon portable installs remain).
+- [x] Keep OpenCode and other CLI agents distinguishable from GUI editors.
+- [x] Open the selected editor with the selected project folder where supported (latest changes await CI).
+- [x] Add workspace-aware file reading and approval-based editing with diff, backup and proposal-based restore.
+- [x] Add restricted terminal execution with allowlists, exact approval, timeout, output cap and selected-workspace cwd.
+- [x] Add approved pytest/npm/.NET test/build and Git status/diff command options (actual project-specific runs still need user testing).
+- [ ] Add new-file creation and richer project-wide patch workflows with the same safeguards.
 
 ### Phase C — Real agent system
 - [ ] Implement MAXIMUS multi-turn conversation and task intake.
