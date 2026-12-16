@@ -189,6 +189,10 @@ def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead
 @app.post("/api/v1/plans/{plan_id}/enqueue", tags=["orchestration"])
 def enqueue_approved_plan(plan_id: str) -> dict:
     """Create a durable, dependency-ordered run from an approved plan; never executes it."""
+    try:
+        run_engine.ensure_accepting_runs()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     now = now_iso()
     run_id = str(uuid4())
     with get_connection() as connection:
