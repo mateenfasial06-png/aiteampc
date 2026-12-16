@@ -168,6 +168,15 @@ def cancel_all() -> None:
         _terminate_process(process)
 
 
+def reset_cancel_lock() -> None:
+    """Re-enable the bounded runner only after every child process has exited."""
+    with _lock:
+        active = [process for process in _active.values() if process.poll() is None]
+        if active:
+            raise RuntimeError("Cannot reset terminal cancellation while child processes are active.")
+        _cancelled.clear()
+
+
 def run_command(command_id: str) -> dict:
     with get_connection() as connection:
         row = connection.execute("SELECT * FROM terminal_commands WHERE id=?", (command_id,)).fetchone()
