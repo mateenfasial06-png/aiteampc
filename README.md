@@ -20,7 +20,7 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 - Responsive dashboard with nine agent profiles and quick-access dock.
 - Local FastAPI backend and SQLite task/memory storage.
 - User-managed memory notes, optionally scoped to an agent.
-- Groq/Gemini key slots stored in the operating system credential vault.
+- Groq/Gemini key slots stored in the operating system credential vault, with MAXIMUS multi-turn chat and recent conversation history saved locally.
 - Read-only PC hardware/OS scan and registered Windows application inventory.
 - Universal coding editor discovery from PATH, common Windows install roots and Start Menu shortcuts, with selected-workspace launch where supported.
 - Opt-in Windows desktop control with screen capture, mouse, keyboard, active-window title reading, visible-window app switching and user-initiated public HTTPS website opening in the default browser.
@@ -31,7 +31,7 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 
 ## Current limitations
 
-This is an active build, not the completed autonomous AI operating system. FALCON can create a structured draft plan, but approving it does not start agents or execute tasks. The first-run profile wizard, live voice interface, task queue/workers, full nine-agent orchestration, visual browser automation and native desktop installer are still being built. Agent cards are profiles, not nine independent running models.
+This is an active build, not the completed autonomous AI operating system. FALCON can create a structured draft plan, but approving it does not start agents or execute tasks. The first-run profile wizard, live voice interface, task queue/workers, full nine-agent orchestration, visual browser automation and native desktop installer are still being built. MAXIMUS conversation context continues within the active dashboard tab; the New chat control starts a fresh thread. Agent cards are profiles, not nine independent running models.
 
 AXEL currently edits existing UTF-8 text files up to 200 KB inside the selected workspace. Every edit requires a proposal, review and explicit approval; a local backup is created before applying. Restore is a separate proposal. The terminal exposes only predefined Python/pytest, Git, Node/npm and .NET commands; no arbitrary shell or package-install command is exposed. Every exact command requires approval, runs only in the selected workspace, has a 120-second timeout and a 24 KB output cap. Emergency Stop terminates active terminal processes and locks further terminal execution until AI Army restarts.
 
