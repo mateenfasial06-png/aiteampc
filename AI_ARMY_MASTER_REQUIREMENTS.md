@@ -83,6 +83,8 @@ Use structured task records containing:
 
 FALCON coordinates task assignment and review. Prevent infinite agent loops, duplicate work, runaway retries, and unbounded tool use with budgets, timeouts, queue limits, and explicit completion states.
 
+Current implementation boundary: approved plans are explicitly enqueued and separately started by the user. The first execution worker is model-only: specialist steps call the selected Groq/Gemini provider sequentially, receive the previous step's result, and persist status/results. A failed provider call is retried once. Workers cannot use PC, browser, terminal, email, messaging, publishing, account or payment tools. Cancellation and Emergency Stop persist cancellation; an in-flight provider HTTP request cannot be forcibly interrupted and its late result is discarded. Backend restart marks an interrupted run failed rather than silently resuming it. Tool-capable execution remains gated behind future permission and approval work.
+
 ## 7. Permissions and autonomy
 
 Autonomous within approved scope:
