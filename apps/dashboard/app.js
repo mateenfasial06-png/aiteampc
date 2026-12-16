@@ -336,6 +336,18 @@ $("#desktopTabKey")?.addEventListener("click",()=>runDesktopAction("press",{key:
 $$("[data-desktop-hotkey]").forEach(button=>button.addEventListener("click",()=>runDesktopAction("hotkey",{keys:button.dataset.desktopHotkey.split(",")})));
 
 
+// Active-window title is read only after the owner explicitly requests it.
+$("#readForegroundWindow")?.addEventListener("click",async()=>{
+ const output=$("#foregroundWindowInfo"),button=$("#readForegroundWindow");
+ button.disabled=true;output.textContent="Reading active app title…";
+ try{
+  const result=await apiRequest("/desktop/foreground-window");
+  output.textContent=result.available?(result.title||"Active app has no visible title."):"No foreground window detected.";
+ }catch(error){
+  output.textContent="Could not read the active app. Make sure the local operator is enabled.";
+ }finally{button.disabled=false}
+});
+
 // Universal coding editor discovery. The server only launches IDs returned by its local scanner.
 function renderDevelopmentTools(data){
  const root=$("#developmentToolsList");
