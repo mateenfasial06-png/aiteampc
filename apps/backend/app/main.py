@@ -20,7 +20,7 @@ from .config import APP_HOST, APP_PORT, DATA_DIR
 from .pc_scanner import scan_pc
 from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
-from .safety import activate_emergency_stop, get_system_state
+from .safety import activate_emergency_stop, clear_emergency_stop, get_system_state, require_emergency_stop_inactive
 from .skill_loader import get_agent_skill, list_agent_skills
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead
 from .session_security import validate_local_session
@@ -32,6 +32,10 @@ async def lifespan(application: FastAPI):
     initialize_database()
     run_engine.recover_interrupted_runs()
     core = CoreApplication.create(max_workers=1)
+    persisted_state = get_system_state()
+    core.policy.set_emergency_stop(persisted_state["emergency_stop"])
+    if persisted_state["emergency_stop"]:
+        run_engine.latch_emergency_stop()
     application.state.core = core
     try:
         yield
@@ -483,6 +487,30 @@ def emergency_stop() -> dict[str, bool | str]:
     return {"message": "Emergency stop activated.", **state}
 
 
+class EmergencyStopResetPayload(BaseModel):
+    confirm: bool = Field(default=False)
+
+
+@app.post("/api/v1/system/emergency-stop/reset", tags=["system"])
+def reset_emergency_stop(payload: EmergencyStopResetPayload) -> dict:
+    """Explicit owner reset; automation and desktop remain disabled afterwards."""
+    if payload.confirm is not True:
+        raise HTTPException(status_code=400, detail="Explicit confirmation is required to reset Emergency Stop.")
+    try:
+        run_engine.reset_emergency_stop_latch()
+        core = getattr(app.state, "core", None)
+        if core is not None:
+            core.reset_emergency_stop()
+        state = clear_emergency_stop()
+        desktop_control.disable()
+        terminal_runner.cancel_all()
+        record_audit_event("emergency_stop_reset", actor="local_user", outcome="success",
+                           metadata={"automation_enabled": False, "desktop_enabled": False})
+        return {"message": "Emergency Stop reset. Automation and desktop remain disabled.", **state}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 
 
 
@@ -760,11 +788,8 @@ def desktop_status() -> dict:
 @app.post("/api/v1/desktop/enable", tags=["desktop"])
 def desktop_enable() -> dict:
     try:
+        require_emergency_stop_inactive("Desktop operator enable")
         result = desktop_control.enable()
-        core = getattr(app.state, "core", None)
-        if core is not None:
-            # This route is authenticated and is called only by the user's explicit Enable control.
-            core.policy.set_emergency_stop(False)
         record_audit_event("core_operator_enabled", actor="local_user", outcome="success")
         return result
     except RuntimeError as exc:
