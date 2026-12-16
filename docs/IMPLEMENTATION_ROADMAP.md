@@ -1,6 +1,6 @@
 # AI Army — Approved Implementation Roadmap
 
-**Status:** Approved plan; implementation not started by this specification commit.  
+**Status:** Approved plan; Phase 1 implementation in progress on `phase-1/core-foundation`.  
 **Rule:** Audit and reuse existing code before adding files. Do not duplicate backend adapters or memory stores.
 
 ## Phase 0 — Specification freeze and repository reconciliation
