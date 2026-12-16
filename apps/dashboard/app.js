@@ -472,6 +472,52 @@ $("#workspaceChanges")?.addEventListener("click",async event=>{
 });
 $("#refreshWorkspaceChanges")?.addEventListener("click",loadWorkspaceChanges);
 
+async function loadTerminalCommands(){
+ const host=$("#terminalCommands");if(!host)return;
+ try{
+  const commands=await apiRequest("/terminal/commands");
+  host.innerHTML=commands.length?commands.map(item=>{
+   const argv=JSON.parse(item.command);
+   let actions="";
+   if(item.status==="pending")actions='<button class="small-btn" data-terminal-decision="approved" data-terminal-id="'+escapeHtml(item.id)+'">Approve exact command</button><button class="small-btn" data-terminal-decision="rejected" data-terminal-id="'+escapeHtml(item.id)+'">Reject</button>';
+   else if(item.status==="approved")actions='<button class="primary-btn" data-terminal-run="'+escapeHtml(item.id)+'">Run approved command</button>';
+   return '<article class="memory-card"><div class="panel-heading"><strong>'+escapeHtml(item.command_key)+'</strong><span class="live-tag">'+escapeHtml(item.status.toUpperCase())+'</span></div><pre>'+escapeHtml(argv.join(" "))+'</pre><small>Working folder: '+escapeHtml(item.workspace)+'</small><div class="memory-actions">'+actions+'</div></article>';
+  }).join(""):'<div class="empty-state"><strong>No command proposals</strong><small>Choose a command to create an approval request.</small></div>';
+ }catch(error){host.textContent="Could not load terminal commands."}
+}
+$("#proposeTerminalCommand")?.addEventListener("click",async()=>{
+ const choice=$("#terminalCommandChoice")?.value,feedback=$("#terminalCommandFeedback");
+ try{
+  await apiRequest("/terminal/propose",{method:"POST",body:JSON.stringify({command_id:choice})});
+  feedback.textContent="Command proposal created. Review the exact command and approve it below.";
+  await loadTerminalCommands();
+ }catch(error){feedback.textContent="Could not propose command: "+error.message}
+});
+$("#terminalCommands")?.addEventListener("click",async event=>{
+ const decision=event.target.closest("[data-terminal-decision]");
+ const run=event.target.closest("[data-terminal-run]");
+ try{
+  if(decision){
+   await apiRequest("/terminal/commands/"+encodeURIComponent(decision.dataset.terminalId)+"/decision",{method:"POST",body:JSON.stringify({decision:decision.dataset.terminalDecision})});
+   $("#terminalCommandFeedback").textContent="Command decision saved.";
+  }else if(run){
+   if(!confirm("Run this exact approved command inside the selected project folder?"))return;
+   run.disabled=true;
+   $("#terminalCommandFeedback").textContent="Command running… Emergency Stop can cancel it.";
+   const result=await apiRequest("/terminal/commands/"+encodeURIComponent(run.dataset.terminalRun)+"/run",{method:"POST"});
+   $("#terminalCommandFeedback").textContent="Status: "+result.status+" • Exit code: "+result.exit_code+"\n"+result.output;
+  }else return;
+  await loadTerminalCommands();
+ }catch(error){$("#terminalCommandFeedback").textContent="Terminal action failed: "+error.message;await loadTerminalCommands()}
+});
+$("#refreshTerminalCommands")?.addEventListener("click",loadTerminalCommands);
+$("#cancelTerminalCommands")?.addEventListener("click",async()=>{
+ if(!confirm("Emergency cancel all terminal commands? This locks terminal execution until AI Army is restarted."))return;
+ try{await apiRequest("/terminal/cancel",{method:"POST"});$("#terminalCommandFeedback").textContent="Terminal execution locked until AI Army restart."}
+ catch(error){$("#terminalCommandFeedback").textContent="Could not cancel terminal commands: "+error.message}
+});
+
+
 $("#workspaceFileList")?.addEventListener("click",async event=>{
  const button=event.target.closest("[data-workspace-file]");if(!button)return;
  const path=button.dataset.workspaceFile,preview=$("#workspaceFilePreview");
