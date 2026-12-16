@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 from fastapi.testclient import TestClient
 
 from app.config import DATABASE_PATH
 from app.database import initialize_database
 import app.main as main_module
+import app.run_engine as run_engine
 from app.main import app
 
 
@@ -413,3 +416,82 @@ def test_falcon_queued_run_can_be_cancelled_before_execution(monkeypatch):
         assert cancelled.json()["steps"][0]["status"] == "cancelled"
         repeated = client.post(f"/api/v1/runs/{run['id']}/cancel")
         assert repeated.status_code == 409
+
+
+def test_falcon_run_executes_specialists_in_dependency_order(monkeypatch):
+    calls = []
+    finished = threading.Event()
+
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Inspect", "agent_id": "axel", "objective": "Review the supplied project brief."},
+        {"title": "Research", "agent_id": "ares", "objective": "Compare the findings from the prior step."},
+    ])
+
+    def fake_agent(provider, slot, model, message, agent_id, **kwargs):
+        calls.append({"provider": provider, "slot": slot, "agent": agent_id, "message": message})
+        if len(calls) == 2:
+            finished.set()
+        return f"{agent_id.upper()} verified analytical result."
+
+    monkeypatch.setattr(run_engine, "chat_completion", fake_agent)
+    with TestClient(app) as client:
+        plan_response = client.post("/api/v1/plans", json={
+            "request": "Analyze a software project.", "provider": "groq", "slot": 2, "model": "test-model"
+        })
+        assert plan_response.status_code == 201
+        plan = plan_response.json()
+        approved = client.post(f"/api/v1/plans/{plan['id']}/decision", json={"decision": "approved"})
+        assert approved.status_code == 200
+        queued = client.post(f"/api/v1/plans/{plan['id']}/enqueue")
+        run_id = queued.json()["id"]
+        started = client.post(f"/api/v1/runs/{run_id}/start")
+        assert started.status_code == 200
+        assert started.json()["status"] == "running"
+        assert client.post(f"/api/v1/runs/{run_id}/start").status_code == 409
+        assert finished.wait(3), "Agent worker did not finish both model steps."
+        deadline = time.monotonic() + 3
+        result = client.get("/api/v1/runs").json()[0]
+        while result["status"] == "running" and time.monotonic() < deadline:
+            time.sleep(0.01)
+            result = client.get("/api/v1/runs").json()[0]
+
+    assert result["status"] == "completed"
+    assert [step["status"] for step in result["steps"]] == ["completed", "completed"]
+    assert [call["agent"] for call in calls] == ["axel", "ares"]
+    assert all(call["slot"] == 2 for call in calls)
+    assert "AXEL verified analytical result." in calls[1]["message"]
+
+
+def test_falcon_emergency_stop_cancels_active_model_worker(monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Analyze", "agent_id": "ares", "objective": "Analyze public information only."}
+    ])
+
+    def blocked_agent(*args, **kwargs):
+        entered.set()
+        release.wait(3)
+        return "Late result must not be committed."
+
+    monkeypatch.setattr(run_engine, "chat_completion", blocked_agent)
+    with TestClient(app) as client:
+        plan = client.post("/api/v1/plans", json={
+            "request": "Analyze a public topic.", "provider": "groq", "slot": 1, "model": "test-model"
+        }).json()
+        client.post(f"/api/v1/plans/{plan['id']}/decision", json={"decision": "approved"})
+        run = client.post(f"/api/v1/plans/{plan['id']}/enqueue").json()
+        started = client.post(f"/api/v1/runs/{run['id']}/start")
+        assert started.status_code == 200
+        assert entered.wait(2)
+        stopped = client.post("/api/v1/system/emergency-stop")
+        assert stopped.status_code == 200
+        assert client.get("/api/v1/runs").json()[0]["status"] == "cancelled"
+        release.set()
+        time.sleep(0.05)
+        final = client.get("/api/v1/runs").json()[0]
+
+    assert final["status"] == "cancelled"
+    assert final["steps"][0]["status"] == "cancelled"
+    assert final["steps"][0]["result"] == ""
