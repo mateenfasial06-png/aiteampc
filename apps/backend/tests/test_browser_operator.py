@@ -138,7 +138,7 @@ mock-png").decode("ascii")
 def test_visual_target_click_requires_exact_unchanged_screenshot(monkeypatch):
     import base64
     import json
-    image = base64.b64encode(b"\x89PNG\r\n\x1a\nvisual-test").decode("ascii")
+    image = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"visual-test").decode("ascii")
     capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Example - Google Chrome"}
     analysis = json.dumps({"targets": [{"label": "Continue", "x_percent": 50, "y_percent": 25}]})
     token = browser_operator.register_vision_targets(capture, analysis)
@@ -153,8 +153,8 @@ def test_visual_target_click_requires_exact_unchanged_screenshot(monkeypatch):
 def test_visual_target_click_rejects_changed_screenshot_and_consumes_token(monkeypatch):
     import base64
     import json
-    image = base64.b64encode(b"\x89PNG\r\n\x1a\nfirst").decode("ascii")
-    changed = base64.b64encode(b"\x89PNG\r\n\x1a\nchanged").decode("ascii")
+    image = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"first").decode("ascii")
+    changed = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"changed").decode("ascii")
     capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Chrome"}
     token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "Save", "x_percent": 50, "y_percent": 50}]}))
     monkeypatch.setattr(browser_operator, "screenshot", lambda: {**capture, "image_base64": changed})
@@ -170,7 +170,7 @@ def test_visual_target_click_rejects_changed_screenshot_and_consumes_token(monke
 def test_visual_target_click_rejects_invalid_target_index(monkeypatch):
     import base64
     import json
-    image = base64.b64encode(b"\x89PNG\r\n\x1a\nvisual-test").decode("ascii")
+    image = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"visual-test").decode("ascii")
     capture = {"image_base64": image, "width": 100, "height": 100, "browser_title": "Chrome"}
     token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "OK", "x_percent": 10, "y_percent": 10}]}))
     with pytest.raises(ValueError, match="valid target"):
