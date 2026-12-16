@@ -178,6 +178,7 @@ async function loadAgentRuns(){
  try{const runs=await apiRequest("/runs");renderAgentRuns(runs)}
  catch(error){const root=$("#falconRunList");if(root)root.textContent="Could not load queued runs."}
 }
+$("#refreshFalconRuns")?.addEventListener("click",loadAgentRuns);
 $("#falconPlanProvider")?.addEventListener("change",()=>{
  const provider=$("#falconPlanProvider").value;
  $("#falconPlanModel").value=provider==="gemini"?"gemini-2.5-flash":"llama-3.3-70b-versatile";
