@@ -62,3 +62,38 @@ def test_click_requires_browser_foreground(monkeypatch):
     monkeypatch.setattr(browser_operator.desktop_control, "click", lambda *args: actions.append(args) or {"ok": True})
     assert browser_operator.click(100, 200) == {"ok": True}
     assert actions == [(100, 200, "left", 1)]
+
+
+def test_gemini_vision_accepts_png_and_returns_text(monkeypatch):
+    import base64
+    from app import providers
+
+    calls = []
+    monkeypatch.setattr(providers, "_get_key", lambda provider, slot: "test-key")
+    monkeypatch.setattr(providers, "_request", lambda url, headers, body: (
+        calls.append((url, body)) or {"candidates": [{"content": {"parts": [{"text": '{"summary":"A page","targets":[]}'}]}}]}
+    ))
+    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nmock-png").decode("ascii")
+    result = providers.analyze_image("gemini", 2, "gemini-2.5-flash", "Describe the page", image)
+    assert '"summary":"A page"' in result
+    assert calls[0][1]["contents"][0]["parts"][1]["inline_data"]["mime_type"] == "image/png"
+
+
+@pytest.mark.parametrize("provider,image", [
+    ("groq", "aGVsbG8="),
+    ("gemini", "not-base64"),
+    ("gemini", "aGVsbG8="),
+])
+def test_gemini_vision_rejects_invalid_provider_or_image(monkeypatch, provider, image):
+    from app import providers
+    monkeypatch.setattr(providers, "_get_key", lambda *_: "test-key")
+    with pytest.raises(ValueError):
+        providers.analyze_image(provider, 1, "gemini-2.5-flash", "Describe", image)
+
+
+def test_gemini_vision_rejects_oversized_prompt():
+    import base64
+    from app import providers
+    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nmock-png").decode("ascii")
+    with pytest.raises(ValueError, match="prompt"):
+        providers.analyze_image("gemini", 1, "gemini-2.5-flash", "x" * 2001, image)
