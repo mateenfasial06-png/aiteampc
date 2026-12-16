@@ -478,6 +478,10 @@ renderBrowserWorkflow();
 $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
  const index=browserVisionState.selectedIndex,target=browserVisionState.targets[index];
  if(!target||!browserVisionState.visionToken)return;
+ if(browserWorkflowQueue.length && browserWorkflowQueue[0].label!==target.label){
+  $("#browserWorkflowStatus").textContent="Workflow paused: select the next queued target, '"+browserWorkflowQueue[0].label+"', from a fresh AI analysis.";
+  return;
+ }
  const button=$("#browserClickSelectedTarget");
  button.disabled=true;
  button.textContent="Verifying screenshot…";
