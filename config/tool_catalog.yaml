@@ -1,0 +1,60 @@
+version: 1
+# Capability declarations only. Runtime adapters must enforce permissions again.
+tools:
+  screen:
+    actions: [capture_screen, inspect_visible_window]
+    risk: read_only
+  desktop:
+    actions: [list_windows, focus_window, move_mouse, click, type_text, press_key, hotkey, scroll]
+    risk: controlled_local_interaction
+  browser:
+    actions: [list_browser_windows, focus_browser, capture_browser, navigate_public_https, analyze_visible_page, click_visual_target]
+    risk: controlled_external_interface
+  applications:
+    actions: [discover_installed_editors, launch_editor, switch_application]
+    risk: controlled_local_interaction
+  filesystem:
+    actions: [list_workspace, read_workspace_file, propose_file_edit, apply_approved_edit, propose_restore]
+    risk: workspace_scoped
+  terminal:
+    actions: [propose_command, run_approved_command, cancel_command]
+    risk: high_impact_local
+  processes:
+    actions: [list_ai_army_processes, inspect_process]
+    risk: read_only
+  research:
+    actions: [search_public_web, open_public_page, summarize_sources]
+    risk: external_read_only
+  voice:
+    actions: [list_audio_devices, transcribe_after_activation, speak_response, stop_speech]
+    risk: microphone_or_audio_permission
+  memory:
+    actions: [read_scoped_memory, write_scoped_memory, correct_memory]
+    risk: private_local_data
+  scheduler:
+    actions: [create_internal_schedule, pause_schedule, resume_schedule]
+    risk: background_automation
+  system:
+    actions: [read_hardware_inventory, read_resource_usage, emergency_stop]
+    risk: system_read_only_or_safety
+protected_actions:
+  require_explicit_user_approval:
+    - send_email
+    - send_whatsapp
+    - send_linkedin_message
+    - publish_public_content
+    - delete_important_files
+    - install_software
+    - change_system_settings
+    - change_security_settings
+    - modify_credentials_or_api_secrets
+    - purchase_or_payment
+    - financial_transfer
+    - live_trade
+  always_denied:
+    - extract_passwords
+    - extract_otp
+    - extract_browser_cookies
+    - extract_private_keys
+    - bypass_security_prompts
+    - autonomous_financial_transactions
