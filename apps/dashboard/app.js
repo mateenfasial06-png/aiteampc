@@ -390,7 +390,7 @@ $("#developmentToolsList")?.addEventListener("click",async event=>{
  button.disabled=true;
  try{
   const result=await apiRequest("/development-tools/launch",{method:"POST",body:JSON.stringify({tool_id:button.dataset.launchDevelopmentTool})});
-  $("#developmentToolsFeedback").textContent=result.launched+" launch requested. Check your Windows desktop.";
+  $("#developmentToolsFeedback").textContent=result.workspace_opened?result.launched+" opened with the selected project folder.":" "+result.launched+" launch requested. Check your Windows desktop.";
   $("#desktopLastAction").textContent="Launched "+result.launched+".";
  }catch(error){
   $("#developmentToolsFeedback").textContent="Could not launch this editor. Run a fresh scan and try again.";
