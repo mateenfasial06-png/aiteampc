@@ -58,7 +58,9 @@ def _windows_inventory() -> dict[str, Any]:
         "Select-Object Name,AdapterRAM,DriverVersion; "
         "$drives=Get-CimInstance Win32_LogicalDisk -Filter \"DriveType=3\" | "
         "Select-Object DeviceID,Size,FreeSpace; "
-        "[PSCustomObject]@{OS=$os;CPU=$cpu;GPU=@($gpu);Drives=@($drives)} | "
+        "$audio=Get-CimInstance Win32_SoundDevice | Select-Object Name,Status; "
+        "$displays=Get-CimInstance Win32_DesktopMonitor | Select-Object Name,ScreenHeight,ScreenWidth,Status; "
+        "[PSCustomObject]@{OS=$os;CPU=$cpu;GPU=@($gpu);Drives=@($drives);AudioDevices=@($audio);Displays=@($displays)} | "
         "ConvertTo-Json -Depth 4 -Compress"
     )
     data = _powershell_json(script)
@@ -148,6 +150,12 @@ def scan_pc() -> dict[str, Any]:
         ]
 
     gpu_items = win.get("GPU") or []
+    audio_items = win.get("AudioDevices") or []
+    display_items = win.get("Displays") or []
+    if isinstance(audio_items, dict):
+        audio_items = [audio_items]
+    if isinstance(display_items, dict):
+        display_items = [display_items]
     if isinstance(gpu_items, dict):
         gpu_items = [gpu_items]
     gpus = [
@@ -197,6 +205,19 @@ def scan_pc() -> dict[str, Any]:
         },
         "memory": memory,
         "gpus": gpus,
+        "audio_devices": [
+            {"name": item.get("Name"), "status": item.get("Status")}
+            for item in audio_items if isinstance(item, dict)
+        ],
+        "displays": [
+            {
+                "name": item.get("Name"),
+                "width": int(item["ScreenWidth"]) if item.get("ScreenWidth") else None,
+                "height": int(item["ScreenHeight"]) if item.get("ScreenHeight") else None,
+                "status": item.get("Status"),
+            }
+            for item in display_items if isinstance(item, dict)
+        ],
         "storage": drives,
         "software_inventory": {
             "source": "Windows uninstall registry entries",
@@ -215,6 +236,7 @@ def scan_pc() -> dict[str, Any]:
             "GPU memory values from Windows may be incomplete.",
             "Installed-software inventory uses Windows uninstall registry entries and may omit portable apps.",
             "Temperature telemetry is not collected in this first scanner version.",
+            "Audio and display inventory depends on Windows CIM availability and may be empty.",
             "A null field means unavailable, not zero.",
         ],
     }
