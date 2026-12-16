@@ -24,14 +24,18 @@ from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead
 from .session_security import validate_local_session
+from core.runtime.application import CoreApplication
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
     initialize_database()
     run_engine.recover_interrupted_runs()
+    core = CoreApplication.create(max_workers=1)
+    application.state.core = core
     try:
         yield
     finally:
+        core.shutdown()
         run_engine.cancel_all_runs()
 
 
