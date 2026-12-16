@@ -408,13 +408,13 @@ async function loadWorkspaceFiles(){
    list.innerHTML='<div class="empty-state"><strong>No workspace loaded</strong><small>Choose a folder to inspect files.</small></div>';
    return;
   }
-  status.textContent="Selected workspace: "+state.workspace.name+" • Local read-only access";
+  status.textContent="Selected workspace: "+state.workspace.name+" • AXEL approval-based editing";
   const data=await apiRequest("/workspace/files");
   list.innerHTML=data.entries.map(entry=>entry.kind==="file"
    ?'<button class="workspace-file-row" type="button" data-workspace-file="'+escapeHtml(entry.path)+'"><span>▤</span><span>'+escapeHtml(entry.path)+'</span><small>'+Math.ceil(entry.size/1024)+' KB</small></button>'
    :'<div class="workspace-file-row"><span>▣</span><span>'+escapeHtml(entry.path)+'</span></div>'
   ).join("")||'<div class="empty-state"><strong>No visible project files</strong></div>';
-  if(data.truncated)status.textContent+=" • File list limited to first 500 entries / 4 levels.";
+  if(data.truncated)status.textContent+=" • File list limited to first 500 entries / 4 levels."; await loadWorkspaceChanges();
  }catch(error){
   status.textContent="Could not load workspace. Start AI Army locally and choose a folder.";
  }
@@ -430,12 +430,54 @@ $("#selectWorkspace")?.addEventListener("click",async()=>{
  finally{button.disabled=false}
 });
 $("#refreshWorkspaceFiles")?.addEventListener("click",loadWorkspaceFiles);
+
+async function loadWorkspaceChanges(){
+ const host=$("#workspaceChanges");if(!host)return;
+ try{
+  const changes=await apiRequest("/workspace/changes");
+  host.innerHTML=changes.length?changes.map(change=>{
+   let actions="";
+   if(change.status==="pending") actions='<button class="small-btn" data-change-decision="approved" data-change-id="'+escapeHtml(change.id)+'">Approve exact diff</button><button class="small-btn" data-change-decision="rejected" data-change-id="'+escapeHtml(change.id)+'">Reject</button>';
+   else if(change.status==="approved") actions='<button class="primary-btn" data-change-apply="'+escapeHtml(change.id)+'">Apply approved change</button>';
+   else if(change.status==="applied") actions='<button class="small-btn" data-change-restore="'+escapeHtml(change.id)+'">Propose restore</button>';
+   return '<article class="memory-card"><div class="panel-heading"><strong>'+escapeHtml(change.path)+'</strong><span class="live-tag">'+escapeHtml(change.status.toUpperCase())+'</span></div><pre>'+escapeHtml(change.diff)+'</pre><div class="memory-actions">'+actions+'</div></article>';
+  }).join(""):'<div class="empty-state"><strong>No change proposals</strong><small>Choose a file and prepare a proposed edit.</small></div>';
+ }catch(error){host.textContent="Could not load change proposals."}
+}
+$("#workspaceFilePreview")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-propose-edit]");if(!button)return;
+ const path=button.dataset.proposeEdit,content=$("#workspaceEditor")?.value;
+ if(typeof content!=="string")return;
+ button.disabled=true;
+ try{
+  await apiRequest("/workspace/propose-edit",{method:"POST",body:JSON.stringify({path,content})});
+  await loadWorkspaceChanges();
+ }catch(error){alert("Could not create proposal: "+error.message)}
+ finally{button.disabled=false}
+});
+$("#workspaceChanges")?.addEventListener("click",async event=>{
+ const decision=event.target.closest("[data-change-decision]");
+ const apply=event.target.closest("[data-change-apply]");
+ const restore=event.target.closest("[data-change-restore]");
+ try{
+  if(decision) await apiRequest("/workspace/changes/"+encodeURIComponent(decision.dataset.changeId)+"/decision",{method:"POST",body:JSON.stringify({decision:decision.dataset.changeDecision})});
+  else if(apply){
+   if(!confirm("Apply this exact approved diff? A backup will be created first."))return;
+   await apiRequest("/workspace/changes/"+encodeURIComponent(apply.dataset.changeApply)+"/apply",{method:"POST"});
+   await loadWorkspaceFiles();
+  }else if(restore) await apiRequest("/workspace/changes/"+encodeURIComponent(restore.dataset.changeRestore)+"/propose-restore",{method:"POST"});
+  else return;
+  await loadWorkspaceChanges();
+ }catch(error){alert("Workspace change action failed: "+error.message)}
+});
+$("#refreshWorkspaceChanges")?.addEventListener("click",loadWorkspaceChanges);
+
 $("#workspaceFileList")?.addEventListener("click",async event=>{
  const button=event.target.closest("[data-workspace-file]");if(!button)return;
  const path=button.dataset.workspaceFile,preview=$("#workspaceFilePreview");
  preview.textContent="Reading "+path+"…";
  try{
   const result=await apiRequest("/workspace/read",{method:"POST",body:JSON.stringify({path})});
-  preview.innerHTML='<pre>'+escapeHtml(result.content)+'</pre>';
+  preview.innerHTML='<div class="panel-heading"><strong>'+escapeHtml(path)+'</strong><span class="live-tag">LOCAL FILE</span></div><pre>'+escapeHtml(result.content)+'</pre><label for="workspaceEditor">PROPOSED FILE CONTENT</label><textarea id="workspaceEditor" rows="14" maxlength="200000" style="width:100%;font-family:monospace">'+escapeHtml(result.content)+'</textarea><button class="primary-btn" type="button" data-propose-edit="'+escapeHtml(path)+'">Preview proposed change</button><p class="security-footnote">The file remains unchanged until you approve and apply the exact diff.</p>';
  }catch(error){preview.textContent="This file is blocked or could not be read. Secret files and unsupported types are intentionally excluded."}
 });
