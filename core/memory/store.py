@@ -1,0 +1,103 @@
+"""SQLite-backed scoped memory store with explicit role visibility."""
+from __future__ import annotations
+from uuid import uuid4
+
+from core.memory.scopes import MemoryScope
+
+try:
+    from app.database import get_connection
+except ModuleNotFoundError:
+    from apps.backend.app.database import get_connection
+
+
+class MemoryStore:
+    def create(self, *, scope: str, content: str, actor_agent_id: str,
+               owner_agent_id: str = "", project_id: str = "", category: str = "fact",
+               source_type: str = "user", source_ref: str = "") -> dict:
+        selected = MemoryScope(scope)
+        self._validate_write(selected, actor_agent_id, owner_agent_id, project_id, set())
+        value = content.strip()
+        if not value or len(value) > 12000:
+            raise ValueError("Memory content must contain 1-12000 characters.")
+        if selected == MemoryScope.AGENT_PRIVATE and not owner_agent_id:
+            raise ValueError("Agent-private memory requires an owner agent.")
+        if selected == MemoryScope.PROJECT and not project_id:
+            raise ValueError("Project memory requires a project ID.")
+        if len(source_ref) > 1000 or len(category) > 80 or len(source_type) > 80:
+            raise ValueError("Memory metadata exceeds its size limit.")
+        memory_id = str(uuid4())
+        with get_connection() as connection:
+            connection.execute(
+                """INSERT INTO memory_entries
+                   (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref, version, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))""",
+                (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref),
+            )
+        return self.get(memory_id)
+
+    def list_for_agent(self, agent_id: str, *, assigned_project_ids: set[str] | None = None,
+                       limit: int = 200) -> list[dict]:
+        if not 1 <= limit <= 500:
+            raise ValueError("Memory limit must be between 1 and 500.")
+        projects = assigned_project_ids or set()
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM memory_entries ORDER BY updated_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        visible = []
+        for row in rows:
+            scope = MemoryScope(row["scope"])
+            allowed = (
+                agent_id == "user"
+                or (scope == MemoryScope.USER and agent_id in {"maximus", "falcon"})
+                or (scope == MemoryScope.AGENT_PRIVATE and row["owner_agent_id"] == agent_id)
+                or scope == MemoryScope.TEAM_SHARED
+                or (scope == MemoryScope.PROJECT and row["project_id"] in projects)
+                or scope == MemoryScope.KNOWLEDGE
+            )
+            if allowed:
+                visible.append(dict(row))
+        return visible
+
+    def get(self, memory_id: str) -> dict:
+        with get_connection() as connection:
+            row = connection.execute("SELECT * FROM memory_entries WHERE id=?", (memory_id,)).fetchone()
+        if row is None:
+            raise KeyError("Memory entry not found.")
+        return dict(row)
+
+    def update(self, memory_id: str, content: str, *, actor_agent_id: str) -> dict:
+        value = content.strip()
+        if not value or len(value) > 12000:
+            raise ValueError("Memory content must contain 1-12000 characters.")
+        current = self.get(memory_id)
+        self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
+                             current["owner_agent_id"], current["project_id"], set())
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE memory_entries SET content=?, version=version+1, updated_at=datetime('now') WHERE id=?",
+                (value, memory_id),
+            )
+        return self.get(memory_id)
+
+    def delete(self, memory_id: str, *, actor_agent_id: str) -> bool:
+        current = self.get(memory_id)
+        self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
+                             current["owner_agent_id"], current["project_id"], set())
+        with get_connection() as connection:
+            connection.execute("DELETE FROM memory_entries WHERE id=?", (memory_id,))
+        return True
+
+    @staticmethod
+    def _validate_write(scope: MemoryScope, actor: str, owner: str,
+                        project_id: str, assigned_projects: set[str]) -> None:
+        if actor == "user":
+            return
+        if scope == MemoryScope.USER and actor != "maximus":
+            raise PermissionError("Only MAXIMUS may write user memory.")
+        if scope == MemoryScope.AGENT_PRIVATE and actor != owner:
+            raise PermissionError("An agent may write only its own private memory.")
+        if scope == MemoryScope.TEAM_SHARED and actor not in {"maximus", "falcon"}:
+            raise PermissionError("Only MAXIMUS or FALCON may write shared team memory.")
+        if scope == MemoryScope.PROJECT and project_id not in assigned_projects:
+            raise PermissionError("Agent is not assigned to this project.")
