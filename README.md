@@ -33,7 +33,7 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 
 The repository now has a canonical shared-core layout under `core/`: agent catalogue, bounded runtime, FALCON routing contracts, fail-closed permission policy, tool registry, scoped memory, internal events, knowledge records, scheduler contracts, monitoring, recovery policy, voice adapter contracts and project context. The detailed folder map and action pipeline are documented in [AI Army Architecture](docs/AI_ARMY_ARCHITECTURE.md).
 
-The core package is being wired to the existing backend adapters. Its presence does not mean every declared capability is already operational; the browser, desktop, file, terminal, voice and scheduler adapters must all be connected through the same permission and audit path before the full Operator claim is made.
+The shared core is initialized with the backend lifecycle and now registers the existing Windows desktop, visible-browser, IDE discovery, workspace file, terminal, hardware and resource adapters. Exact one-time approval tickets and a fail-closed policy boundary are present. Existing API endpoints are still being migrated to use this registry consistently; voice engines and live scheduler execution are not yet operational. Do not treat the architecture scaffold as proof that every capability is complete.
 
 ## Current limitations
 
