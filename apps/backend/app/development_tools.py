@@ -23,11 +23,16 @@ COMMANDS = {
     "notepad++": "Notepad++",
     "zed": "Zed",
 }
+CLI_COMMANDS = {
+    "opencode": "OpenCode CLI",
+    "aider": "Aider CLI",
+    "claude": "Claude Code CLI",
+}
 
 NAME_HINTS = (
     "visual studio code", "vs code", "code - insiders", "cursor", "windsurf",
     "visual studio", "pycharm", "intellij", "webstorm", "rider",
-    "android studio", "sublime text", "notepad++", "zed",
+    "android studio", "sublime text", "notepad++", "zed", "opencode", "aider", "claude code",
 )
 
 
@@ -51,6 +56,15 @@ def _discover_tools() -> list[dict[str, str]]:
             found[key] = {
                 "id": key, "name": display_name, "source": "PATH",
                 "launch_kind": "executable", "launch_target": executable,
+            }
+
+    for command, display_name in CLI_COMMANDS.items():
+        executable = shutil.which(command)
+        if executable:
+            key = _tool_id("cli", executable)
+            found[key] = {
+                "id": key, "name": display_name, "source": "PATH",
+                "launch_kind": "cli", "launch_target": executable,
             }
 
     if os.name == "nt":
@@ -106,6 +120,9 @@ def launch_development_tool(tool_id: str) -> dict[str, str]:
     target = selected["launch_target"]
     if selected["launch_kind"] == "shortcut":
         os.startfile(target)  # type: ignore[attr-defined]
+    elif selected["launch_kind"] == "cli":
+        subprocess.Popen(["cmd.exe", "/k", f'"{target}"'], shell=False,
+                          creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
     elif Path(target).suffix.casefold() in {".cmd", ".bat"}:
         os.startfile(target)  # type: ignore[attr-defined]
     else:
