@@ -23,8 +23,8 @@ app = FastAPI(
     title="AI Army API",
     version="0.1.0",
     description=(
-        "Local-only foundation API. It manages internal tasks and agent profiles; "
-        "it does not execute AI tools or external actions."
+        "Local-only API for agent profiles, workspace inspection and opt-in Windows desktop actions. "
+        "Autonomous planning and general-purpose task execution are still under development."
     ),
 )
 
