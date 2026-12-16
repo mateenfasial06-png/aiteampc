@@ -624,3 +624,34 @@ def test_falcon_restart_recovery_fails_running_run_and_cancels_remaining_steps(m
     assert recovered["status"] == "failed"
     assert [step["status"] for step in recovered["steps"]] == ["failed", "cancelled"]
     assert "Backend restarted" in recovered["steps"][0]["error"]
+
+
+def test_browser_workflow_api_persists_bounded_queue():
+    with TestClient(app) as client:
+        initial = client.get("/api/v1/browser/workflow")
+        assert initial.status_code == 200
+        assert isinstance(initial.json()["steps"], list)
+
+        saved = client.put("/api/v1/browser/workflow", json={"steps": [
+            {"id": "step-one", "label": "Open menu", "purpose": "Select the visible menu"},
+            {"id": "step-two", "label": "Choose settings", "purpose": "Select the settings item"},
+        ]})
+        assert saved.status_code == 200
+        assert len(saved.json()["steps"]) == 2
+
+        reloaded = client.get("/api/v1/browser/workflow")
+    assert reloaded.status_code == 200
+    assert [step["id"] for step in reloaded.json()["steps"]] == ["step-one", "step-two"]
+
+
+def test_browser_workflow_api_rejects_duplicate_ids_and_more_than_five_steps():
+    with TestClient(app) as client:
+        duplicate = client.put("/api/v1/browser/workflow", json={"steps": [
+            {"id": "same", "label": "First", "purpose": "First target"},
+            {"id": "same", "label": "Second", "purpose": "Second target"},
+        ]})
+        too_many = client.put("/api/v1/browser/workflow", json={"steps": [
+            {"id": f"step-{i}", "label": f"Target {i}", "purpose": "Visible target"} for i in range(6)
+        ]})
+    assert duplicate.status_code == 422
+    assert too_many.status_code == 422
