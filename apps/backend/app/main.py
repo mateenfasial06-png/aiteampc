@@ -241,6 +241,9 @@ class DesktopHotkeyPayload(BaseModel):
 class DesktopScrollPayload(BaseModel):
     amount: int = Field(ge=-10, le=10)
 
+class DesktopWindowFocusPayload(BaseModel):
+    window_id: str = Field(min_length=1, max_length=20, pattern="^[0-9]+$")
+
 class DevelopmentToolLaunchPayload(BaseModel):
     tool_id: str = Field(min_length=16, max_length=16, pattern="^[a-f0-9]{16}$")
 
@@ -441,6 +444,27 @@ def desktop_enable() -> dict:
 @app.post("/api/v1/desktop/disable", tags=["desktop"])
 def desktop_disable() -> dict:
     return desktop_control.disable()
+
+
+@app.get("/api/v1/desktop/windows", tags=["desktop"])
+def desktop_windows() -> dict:
+    try:
+        return desktop_control.list_windows()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/desktop/focus", tags=["desktop"])
+def desktop_focus_window(payload: DesktopWindowFocusPayload) -> dict:
+    try:
+        result = desktop_control.focus_window(payload.window_id)
+        record_audit_event("desktop_window_focused", actor="local_user", target=payload.window_id,
+                           outcome="success", metadata={"title": result["title"][:120]})
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/desktop/foreground-window", tags=["desktop"])
