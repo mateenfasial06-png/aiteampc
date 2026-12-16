@@ -1,0 +1,44 @@
+from types import SimpleNamespace
+
+from app import development_tools
+
+
+def test_scanner_finds_known_editors_on_path(monkeypatch):
+    def fake_which(command):
+        return r"C:\\Tools\\code.exe" if command == "code" else None
+
+    monkeypatch.setattr(development_tools.shutil, "which", fake_which)
+    monkeypatch.setattr(development_tools.os, "name", "posix")
+    result = development_tools.scan_development_tools()
+    assert result["count"] == 1
+    assert result["tools"][0]["name"] == "Visual Studio Code"
+    assert "launch_target" not in result["tools"][0]
+
+
+def test_launcher_only_opens_a_discovered_tool(monkeypatch):
+    target = r"C:\\Tools\\cursor.exe"
+    tool_id = development_tools._tool_id("executable", target)
+    monkeypatch.setattr(
+        development_tools, "_discover_tools",
+        lambda: [{"id": tool_id, "name": "Cursor", "source": "PATH",
+                  "launch_kind": "executable", "launch_target": target}],
+    )
+    launched = {}
+    monkeypatch.setattr(development_tools, "os", SimpleNamespace(name="nt", environ={}))
+    monkeypatch.setattr(development_tools.subprocess, "Popen",
+                        lambda args, **kwargs: launched.update(args=args, kwargs=kwargs))
+    result = development_tools.launch_development_tool(tool_id)
+    assert result["launched"] == "Cursor"
+    assert launched["args"] == [target]
+    assert launched["kwargs"]["shell"] is False
+
+
+def test_launcher_rejects_unknown_tool_id(monkeypatch):
+    monkeypatch.setattr(development_tools, "_discover_tools", lambda: [])
+    monkeypatch.setattr(development_tools, "os", SimpleNamespace(name="nt", environ={}))
+    try:
+        development_tools.launch_development_tool("0" * 16)
+    except ValueError as exc:
+        assert "not found" in str(exc)
+    else:
+        raise AssertionError("Unknown executable IDs must not be launched")
