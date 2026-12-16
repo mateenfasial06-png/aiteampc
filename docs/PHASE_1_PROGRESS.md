@@ -34,6 +34,13 @@
 | `apps/backend/app/main.py` | Exposes routing policy in core status |
 
 
+### 4. Agent-to-permission-profile binding
+- The canonical agent catalogue now supplies the identity-to-permission-profile map to the core policy engine at startup.
+- Every non-emergency tool action is denied if the agent ID is unknown, the identity map is unavailable, or the requested tool's registered permission profile does not exactly match the agent's assigned profile.
+- The same check runs before an approval ticket is issued and again when the approved tool action executes.
+- Emergency Stop remains available regardless of agent identity because it only reduces capability.
+- This closes cross-specialist profile substitution at the central tool boundary. Legacy direct user routes are separately covered by the Emergency Stop backstop; their full registry migration remains pending.
+
 ### 3. Durable Emergency Stop coordination
 - The persisted SQLite `system_state.emergency_stop` value is now applied to the shared core policy at backend startup.
 - Desktop Enable no longer clears the global Emergency Stop gate.
