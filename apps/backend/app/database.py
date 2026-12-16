@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 
 def _utc_now() -> str:
@@ -208,6 +208,19 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
         if 7 not in applied:
             connection.execute("ALTER TABLE agent_plans ADD COLUMN provider_slot INTEGER NOT NULL DEFAULT 1 CHECK(provider_slot BETWEEN 1 AND 4)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (7, _utc_now()))
+        if 8 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS browser_workflows (
+                    id TEXT PRIMARY KEY CHECK(id = 'default'),
+                    steps_json TEXT NOT NULL DEFAULT '[]',
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                "INSERT INTO browser_workflows(id, steps_json, updated_at) VALUES ('default', '[]', ?)",
+                (_utc_now(),),
+            )
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (8, _utc_now()))
         connection.commit()
 
 
