@@ -4,6 +4,8 @@ import json
 import threading
 import time
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from app.config import DATABASE_PATH
@@ -11,6 +13,15 @@ from app.database import initialize_database
 import app.main as main_module
 import app.run_engine as run_engine
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def reset_falcon_process_latch_between_tests():
+    # Each TestClient context simulates a fresh backend process. Keep the
+    # production latch sticky within a process, but isolate test cases.
+    run_engine._emergency_stop_latched = False
+    yield
+    run_engine._emergency_stop_latched = False
 
 
 def test_health_reports_fail_closed_state():
