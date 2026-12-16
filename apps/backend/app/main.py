@@ -1140,4 +1140,6 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Gemini visual analysis failed. Check the selected key, model availability and network connection.") from exc
 
