@@ -177,10 +177,12 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                         raise RuntimeError("A dependency did not complete successfully.")
                     previous_result = dependency["result"]
                 now = _now()
-                connection.execute(
-                    "UPDATE run_steps SET status='running', attempts=0, updated_at=? WHERE id=? AND status IN ('queued','blocked')",
+                transition = connection.execute(
+                    "UPDATE run_steps SET status='running', attempts=0, updated_at=? WHERE id=? AND status='queued'",
                     (now, step["id"]),
                 )
+                if transition.rowcount != 1:
+                    return
                 connection.execute(
                     "UPDATE task_runs SET updated_at=? WHERE id=? AND status='running'",
                     (now, run_id),
