@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
 from .orchestration import generate_plan
-from . import desktop_control, development_tools, workspace, file_editor, terminal_runner, run_engine
+from . import desktop_control, browser_operator, development_tools, workspace, file_editor, terminal_runner, run_engine
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -1033,3 +1033,87 @@ if __name__ == "__main__":
     import uvicorn
 
     uvicorn.run(app, host=APP_HOST, port=APP_PORT, reload=False)
+
+
+# Visible browser operator: operates only a recognized, foreground browser window.
+@app.get("/api/v1/browser/status", tags=["browser"])
+def browser_status() -> dict:
+    return browser_operator.status()
+
+
+@app.get("/api/v1/browser/windows", tags=["browser"])
+def browser_windows() -> dict:
+    try:
+        return browser_operator.list_windows()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/focus", tags=["browser"])
+def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
+    try:
+        return browser_operator.focus_window(payload.window_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/screenshot", tags=["browser"])
+def browser_screenshot() -> dict:
+    try:
+        return browser_operator.screenshot()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/navigate", tags=["browser"])
+def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
+    try:
+        result = browser_operator.navigate(payload.url)
+        record_audit_event("browser_navigation", actor="local_user", target=result["host"], outcome="success")
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/click", tags=["browser"])
+def browser_click(payload: DesktopClickPayload) -> dict:
+    try:
+        return browser_operator.click(payload.x, payload.y, payload.button, payload.clicks)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/type", tags=["browser"])
+def browser_type(payload: DesktopTypePayload) -> dict:
+    try:
+        return browser_operator.type_text(payload.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/press", tags=["browser"])
+def browser_press(payload: DesktopPressPayload) -> dict:
+    try:
+        return browser_operator.press(payload.key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/scroll", tags=["browser"])
+def browser_scroll(payload: DesktopScrollPayload) -> dict:
+    try:
+        return browser_operator.scroll(payload.amount)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
