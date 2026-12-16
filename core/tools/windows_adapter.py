@@ -14,6 +14,7 @@ except ModuleNotFoundError:
     from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace
 
 from core.tools.registry import ToolRegistry
+from core.tools import process_manager
 
 
 def register_windows_tools(registry: ToolRegistry) -> None:
@@ -71,3 +72,5 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     # Read-only hardware and resource inventory.
     add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
     add("system", "read_resource_usage", "system_security", lambda _: resource_manager.build_resource_status())
+    add("processes", "list_ai_army_processes", "system_security", lambda _: process_manager.list_ai_army_processes())
+    add("processes", "inspect_process", "system_security", lambda a: process_manager.inspect_process(int(a["pid"])))
