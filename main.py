@@ -34,7 +34,7 @@ def port_in_use(port: int) -> bool:
 
 
 def setup_environment() -> None:
-    if sys.version_info < (3, 10):
+    if sys.version_info < (3, 11):
         raise SystemExit("AI Army needs Python 3.10 or newer. Install Python 3.11+ and retry.")
     if os.environ.get(BOOTSTRAPPED) == "1":
         return
