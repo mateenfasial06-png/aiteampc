@@ -45,6 +45,48 @@ def _is_development_name(value: str) -> bool:
     return any(hint in normalized for hint in NAME_HINTS)
 
 
+def _common_install_candidates() -> list[tuple[str, Path]]:
+    """Check a small set of predictable Windows install roots; never crawl whole disks."""
+    env = os.environ
+    local = Path(env["LOCALAPPDATA"]) if env.get("LOCALAPPDATA") else None
+    program = Path(env["ProgramFiles"]) if env.get("ProgramFiles") else None
+    program_x86 = Path(env["ProgramFiles(x86)"]) if env.get("ProgramFiles(x86)") else None
+    candidates: list[tuple[str, Path]] = []
+    roots = [root for root in (local, program, program_x86) if root]
+    for root in roots:
+        candidates.extend([
+            ("Visual Studio Code", root / "Microsoft VS Code" / "Code.exe"),
+            ("Visual Studio Code Insiders", root / "Microsoft VS Code Insiders" / "Code - Insiders.exe"),
+            ("Cursor", root / "Cursor" / "Cursor.exe"),
+            ("Windsurf", root / "Windsurf" / "Windsurf.exe"),
+            ("Sublime Text", root / "Sublime Text" / "sublime_text.exe"),
+            ("Notepad++", root / "Notepad++" / "notepad++.exe"),
+            ("Android Studio", root / "Android Studio" / "bin" / "studio64.exe"),
+            ("Zed", root / "Zed" / "Zed.exe"),
+        ])
+    for root in (program, program_x86):
+        if not root:
+            continue
+        vs_root = root / "Microsoft Visual Studio"
+        try:
+            for executable in vs_root.glob("*/*/Common7/IDE/devenv.exe"):
+                candidates.append(("Microsoft Visual Studio", executable))
+        except OSError:
+            pass
+        jetbrains = root / "JetBrains"
+        try:
+            for product in jetbrains.glob("*/bin"):
+                for exe, name in (
+                    ("pycharm64.exe", "PyCharm"), ("idea64.exe", "IntelliJ IDEA"),
+                    ("webstorm64.exe", "WebStorm"), ("rider64.exe", "JetBrains Rider"),
+                    ("studio64.exe", "Android Studio"),
+                ):
+                    candidates.append((name, product / exe))
+        except OSError:
+            pass
+    return candidates
+
+
 def _discover_tools() -> list[dict[str, str]]:
     """Find known coding editors from PATH and Start Menu shortcuts; read-only."""
     found: dict[str, dict[str, str]] = {}
@@ -66,6 +108,19 @@ def _discover_tools() -> list[dict[str, str]]:
                 "id": key, "name": display_name, "source": "PATH",
                 "launch_kind": "cli", "launch_target": executable,
             }
+
+    for display_name, candidate in _common_install_candidates():
+        try:
+            if not candidate.is_file():
+                continue
+            resolved = str(candidate.resolve(strict=True))
+            key = _tool_id("executable", resolved)
+            found[key] = {
+                "id": key, "name": display_name, "source": "Common install location",
+                "launch_kind": "executable", "launch_target": resolved,
+            }
+        except (OSError, RuntimeError):
+            continue
 
     if os.name == "nt":
         roots = [
