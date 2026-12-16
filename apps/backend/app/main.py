@@ -819,6 +819,7 @@ class ChatPayload(BaseModel):
     model: str = Field(min_length=2, max_length=100)
     message: str = Field(min_length=1, max_length=2000)
     agent_id: str = Field(default='maximus', min_length=2, max_length=40)
+    conversation_id: str | None = Field(default=None, min_length=36, max_length=36)
 
 @app.get("/api/v1/providers/{provider}/status", tags=["providers"])
 def get_provider_status(provider: str) -> dict:
