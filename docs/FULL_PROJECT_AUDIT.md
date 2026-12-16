@@ -9,13 +9,13 @@
 
 AI Army is a working **local foundation**, not yet a complete autonomous desktop AI operating system.
 
-The latest completed verified Windows CI run at this audit update (run #204, ID `49738700461`) passed:
-- Windows backend test suite: **62 passed**
+The latest completed passing Windows CI run at this audit update (run #222, ID `49739265721`) passed:
+- Windows backend test suite: **65 passed**
 - Dashboard JavaScript syntax check: **passed**
 - Python launcher compile check: **passed**
 - Runtime dependency installation: **passed**
 
-Later changes to IDE workspace launch and common install-root discovery are in newer CI runs and must not be treated as verified until those runs finish.
+The newer visible-window app-switching changes are still awaiting CI verification. The passing run includes the IDE workspace-launch and common install-root discovery changes.
 
 The CI run does not prove real-device behavior. No physical Windows PC was available for this audit, so editor launch, actual mouse/keyboard/screen operation, microphone, audio, voice, GPU model inference, browser workflows and packaged installation remain unverified.
 
@@ -66,7 +66,7 @@ Test-only packages `pytest==8.3.5` and `httpx==0.28.1` are installed by CI direc
 | Resource manager | Conservative RAM/CPU-based concurrency estimate | Estimates only; no model benchmark or real workload scheduler |
 | Universal editor discovery | Allowlisted editor/CLI detection from PATH, common Windows install roots and Start Menu shortcuts; selected workspace can be passed to discovered editors where supported | No version detection; portable and uncommon custom installs may be missed; newest workspace-launch changes await CI |
 
-| Desktop operator | Opt-in Windows screen capture, mouse, ASCII typing, limited hotkeys, scroll and foreground title | No visual reasoning loop, natural-language planner, Unicode input, reliable hard interrupt or browser workflow |
+| Desktop operator | Opt-in Windows screen capture, mouse, ASCII typing, limited hotkeys, scroll, foreground title, visible-window listing and app switching | No visual reasoning loop, natural-language planner, Unicode input, reliable hard interrupt or browser workflow; newest switching code awaits CI |
 | Workspace | Persisted user-selected folder; bounded UTF-8 previews; AXEL proposal/diff/approval/apply, local backup and proposal-based restore | Existing UTF-8 text files only (200 KB); no new-file creation or deletion; filesystem race hardening and real-PC QA remain |
 | Terminal runner | Fixed Python/pytest, Git, Node/npm and .NET command allowlist; exact proposal approval, selected-workspace cwd, 120-second timeout, 24 KB output cap and Emergency Stop cancellation | No arbitrary shell, admin commands, package install or unrestricted process control; latest IDE changes pending CI |
 | Dashboard | Responsive dark UI, agent cards, tasks, PC scan, operator, project/workspace, memory/settings/approval views | Several views remain placeholders/demo UI; no browser visual/accessibility QA |
