@@ -18,6 +18,7 @@ class MemoryStore:
         selected = MemoryScope(scope)
         self._validate_write(selected, actor_agent_id, owner_agent_id, project_id, assigned_project_ids or set())
         value = content.strip()
+        self._reject_secrets(value)
         if not value or len(value) > 12000:
             raise ValueError("Memory content must contain 1-12000 characters.")
         if selected == MemoryScope.AGENT_PRIVATE and not owner_agent_id:
@@ -90,6 +91,14 @@ class MemoryStore:
         with get_connection() as connection:
             connection.execute("DELETE FROM memory_entries WHERE id=?", (memory_id,))
         return True
+
+    @staticmethod
+    def _reject_secrets(content: str) -> None:
+        lowered = content.lower()
+        markers = ("api_key", "password:", "secret:", "-----begin private key-----",
+                   "access_token", "refresh_token", "otp:")
+        if any(marker in lowered for marker in markers):
+            raise ValueError("Credentials, tokens and secrets must never be saved as memory.")
 
     @staticmethod
     def _validate_write(scope: MemoryScope, actor: str, owner: str,
