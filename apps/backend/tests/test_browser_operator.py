@@ -73,7 +73,9 @@ def test_gemini_vision_accepts_png_and_returns_text(monkeypatch):
     monkeypatch.setattr(providers, "_request", lambda url, headers, body: (
         calls.append((url, body)) or {"candidates": [{"content": {"parts": [{"text": '{"summary":"A page","targets":[{"label":"Sign in","purpose":"Button","x_percent":20,"y_percent":30}]}'}]}}]}
     ))
-    image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
+    image = base64.b64encode(b"\x89PNG\r
+\x1a
+mock-png").decode("ascii")
     result = providers.analyze_image("gemini", 2, "gemini-2.5-flash", "Describe the page", image)
     assert '"summary": "A page"' in result
     assert '"x_percent": 20.0' in result
@@ -95,7 +97,9 @@ def test_gemini_vision_rejects_invalid_provider_or_image(monkeypatch, provider, 
 def test_gemini_vision_rejects_oversized_prompt():
     import base64
     from app import providers
-    image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
+    image = base64.b64encode(b"\x89PNG\r
+\x1a
+mock-png").decode("ascii")
     with pytest.raises(ValueError, match="prompt"):
         providers.analyze_image("gemini", 1, "gemini-2.5-flash", "x" * 2001, image)
 
@@ -108,7 +112,9 @@ def test_gemini_vision_discards_out_of_bounds_targets(monkeypatch):
     monkeypatch.setattr(providers, "_request", lambda *_: {
         "candidates": [{"content": {"parts": [{"text": '{"summary":"Page","targets":[{"label":"Bad","x_percent":120,"y_percent":40},{"label":"Good","x_percent":50,"y_percent":60}]}'}]}}]
     })
-    image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
+    image = base64.b64encode(b"\x89PNG\r
+\x1a
+mock-png").decode("ascii")
     result = providers.analyze_image("gemini", 1, "gemini-2.5-flash", "Describe", image)
     assert '"Good"' in result
     assert '"Bad"' not in result
@@ -122,7 +128,9 @@ def test_gemini_vision_rejects_malformed_structured_response(monkeypatch):
     monkeypatch.setattr(providers, "_request", lambda *_: {
         "candidates": [{"content": {"parts": [{"text": "not json"}]}}]
     })
-    image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
+    image = base64.b64encode(b"\x89PNG\r
+\x1a
+mock-png").decode("ascii")
     with pytest.raises(RuntimeError, match="structured visual targets"):
         providers.analyze_image("gemini", 1, "gemini-2.5-flash", "Describe", image)
 
@@ -130,7 +138,9 @@ def test_gemini_vision_rejects_malformed_structured_response(monkeypatch):
 def test_visual_target_click_requires_exact_unchanged_screenshot(monkeypatch):
     import base64
     import json
-    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nvisual-test").decode("ascii")
+    image = base64.b64encode(b"\\x89PNG\\r\
+\\x1a\
+visual-test").decode("ascii")
     capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Example - Google Chrome"}
     analysis = json.dumps({"targets": [{"label": "Continue", "x_percent": 50, "y_percent": 25}]})
     token = browser_operator.register_vision_targets(capture, analysis)
@@ -145,8 +155,12 @@ def test_visual_target_click_requires_exact_unchanged_screenshot(monkeypatch):
 def test_visual_target_click_rejects_changed_screenshot_and_consumes_token(monkeypatch):
     import base64
     import json
-    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nfirst").decode("ascii")
-    changed = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nchanged").decode("ascii")
+    image = base64.b64encode(b"\\x89PNG\\r\
+\\x1a\
+first").decode("ascii")
+    changed = base64.b64encode(b"\\x89PNG\\r\
+\\x1a\
+changed").decode("ascii")
     capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Chrome"}
     token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "Save", "x_percent": 50, "y_percent": 50}]}))
     monkeypatch.setattr(browser_operator, "screenshot", lambda: {**capture, "image_base64": changed})
@@ -162,7 +176,9 @@ def test_visual_target_click_rejects_changed_screenshot_and_consumes_token(monke
 def test_visual_target_click_rejects_invalid_target_index(monkeypatch):
     import base64
     import json
-    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nvisual-test").decode("ascii")
+    image = base64.b64encode(b"\\x89PNG\\r\
+\\x1a\
+visual-test").decode("ascii")
     capture = {"image_base64": image, "width": 100, "height": 100, "browser_title": "Chrome"}
     token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "OK", "x_percent": 10, "y_percent": 10}]}))
     with pytest.raises(ValueError, match="valid target"):
