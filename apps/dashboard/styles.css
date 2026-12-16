@@ -129,3 +129,16 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .approval-card li p{margin:4px 0 0}
 .approval-status.approved{color:var(--green)}
 .approval-status.rejected{color:#e88c8c}
+
+
+/* Gemini visual target suggestions: markers are selectable, never auto-clicked. */
+.browser-preview-wrap{position:relative}
+.browser-preview-wrap #browserScreenPreview{position:relative;z-index:1}
+.browser-target-overlay{position:absolute;inset:0;z-index:2;pointer-events:none}
+.browser-target-marker{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border:2px solid #fff;border-radius:999px;background:#087fba;color:#fff;font:800 10px var(--mono);box-shadow:0 2px 12px #000b;cursor:pointer}
+.browser-target-marker[aria-pressed="true"]{background:#e5a323;color:#101827;outline:3px solid #e5a32366}
+.browser-vision-targets{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.browser-vision-targets button{border:1px solid #2e6d91;border-radius:8px;background:#102338;color:#d9efff;padding:8px 10px;font-size:11px;cursor:pointer}
+.browser-vision-targets button[aria-pressed="true"]{border-color:#e5a323;background:#3a2c12;color:#ffe0a0}
+.browser-vision-targets small{display:block;color:#9eb3c9;margin-top:3px}
+#browserClickSelectedTarget:disabled{opacity:.45;cursor:not-allowed}
