@@ -1,20 +1,36 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
+from uuid import uuid4
 
 from .config import DATABASE_PATH
 
+SCHEMA_VERSION = 1
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
 
 def initialize_database(path: Path = DATABASE_PATH) -> None:
+    """Create the current schema and apply ordered, repeatable schema migrations."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(path) as connection:
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
         connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tasks (
+            """CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at TEXT NOT NULL
+            )"""
+        )
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS tasks (
                 id TEXT PRIMARY KEY,
                 title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
                 agent_id TEXT NOT NULL,
@@ -22,24 +38,20 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                     CHECK(status IN ('queued', 'completed')),
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
-            )
-            """
+            )"""
         )
         connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS memories (
+            """CREATE TABLE IF NOT EXISTS memories (
                 id TEXT PRIMARY KEY,
                 content TEXT NOT NULL CHECK(length(content) BETWEEN 1 AND 2000),
                 category TEXT NOT NULL CHECK(category IN ('preference', 'project', 'goal', 'fact')),
                 agent_id TEXT NOT NULL DEFAULT 'all',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
-            )
-            """
+            )"""
         )
         connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tool_approvals (
+            """CREATE TABLE IF NOT EXISTS tool_approvals (
                 id TEXT PRIMARY KEY,
                 agent_id TEXT NOT NULL,
                 tool_name TEXT NOT NULL,
@@ -49,19 +61,73 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                     CHECK(status IN ('pending', 'approved', 'rejected')),
                 created_at TEXT NOT NULL,
                 decided_at TEXT
-            )
-            """
+            )"""
         )
         connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS system_state (
+            """CREATE TABLE IF NOT EXISTS system_state (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL,
                 updated_at TEXT NOT NULL
-            )
-            """
+            )"""
         )
+
+        applied = {
+            row["version"]
+            for row in connection.execute("SELECT version FROM schema_migrations")
+        }
+        if 1 not in applied:
+            # Migration 1: durable, append-only local audit history.
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS audit_events (
+                    id TEXT PRIMARY KEY,
+                    event_type TEXT NOT NULL CHECK(length(event_type) BETWEEN 1 AND 80),
+                    actor TEXT NOT NULL DEFAULT 'system',
+                    target TEXT NOT NULL DEFAULT '',
+                    outcome TEXT NOT NULL CHECK(outcome IN ('success', 'denied', 'failure')),
+                    metadata_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_audit_events_created_at ON audit_events(created_at DESC)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_audit_events_type ON audit_events(event_type)"
+            )
+            connection.execute(
+                "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
+                (1, _utc_now()),
+            )
         connection.commit()
+
+
+def record_audit_event(
+    event_type: str,
+    *,
+    actor: str = "system",
+    target: str = "",
+    outcome: str = "success",
+    metadata: dict | None = None,
+    path: Path = DATABASE_PATH,
+) -> str:
+    """Persist a small local audit event; callers must never pass credentials or secrets."""
+    if not event_type or len(event_type) > 80:
+        raise ValueError("event_type must contain 1-80 characters.")
+    if outcome not in {"success", "denied", "failure"}:
+        raise ValueError("Invalid audit outcome.")
+    safe_metadata = metadata or {}
+    encoded = json.dumps(safe_metadata, ensure_ascii=False, separators=(",", ":"))
+    if len(encoded) > 4000:
+        raise ValueError("Audit metadata exceeds 4000 characters.")
+    event_id = str(uuid4())
+    with get_connection(path) as connection:
+        connection.execute(
+            """INSERT INTO audit_events
+               (id, event_type, actor, target, outcome, metadata_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (event_id, event_type, actor[:80], target[:240], outcome, encoded, _utc_now()),
+        )
+    return event_id
 
 
 @contextmanager
