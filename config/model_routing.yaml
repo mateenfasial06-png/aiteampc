@@ -1,0 +1,31 @@
+version: 1
+providers:
+  allowed: [groq, gemini]
+  default_order: [groq, gemini]
+  vision_order: [gemini]
+  automatic_fallback: false
+  require_configured_key: true
+tasks:
+  conversation:
+    providers: [groq, gemini]
+    max_output_tokens: 4096
+  planning:
+    providers: [groq, gemini]
+    max_output_tokens: 4096
+  coding:
+    providers: [groq, gemini]
+    max_output_tokens: 8192
+  research:
+    providers: [groq, gemini]
+    max_output_tokens: 8192
+  structured_review:
+    providers: [groq, gemini]
+    max_output_tokens: 4096
+  vision:
+    providers: [gemini]
+    max_output_tokens: 2048
+limits:
+  max_concurrent_requests: 1
+  request_timeout_seconds: 35
+  retry_attempts: 0
+  user_must_be_informed_on_provider_switch: true
