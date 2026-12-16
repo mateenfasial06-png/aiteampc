@@ -7,7 +7,8 @@ from uuid import uuid4
 
 import os
 
-from fastapi import FastAPI, HTTPException, Response, status, Request\nfrom fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Response, status, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
 from . import desktop_control, development_tools, workspace
