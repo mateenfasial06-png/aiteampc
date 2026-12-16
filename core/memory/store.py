@@ -13,9 +13,10 @@ except ModuleNotFoundError:
 class MemoryStore:
     def create(self, *, scope: str, content: str, actor_agent_id: str,
                owner_agent_id: str = "", project_id: str = "", category: str = "fact",
-               source_type: str = "user", source_ref: str = "") -> dict:
+               source_type: str = "user", source_ref: str = "",
+               assigned_project_ids: set[str] | None = None) -> dict:
         selected = MemoryScope(scope)
-        self._validate_write(selected, actor_agent_id, owner_agent_id, project_id, set())
+        self._validate_write(selected, actor_agent_id, owner_agent_id, project_id, assigned_project_ids or set())
         value = content.strip()
         if not value or len(value) > 12000:
             raise ValueError("Memory content must contain 1-12000 characters.")
@@ -66,13 +67,14 @@ class MemoryStore:
             raise KeyError("Memory entry not found.")
         return dict(row)
 
-    def update(self, memory_id: str, content: str, *, actor_agent_id: str) -> dict:
+    def update(self, memory_id: str, content: str, *, actor_agent_id: str,
+               assigned_project_ids: set[str] | None = None) -> dict:
         value = content.strip()
         if not value or len(value) > 12000:
             raise ValueError("Memory content must contain 1-12000 characters.")
         current = self.get(memory_id)
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
-                             current["owner_agent_id"], current["project_id"], set())
+                             current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         with get_connection() as connection:
             connection.execute(
                 "UPDATE memory_entries SET content=?, version=version+1, updated_at=datetime('now') WHERE id=?",
@@ -80,7 +82,8 @@ class MemoryStore:
             )
         return self.get(memory_id)
 
-    def delete(self, memory_id: str, *, actor_agent_id: str) -> bool:
+    def delete(self, memory_id: str, *, actor_agent_id: str,
+               assigned_project_ids: set[str] | None = None) -> bool:
         current = self.get(memory_id)
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
                              current["owner_agent_id"], current["project_id"], set())
