@@ -408,6 +408,15 @@ $("#browserCaptureButton")?.addEventListener("click",async()=>{
   $("#browserOperatorFeedback").textContent="Captured visible screen: "+r.browser_title;
  }catch(error){$("#browserOperatorFeedback").textContent="Capture failed. Focus a recognized browser window first."}
 });
+$("#browserAnalyzeButton")?.addEventListener("click",async()=>{
+ const button=$("#browserAnalyzeButton"),output=$("#browserVisionAnalysis"),slot=Number($("#browserVisionSlot").value||1);
+ button.disabled=true;output.textContent="Capturing the active browser and asking Gemini to identify visible controls…";
+ try{
+  const result=await apiRequest("/browser/analyze",{method:"POST",body:JSON.stringify({slot,model:"gemini-2.5-flash",prompt:"Describe the visible page and list clearly visible buttons, links and form fields. Give approximate positions as percentages from top-left. Return only the requested JSON."})});
+  output.textContent=result.analysis+"\n\n"+result.note;
+ }catch(error){output.textContent="Visual analysis failed. Check that the desktop operator is enabled, a supported browser is active, and the selected Gemini key slot is configured."}
+ finally{button.disabled=false}
+});
 $("#browserClickButton")?.addEventListener("click",async()=>{
  const x=Number($("#browserClickX").value),y=Number($("#browserClickY").value);
  try{await apiRequest("/browser/click",{method:"POST",body:JSON.stringify({x,y,button:"left",clicks:1})});$("#browserOperatorFeedback").textContent="Clicked visible browser at ("+x+", "+y+")."}
