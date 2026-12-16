@@ -3,7 +3,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import os
 
@@ -854,6 +854,39 @@ def post_provider_test(provider: str, payload: ProviderTestPayload) -> dict:
 def post_chat(payload: ChatPayload) -> dict:
     if payload.agent_id not in get_agent_ids():
         raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    conversation_id = payload.conversation_id
+    history: list[dict[str, str]] = []
+    if conversation_id:
+        try:
+            if str(UUID(conversation_id)) != conversation_id:
+                raise ValueError("Invalid conversation ID.")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid conversation ID.") from exc
+        with get_connection() as connection:
+            conversation = connection.execute(
+                "SELECT * FROM conversations WHERE id=?", (conversation_id,)
+            ).fetchone()
+            if not conversation:
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            if (conversation["agent_id"], conversation["provider"], conversation["model"]) != (
+                payload.agent_id, payload.provider, payload.model
+            ):
+                raise HTTPException(status_code=409, detail="Conversation agent, provider and model cannot be changed.")
+            rows = connection.execute(
+                """SELECT role, content FROM conversation_messages
+                   WHERE conversation_id=? ORDER BY created_at DESC, rowid DESC LIMIT 20""",
+                (conversation_id,),
+            ).fetchall()
+        history = [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+        total = 0
+        bounded: list[dict[str, str]] = []
+        for item in reversed(history):
+            size = len(item["content"])
+            if total + size > 12000:
+                break
+            bounded.append(item)
+            total += size
+        history = bounded
     try:
         with get_connection() as connection:
             memory_rows = connection.execute(
@@ -877,13 +910,42 @@ def post_chat(payload: ChatPayload) -> dict:
         )
         reply = chat_completion(
             payload.provider, payload.slot, payload.model, payload.message,
-            payload.agent_id, skill_context=skill_context
+            payload.agent_id, skill_context=skill_context, history=history
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail="AI provider request failed. Check provider status and model availability.") from exc
-    return {"reply": reply, "provider": payload.provider, "model": payload.model}
+
+    now = now_iso()
+    if not conversation_id:
+        conversation_id = str(uuid4())
+    with get_connection() as connection:
+        if not payload.conversation_id:
+            connection.execute(
+                """INSERT INTO conversations(id, agent_id, provider, model, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (conversation_id, payload.agent_id, payload.provider, payload.model, now, now),
+            )
+        connection.executemany(
+            """INSERT INTO conversation_messages(id, conversation_id, role, content, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            [
+                (str(uuid4()), conversation_id, "user", payload.message, now),
+                (str(uuid4()), conversation_id, "assistant", reply[:12000] or " ", now),
+            ],
+        )
+        connection.execute(
+            "UPDATE conversations SET updated_at=? WHERE id=?", (now, conversation_id)
+        )
+    record_audit_event(
+        "chat_turn_completed", actor=payload.agent_id, target=conversation_id,
+        outcome="success", metadata={"provider": payload.provider, "model": payload.model},
+    )
+    return {
+        "reply": reply, "provider": payload.provider, "model": payload.model,
+        "conversation_id": conversation_id,
+    }
 
 if __name__ == "__main__":
     import uvicorn
