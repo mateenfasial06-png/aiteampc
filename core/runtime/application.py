@@ -26,13 +26,18 @@ class CoreApplication:
 
     @classmethod
     def create(cls, *, max_workers: int = 1) -> "CoreApplication":
-        policy = PolicyEngine()
+        agents = load_catalog()
+        agent_profiles = {
+            agent_id: profile["permissions_profile"]
+            for agent_id, profile in agents.items()
+        }
+        policy = PolicyEngine(agent_profiles=agent_profiles)
         events = EventBus()
         runtime = RuntimeManager(max_workers=max_workers)
         registry = ToolRegistry(policy)
         register_windows_tools(registry)
         return cls(
-            agents=load_catalog(),
+            agents=agents,
             routing=load_routing_policy(),
             model_routing=load_model_routing(),
             declared_tools=load_tool_catalog(),
