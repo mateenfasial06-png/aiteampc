@@ -2,7 +2,7 @@
 from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
-from core.contracts import ToolRequest, ToolResult
+from core.contracts import ToolRequest, ToolResult, utc_now
 from core.permissions.approvals import ApprovalGate
 from core.permissions.policy import PolicyEngine
 
@@ -40,8 +40,12 @@ class ToolRegistry:
             decision = self.policy.evaluate(request.agent_id, profile, request.action, approved=True)
             if not decision.allowed:
                 return ToolResult(False, request.tool_name, request.action, error=decision.reason)
+        started_at = utc_now()
         try:
             output = handler(request.arguments)
-            return ToolResult(True, request.tool_name, request.action, output=output)
+            return ToolResult(True, request.tool_name, request.action, output=output,
+                              started_at=started_at, finished_at=utc_now())
         except Exception as exc:
-            return ToolResult(False, request.tool_name, request.action, error=f"{type(exc).__name__}: {exc}")
+            return ToolResult(False, request.tool_name, request.action,
+                              error=f"{type(exc).__name__}: {exc}",
+                              started_at=started_at, finished_at=utc_now())
