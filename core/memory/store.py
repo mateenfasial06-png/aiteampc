@@ -71,6 +71,7 @@ class MemoryStore:
     def update(self, memory_id: str, content: str, *, actor_agent_id: str,
                assigned_project_ids: set[str] | None = None) -> dict:
         value = content.strip()
+        self._reject_secrets(value)
         if not value or len(value) > 12000:
             raise ValueError("Memory content must contain 1-12000 characters.")
         current = self.get(memory_id)
@@ -87,7 +88,7 @@ class MemoryStore:
                assigned_project_ids: set[str] | None = None) -> bool:
         current = self.get(memory_id)
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
-                             current["owner_agent_id"], current["project_id"], set())
+                             current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         with get_connection() as connection:
             connection.execute("DELETE FROM memory_entries WHERE id=?", (memory_id,))
         return True
