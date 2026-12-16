@@ -24,12 +24,15 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 - Read-only PC hardware/OS scan and registered Windows application inventory.
 - Universal coding editor discovery for supported IDEs and CLI coding agents.
 - Opt-in Windows desktop control with screen capture, mouse, keyboard and active-window title reading.
-- User-selected local project workspace with bounded, read-only text-file previews.
+- User-selected local project workspace with bounded UTF-8 text previews and AXEL approval-based file editing, unified diffs, automatic backups and proposal-based restore.
+- Restricted project terminal with a fixed command allowlist, exact-command approval, 120-second timeout, bounded output and Emergency Stop cancellation.
 - Conservative resource estimates and local-only services.
 
 ## Current limitations
 
-This is an active build, not the completed autonomous AI operating system. The first-run profile wizard, live voice interface, complete nine-agent orchestration, autonomous task planner, safe file editing, terminal task runner, browser automation and native desktop installer are still being built. Agent cards are profiles, not nine independent running models.
+This is an active build, not the completed autonomous AI operating system. The first-run profile wizard, live voice interface, complete nine-agent orchestration, autonomous task planner, visual browser automation and native desktop installer are still being built. Agent cards are profiles, not nine independent running models.
+
+AXEL currently edits existing UTF-8 text files up to 200 KB inside the selected workspace. Every edit requires a proposal, review and explicit approval; a local backup is created before applying. Restore is a separate proposal. The terminal exposes only predefined Python/pytest, Git, Node/npm and .NET commands; no arbitrary shell or package-install command is exposed. Every exact command requires approval, runs only in the selected workspace, has a 120-second timeout and a 24 KB output cap. Emergency Stop terminates active terminal processes and locks further terminal execution until AI Army restarts.
 
 The system scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). The editor scanner checks a limited allowlist of PATH commands and Start Menu shortcuts; portable apps and custom installs may be missed. Workspace inspection reads only files under a folder explicitly selected by the user, with secrets and generated folders blocked.
 
