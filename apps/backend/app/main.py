@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Response, status
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
-from . import desktop_control, development_tools
+from . import desktop_control, development_tools, workspace
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -207,6 +207,42 @@ class DesktopScrollPayload(BaseModel):
 
 class DevelopmentToolLaunchPayload(BaseModel):
     tool_id: str = Field(min_length=16, max_length=16, pattern="^[a-f0-9]{16}$")
+
+class WorkspaceReadPayload(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+
+@app.get("/api/v1/workspace", tags=["workspace"])
+def get_workspace() -> dict:
+    return workspace.current_workspace()
+
+
+@app.post("/api/v1/workspace/select", tags=["workspace"])
+def select_workspace() -> dict:
+    try:
+        return workspace.select_workspace_dialog()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Could not open the Windows folder picker.") from exc
+
+
+@app.get("/api/v1/workspace/files", tags=["workspace"])
+def get_workspace_files() -> dict:
+    try:
+        return workspace.list_workspace_files()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/workspace/read", tags=["workspace"])
+def read_workspace_file(payload: WorkspaceReadPayload) -> dict:
+    try:
+        return workspace.read_workspace_text(payload.path)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
 
 @app.get("/api/v1/development-tools", tags=["development"])
 def get_development_tools() -> dict:
