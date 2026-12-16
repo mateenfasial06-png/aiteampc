@@ -168,6 +168,7 @@ def core_status() -> dict:
         "initialized": True,
         "agents": sorted(core.agents.keys()),
         "declared_capabilities": sorted(core.declared_tools.keys()),
+        "model_routing": core.model_routing,
         "registered_actions": core.tools.describe(),
         "emergency_stop": core.policy.emergency_stop,
         "runtime_workers": 1,
