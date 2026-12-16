@@ -92,3 +92,31 @@ class ToolApprovalRead(BaseModel):
     status: ApprovalStatus
     created_at: datetime
     decided_at: datetime | None = None
+
+
+class AgentPlanCreate(BaseModel):
+    request: str = Field(min_length=1, max_length=4000)
+    provider: Literal["groq", "gemini"]
+    slot: int = Field(default=1, ge=1, le=4)
+    model: str = Field(min_length=2, max_length=100)
+
+
+class AgentPlanDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
+class AgentPlanStep(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    agent_id: str = Field(min_length=2, max_length=40)
+    objective: str = Field(min_length=1, max_length=600)
+
+
+class AgentPlanRead(BaseModel):
+    id: str
+    request: str
+    provider: Literal["groq", "gemini"]
+    model: str
+    plan: list[AgentPlanStep]
+    status: Literal["pending", "approved", "rejected"]
+    created_at: datetime
+    decided_at: datetime | None = None
