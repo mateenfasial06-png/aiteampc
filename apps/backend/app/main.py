@@ -382,6 +382,16 @@ class BrowserVisionTargetClickPayload(BaseModel):
     target_index: int = Field(ge=0, le=11)
 
 
+class BrowserWorkflowStepPayload(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    label: str = Field(min_length=1, max_length=80)
+    purpose: str = Field(min_length=1, max_length=240)
+
+
+class BrowserWorkflowPayload(BaseModel):
+    steps: list[BrowserWorkflowStepPayload] = Field(max_length=5)
+
+
 class DesktopClickPayload(BaseModel):
     x: int = Field(ge=0, le=20000)
     y: int = Field(ge=0, le=20000)
@@ -1167,3 +1177,34 @@ def browser_click_target(payload: BrowserVisionTargetClickPayload) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/browser/workflow", tags=["browser"])
+def get_browser_workflow() -> dict:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT steps_json, updated_at FROM browser_workflows WHERE id='default'"
+        ).fetchone()
+    if not row:
+        return {"steps": [], "updated_at": None}
+    return {"steps": json.loads(row["steps_json"]), "updated_at": row["updated_at"]}
+
+
+@app.put("/api/v1/browser/workflow", tags=["browser"])
+def save_browser_workflow(payload: BrowserWorkflowPayload) -> dict:
+    steps = [step.model_dump() for step in payload.steps]
+    ids = [step["id"] for step in steps]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status_code=422, detail="Workflow step IDs must be unique.")
+    now = now_iso()
+    encoded = json.dumps(steps, ensure_ascii=False, separators=(",", ":"))
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO browser_workflows(id, steps_json, updated_at)
+               VALUES ('default', ?, ?)
+               ON CONFLICT(id) DO UPDATE SET steps_json=excluded.steps_json, updated_at=excluded.updated_at""",
+            (encoded, now),
+        )
+    record_audit_event("browser_workflow_saved", actor="local_user", target="default",
+                       outcome="success", metadata={"step_count": len(steps)})
+    return {"steps": steps, "updated_at": now}
