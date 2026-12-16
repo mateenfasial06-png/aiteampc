@@ -409,6 +409,16 @@ $("#browserCaptureButton")?.addEventListener("click",async()=>{
  }catch(error){$("#browserOperatorFeedback").textContent="Capture failed. Focus a recognized browser window first."}
 });
 let browserVisionState={targets:[],selectedIndex:-1,width:0,height:0,visionToken:null};
+let browserWorkflowQueue=[];
+function renderBrowserWorkflow(){
+ const list=$("#browserWorkflowQueue"),status=$("#browserWorkflowStatus");
+ if(!list||!status)return;
+ list.replaceChildren();
+ if(!browserWorkflowQueue.length){const item=document.createElement("li");item.className="muted";item.textContent="No workflow steps queued.";list.append(item);status.textContent="Workflow is idle. Queue a visible target to begin.";return;}
+ browserWorkflowQueue.forEach((step,index)=>{const item=document.createElement("li");const strong=document.createElement("strong");strong.textContent=(index+1)+". "+step.label;const detail=document.createElement("small");detail.textContent=step.purpose+" · "+step.state;item.append(strong,detail);list.append(item);});
+ status.textContent="Next step: "+browserWorkflowQueue[0].label+". Re-analyze the current page, select the matching target, then approve its click. Remaining: "+browserWorkflowQueue.length+".";
+}
+
 function selectBrowserVisionTarget(index){
  const target=browserVisionState.targets[index];if(!target)return;
  browserVisionState.selectedIndex=index;
@@ -418,6 +428,7 @@ function selectBrowserVisionTarget(index){
   el.setAttribute("aria-pressed",String(itemIndex===index));
  });
  $("#browserClickSelectedTarget").disabled=false;
+ if($("#browserQueueSelectedTarget"))$("#browserQueueSelectedTarget").disabled=browserWorkflowQueue.length>=5;
  $("#browserSelectedTargetInfo").textContent="Selected: "+target.label+" — "+target.purpose+" | Verify the page has not moved, then approve the click.";
 }
 function renderBrowserVisionTargets(){
@@ -452,6 +463,18 @@ $("#browserAnalyzeButton")?.addEventListener("click",async()=>{
  }catch(error){output.textContent="Visual analysis failed or returned invalid data. Check Gemini key, active browser and network connection."}
  finally{button.disabled=false}
 });
+$("#browserQueueSelectedTarget")?.addEventListener("click",()=>{
+ const target=browserVisionState.targets[browserVisionState.selectedIndex];
+ if(!target||browserWorkflowQueue.length>=5)return;
+ browserWorkflowQueue.push({label:target.label,purpose:target.purpose,state:"Pending fresh analysis and explicit click approval"});
+ renderBrowserWorkflow();
+ $("#browserQueueSelectedTarget").disabled=true;
+});
+$("#browserClearWorkflow")?.addEventListener("click",()=>{
+ browserWorkflowQueue=[];renderBrowserWorkflow();
+ $("#browserQueueSelectedTarget").disabled=browserVisionState.selectedIndex<0;
+});
+renderBrowserWorkflow();
 $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
  const index=browserVisionState.selectedIndex,target=browserVisionState.targets[index];
  if(!target||!browserVisionState.visionToken)return;
@@ -462,6 +485,7 @@ $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
   const result=await apiRequest("/browser/click-target",{method:"POST",body:JSON.stringify({vision_token:browserVisionState.visionToken,target_index:index})});
   $("#browserOperatorFeedback").textContent="User-approved click sent to '"+target.label+"' at ("+result.x+", "+result.y+").";
   $("#browserSelectedTargetInfo").textContent="Click sent. The one-time visual approval is consumed; capture and analyze again before another click.";
+  if(browserWorkflowQueue.length && browserWorkflowQueue[0].label===target.label){browserWorkflowQueue.shift();renderBrowserWorkflow();}
   browserVisionState.selectedIndex=-1;browserVisionState.visionToken=null;
  }catch(error){
   $("#browserOperatorFeedback").textContent="Target click blocked: the browser screen may have changed or approval expired. Analyze again.";
