@@ -9,6 +9,7 @@ from core.permissions.policy import PolicyEngine
 from core.runtime.manager import RuntimeManager
 from core.tools.catalog import load_tool_catalog
 from core.tools.registry import ToolRegistry
+from core.tools.windows_adapter import register_windows_tools
 
 
 @dataclass(slots=True)
@@ -27,6 +28,7 @@ class CoreApplication:
         events = EventBus()
         runtime = RuntimeManager(max_workers=max_workers)
         registry = ToolRegistry(policy)
+        register_windows_tools(registry)
         return cls(
             agents=load_catalog(),
             routing=load_routing_policy(),
