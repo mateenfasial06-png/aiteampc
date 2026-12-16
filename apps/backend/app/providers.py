@@ -114,9 +114,32 @@ def analyze_image(provider: str, slot: int, model: str, prompt: str, image_base6
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     })
     try:
-        return data["candidates"][0]["content"]["parts"][0]["text"][:12000]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError("Gemini did not return a usable visual analysis.") from exc
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        if not isinstance(parsed, dict) or not isinstance(parsed.get("targets", []), list):
+            raise ValueError("Invalid visual analysis structure.")
+        targets = []
+        for item in parsed.get("targets", [])[:12]:
+            if not isinstance(item, dict):
+                continue
+            label = str(item.get("label", "")).strip()[:80]
+            purpose = str(item.get("purpose", "")).strip()[:160]
+            try:
+                x = float(item.get("x_percent"))
+                y = float(item.get("y_percent"))
+            except (TypeError, ValueError):
+                continue
+            if label and 0 <= x <= 100 and 0 <= y <= 100:
+                targets.append({
+                    "label": label, "purpose": purpose,
+                    "x_percent": round(x, 2), "y_percent": round(y, 2),
+                })
+        return json.dumps({
+            "summary": str(parsed.get("summary", "Visual page analysis completed."))[:1000],
+            "targets": targets,
+        }, ensure_ascii=False)
+    except (KeyError, IndexError, TypeError, json.JSONDecodeError, ValueError) as exc:
+        raise RuntimeError("Gemini did not return valid structured visual targets.") from exc
 
 
 def test_provider(provider: str, model: str, slot: int = 1) -> dict:
