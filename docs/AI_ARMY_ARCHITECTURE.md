@@ -29,9 +29,9 @@ aiteampc/
 │   └── hunter/ nolan/ orion/
 ├── core/                           # Shared product engine (no UI/API dependency)
 │   ├── agents/                     # Agent catalogue and profile loading
-│   ├── runtime/                    # Lifecycle, bounded workers and cancellation
+│   ├── runtime/                    # Lifecycle, bounded workers, composition root
 │   ├── orchestration/              # FALCON plan, dispatch, handoff and review
-│   ├── permissions/                # Central fail-closed policy/approval checks
+│   ├── permissions/                # Central policy and single-use approval tickets
 │   ├── tools/                      # Registered tools and platform adapters
 │   ├── memory/                     # Five scoped memory domains
 │   ├── events/                     # In-process events; durable audit in SQLite
@@ -44,6 +44,7 @@ aiteampc/
 ├── apps/
 │   ├── backend/app/                # FastAPI, SQLite, Windows/browser/provider adapters
 │   └── dashboard/                  # MAXIMUS home, agent workspace and controls
+├── scripts/                        # Setup, diagnostics and maintenance
 ├── data/                           # Generated local-only state; never committed
 ├── memory/local/                   # Local memory data; never committed
 ├── logs/                           # Local operational logs; never committed
@@ -51,7 +52,7 @@ aiteampc/
 ├── skills/                         # Agent skill definitions and loader
 ├── scripts/                        # Setup, diagnostics and maintenance scripts
 ├── docs/                           # Architecture, setup, safety and operator guide
-└── tests/                           # Consolidated final test suite
+└── apps/backend/tests/              # Consolidated backend tests
 ```
 
 The existing `apps/backend/app` modules are retained as working adapters during migration. Do not duplicate them just to satisfy the tree. `core/` becomes the shared engine; backend routes should become thin authenticated request/response adapters.
