@@ -71,11 +71,12 @@ def test_gemini_vision_accepts_png_and_returns_text(monkeypatch):
     calls = []
     monkeypatch.setattr(providers, "_get_key", lambda provider, slot: "test-key")
     monkeypatch.setattr(providers, "_request", lambda url, headers, body: (
-        calls.append((url, body)) or {"candidates": [{"content": {"parts": [{"text": '{"summary":"A page","targets":[]}'}]}}]}
+        calls.append((url, body)) or {"candidates": [{"content": {"parts": [{"text": '{"summary":"A page","targets":[{"label":"Sign in","purpose":"Button","x_percent":20,"y_percent":30}]}'}]}}]}
     ))
     image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
     result = providers.analyze_image("gemini", 2, "gemini-2.5-flash", "Describe the page", image)
-    assert '"summary":"A page"' in result
+    assert '"summary": "A page"' in result
+    assert '"x_percent": 20.0' in result
     assert calls[0][1]["contents"][0]["parts"][1]["inline_data"]["mime_type"] == "image/png"
 
 
@@ -97,3 +98,30 @@ def test_gemini_vision_rejects_oversized_prompt():
     image = base64.b64encode(b"\x89PNG\r\n\x1a\nmock-png").decode("ascii")
     with pytest.raises(ValueError, match="prompt"):
         providers.analyze_image("gemini", 1, "gemini-2.5-flash", "x" * 2001, image)
+
+
+def test_gemini_vision_discards_out_of_bounds_targets(monkeypatch):
+    import base64
+    from app import providers
+
+    monkeypatch.setattr(providers, "_get_key", lambda *_: "test-key")
+    monkeypatch.setattr(providers, "_request", lambda *_: {
+        "candidates": [{"content": {"parts": [{"text": '{"summary":"Page","targets":[{"label":"Bad","x_percent":120,"y_percent":40},{"label":"Good","x_percent":50,"y_percent":60}]}'}]}}]
+    })
+    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nmock-png").decode("ascii")
+    result = providers.analyze_image("gemini", 1, "gemini-2.5-flash", "Describe", image)
+    assert '"Good"' in result
+    assert '"Bad"' not in result
+
+
+def test_gemini_vision_rejects_malformed_structured_response(monkeypatch):
+    import base64
+    from app import providers
+
+    monkeypatch.setattr(providers, "_get_key", lambda *_: "test-key")
+    monkeypatch.setattr(providers, "_request", lambda *_: {
+        "candidates": [{"content": {"parts": [{"text": "not json"}]}}]
+    })
+    image = base64.b64encode(b"\\x89PNG\\r\\n\\x1a\\nmock-png").decode("ascii")
+    with pytest.raises(RuntimeError, match="structured visual targets"):
+        providers.analyze_image("gemini", 1, "gemini-2.5-flash", "Describe", image)
