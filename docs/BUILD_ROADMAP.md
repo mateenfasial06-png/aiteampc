@@ -49,7 +49,7 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Human approval for all protected external actions
 
 ## Milestone 6 — Integrations, voice and operations
-- [ ] Official OAuth/API integrations where available
+- [ ] Visible browser UI workflows using the user's signed-in browser session; no external app API connectors or app-specific tokens
 - [ ] Voice STT/TTS adapters, spoken prompts, transcript correction and male voice selection where available
 - [ ] Scheduler, reports, monitoring and backups
 - [x] Root Windows local launcher and quick-start guide (developer setup only; not a native desktop app)
@@ -58,8 +58,8 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Security, resource and recovery tests
 
 ## Current truth
-The latest completed passing Windows CI run (Run #232) passed **67 backend tests**, the Python launcher compile check, dependency installation, and dashboard JavaScript syntax check, including visible-window app switching. CI does not replace testing on the user's actual PC. CI does not replace testing on the user's actual PC.
+The latest completed passing Windows CI run (Run #247) passed **69 backend tests**, the Python launcher compile check, dependency installation, and dashboard JavaScript syntax check, including visible-window app switching and safe public HTTPS browser launch. CI does not replace testing on the user's actual PC.
 
-Implemented since the original foundation: root bootstrap launcher, Groq/Gemini provider chat and keyring slots, memory CRUD, versioned SQLite migrations and local audit events, per-launch local session authentication, PC inventory, resource estimates, opt-in Windows desktop controls, foreground-window title lookup and CI-verified visible-window app switching, expanded universal editor discovery/launch with selected-workspace opening, persistent selected workspace, AXEL approval-based file edits with diff/backup/restore, and an allowlisted terminal runner with exact-command approval, timeout/output limits and Emergency Stop cancellation. These are bounded features, not a complete autonomous agent system.
+Implemented since the original foundation: root bootstrap launcher, Groq/Gemini provider chat and keyring slots, memory CRUD, versioned SQLite migrations and local audit events, per-launch local session authentication, PC inventory, resource estimates, opt-in Windows desktop controls, foreground-window title lookup, CI-verified visible-window app switching, and user-initiated public HTTPS browser launch, expanded universal editor discovery/launch with selected-workspace opening, persistent selected workspace, AXEL approval-based file edits with diff/backup/restore, and an allowlisted terminal runner with exact-command approval, timeout/output limits and Emergency Stop cancellation. These are bounded features, not a complete autonomous agent system.
 
-Still not implemented: real FALCON orchestration, independent agent workers, unified permission enforcement across all tools, visual browser automation, voice, scheduler, reports/backup recovery, first-run wizard, native desktop shell and installer. Several dashboard pages remain previews/placeholders. Actual PC hardware, screen control, audio, voice, editor launch and clean-install behavior are not yet verified. See [Full Project Audit](FULL_PROJECT_AUDIT.md) for the complete dependency and release checklist.
+Still not implemented: real FALCON orchestration, independent agent workers, unified permission enforcement across all tools, visual browser automation (only safe user-initiated URL opening exists), voice, scheduler, reports/backup recovery, first-run wizard, native desktop shell and installer. Several dashboard pages remain previews/placeholders. Actual PC hardware, screen control, audio, voice, editor launch and clean-install behavior are not yet verified. See [Full Project Audit](FULL_PROJECT_AUDIT.md) for the complete dependency and release checklist.
