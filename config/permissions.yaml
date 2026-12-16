@@ -28,8 +28,8 @@ profiles:
     allow: [public_business_research, lead_deduplication, draft_outreach, crm_read]
   creative:
     allow: [draft_content, create_design_briefs, prepare_campaign_assets]
-  integrations:
-    allow: [inspect_connection_status, prepare_integration_config, validate_permissions]
+  system_security:
+    allow: [inspect_system_health, review_audit_log, enforce_permissions, manage_emergency_stop, prepare_safe_recovery]
 
 approval_required:
   - send_email
