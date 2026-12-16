@@ -174,11 +174,32 @@ function renderAgentRuns(runs){
  if(!runs.length){root.innerHTML='<div class="empty-state"><strong>No queued runs</strong><small>Queue an approved plan, then explicitly start it.</small></div>';return}
  root.innerHTML=runs.map(run=>'<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">RUN • '+escapeHtml(run.id.slice(0,8))+'</span><span class="approval-status '+escapeHtml(run.status)+'">'+escapeHtml(run.status.toUpperCase())+'</span></div><ol>'+run.steps.map(step=>'<li><strong>'+escapeHtml(step.title)+'</strong> <span class="approval-agent">'+escapeHtml(step.agent_id.toUpperCase())+'</span><p class="approval-tool">'+escapeHtml(step.status.toUpperCase())+(step.depends_on_step_id?' • waits for previous step':' • first step')+(step.attempts?' • attempts '+step.attempts:'')+'</p>'+(step.result?'<pre>'+escapeHtml(step.result)+'</pre>':'')+(step.error?'<p class="approval-tool">'+escapeHtml(step.error)+'</p>':'')+'</li>').join('')+'</ol>'+(run.status==="queued"?'<div class="approval-actions"><button class="primary-btn" data-run-start="'+escapeHtml(run.id)+'">Start AI run</button><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel</button></div>':(run.status==="running"?'<div class="approval-actions"><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel running task</button></div>':''))+'<p class="security-footnote">Model-only execution. No PC, browser, terminal, email, account or payment actions are available to these workers.</p></article>').join("");
 }
+let falconRunsLoading=false;
+let falconRunPollHandle=null;
 async function loadAgentRuns(){
- try{const runs=await apiRequest("/runs");renderAgentRuns(runs)}
- catch(error){const root=$("#falconRunList");if(root)root.textContent="Could not load queued runs."}
+ if(falconRunsLoading)return;
+ falconRunsLoading=true;
+ try{
+  const runs=await apiRequest("/runs");
+  renderAgentRuns(runs);
+  const active=runs.some(run=>run.status==="queued"||run.status==="running");
+  const feedback=$("#falconRunFeedback");
+  if(feedback)feedback.textContent="Updated "+new Date().toLocaleTimeString()+" • "+runs.length+" saved run(s)";
+  if(active&&!falconRunPollHandle){
+   falconRunPollHandle=window.setInterval(()=>{
+    if(document.visibilityState==="visible")loadAgentRuns();
+   },4000);
+  }else if(!active&&falconRunPollHandle){
+   window.clearInterval(falconRunPollHandle);falconRunPollHandle=null;
+  }
+ }catch(error){
+  const root=$("#falconRunList");if(root)root.textContent="Could not load saved runs. Check the local backend.";
+ }finally{falconRunsLoading=false}
 }
 $("#refreshFalconRuns")?.addEventListener("click",loadAgentRuns);
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible"&&falconRunPollHandle)loadAgentRuns();
+});
 $("#falconPlanProvider")?.addEventListener("change",()=>{
  const provider=$("#falconPlanProvider").value;
  $("#falconPlanModel").value=provider==="gemini"?"gemini-2.5-flash":"llama-3.3-70b-versatile";
