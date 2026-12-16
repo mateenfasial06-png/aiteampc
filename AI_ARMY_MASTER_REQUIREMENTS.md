@@ -218,3 +218,20 @@ Still to verify or decide:
 - Detailed autonomy and approval preferences.
 
 This document is a requirements baseline, not a claim that the software has already been implemented.
+
+
+## 16. Implementation status snapshot — 2026-12-16
+
+This section records implementation progress without changing the product requirements above.
+
+**Implemented foundation:** Windows launcher and local FastAPI dashboard; nine agent role profiles; Groq/Gemini provider chat and OS-keyring key storage; SQLite migrations and audit events; per-launch local session token; read-only PC inventory; opt-in desktop controls; persistent selected workspace; AXEL file-edit proposals with unified diff, explicit approval, backup and proposal-based restore; restricted terminal command proposals with exact approval, selected-workspace execution, timeout/output limits and Emergency Stop cancellation.
+
+**Universal coding workflow:** IDE discovery checks PATH, common Windows install roots and Start Menu shortcuts. The selected workspace can be passed to supported editors. Portable/custom installs and editor-specific behavior still require validation on the target PC.
+
+**Verification:** The latest completed passing CI run at this snapshot is Run #204: 62 Windows backend tests passed, dashboard JavaScript syntax passed, and the Python launcher check passed. Later IDE workspace-launch and discovery changes are awaiting CI verification. CI does not replace a real Windows PC test.
+
+**Not yet complete:** MAXIMUS multi-turn task intake, FALCON orchestration, independent agent workers, central permission enforcement for every tool, visual browser reasoning, voice, scheduler, first-run wizard, native desktop shell, installer, full backup/recovery and real-device validation. Agent cards remain role profiles, not nine autonomous workers.
+
+**Confirmed integration boundary:** Do not add external app API connectors or app-specific API tokens for GitHub, Vercel, Gmail, WhatsApp or similar services. Website tasks are intended to use the user's visible, signed-in browser session with explicit approval. Groq and Gemini remain model-provider APIs, not external app integrations.
+
+The software remains **not release-ready**. Do not create the final ZIP until the release acceptance criteria in this document and the technical audit are verified.
