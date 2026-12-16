@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 def _utc_now() -> str:
@@ -205,6 +205,9 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             connection.execute("CREATE INDEX IF NOT EXISTS idx_run_steps_queue ON run_steps(status, created_at)")
             connection.execute("CREATE INDEX IF NOT EXISTS idx_task_runs_created ON task_runs(created_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (6, _utc_now()))
+        if 7 not in applied:
+            connection.execute("ALTER TABLE agent_plans ADD COLUMN provider_slot INTEGER NOT NULL DEFAULT 1 CHECK(provider_slot BETWEEN 1 AND 4)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (7, _utc_now()))
         connection.commit()
 
 
