@@ -14,7 +14,7 @@ from .agents import get_agents, get_agent_ids
 from .config import APP_HOST, APP_PORT, DATA_DIR
 from .pc_scanner import scan_pc
 from .resource_manager import build_resource_status
-from .database import get_connection, initialize_database
+from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead
@@ -452,6 +452,10 @@ def decide_tool_approval(approval_id: str, payload: ToolApprovalDecision) -> Too
             (payload.decision, decided_at, approval_id),
         )
         updated = connection.execute("SELECT * FROM tool_approvals WHERE id = ?", (approval_id,)).fetchone()
+    record_audit_event(
+        "tool_approval_decided", actor="local_user", target=approval_id,
+        outcome="success", metadata={"decision": payload.decision, "tool_name": updated["tool_name"]},
+    )
     return ToolApprovalRead(
         id=updated["id"], agent_id=updated["agent_id"], tool_name=updated["tool_name"],
         summary=updated["summary"], details=json.loads(updated["details_json"]),
