@@ -34,16 +34,23 @@ The desktop operator is disabled every time the backend starts. The owner must e
 - This phase does not read passwords, browser cookies, OTPs or credential stores.
 - Text typing currently accepts ASCII only. Unicode/Urdu typing is not implemented yet.
 - No arbitrary shell or PowerShell command endpoint exists.
-- No autonomous AI action planner, application launcher, file editor, VS Code project workflow or browser automation is implemented yet.
+- No autonomous AI action planner, project file editor, terminal task runner or browser automation is implemented yet.
+- A separate Universal Coding panel can discover supported IDEs/editors from PATH and Windows Start Menu shortcuts, then launch only a scanned editor. This is a limited allowlist, not a full inventory of every installed or portable app.
 - Screen capture is displayed in the local dashboard and is not uploaded by this feature.
 - This is a first control primitive, not yet a full autonomous computer-use agent.
 
+## Universal coding editor milestone
+
+The local dashboard now includes a **Scan coding apps** action. It checks known IDE/editor commands on PATH and matching Windows Start Menu shortcuts, including Visual Studio Code, Visual Studio, Cursor, Windsurf, JetBrains IDEs, Android Studio, Sublime Text, Notepad++ and Zed. The scanner is read-only. Launch is limited to an editor ID returned by the scanner; the API never accepts an arbitrary executable path or shell command. The owner confirms each launch in the dashboard.
+
+This first discovery pass may miss portable applications, custom installations without Start Menu shortcuts, and tools not in the allowlist. It does not claim to enumerate every application installed on Windows.
+
 ## Next phases
 
-1. Enumerate installed applications, start-menu shortcuts, IDEs, runtimes and browser versions with a read-only inventory.
-2. Add an allowlisted application launcher and active-window awareness.
-3. Add VS Code workspace selection, project file reading/editing, terminal task execution and test verification.
-4. Add browser control for user-authorized workflows and manual upload/deploy steps.
-5. Add the agent planner that translates a natural-language task into observable, reversible desktop actions and verifies each step.
+1. Expand read-only PC inventory for development runtimes, browsers and additional IDEs, while keeping a clear incomplete-inventory warning.
+2. Add active-window awareness and approved workspace selection.
+3. Add editor-neutral project file reading/editing, integrated terminal use and test verification (not limited to VS Code).
+4. Add visible browser control for user-authorized GitHub/Vercel workflows and manual upload/deploy steps; no app API tokens or connectors.
+5. Add the agent planner that translates natural-language tasks into observable, reversible desktop actions and verifies each step.
 
 Do not enable public/LAN access. Keep the local backend on loopback.
