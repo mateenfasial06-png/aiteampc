@@ -40,10 +40,11 @@ def _command_argv(command_id: str, root: Path) -> list[str]:
         return [sys.executable, "--version"]
     if command_id == "pytest":
         return [sys.executable, "-m", "pytest", "-q"]
-    if command_id == "git_status":
-        return [shutil.which("git") or "git", "status", "--short", "--branch"]
-    if command_id == "git_diff":
-        return [shutil.which("git") or "git", "diff", "--"]
+    if command_id in {"git_status", "git_diff"}:
+        executable = shutil.which("git")
+        if not executable:
+            raise RuntimeError("Git was not found on PATH.")
+        return [executable, "status", "--short", "--branch"] if command_id == "git_status" else [executable, "diff", "--"]
     if command_id == "node_version":
         executable = shutil.which("node")
         if not executable:
@@ -174,7 +175,8 @@ def run_command(command_id: str) -> dict:
     if argv != expected:
         raise RuntimeError("The approved command no longer matches the allowlist. Create a fresh proposal.")
 
-    _cancelled.clear()
+    if _cancelled.is_set():
+        raise RuntimeError("Terminal runner is locked by Emergency Stop. Restart AI Army before running more commands.")
     output_parts: list[bytes] = []
     output_size = 0
     output_lock = threading.Lock()
