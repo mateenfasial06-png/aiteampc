@@ -1,0 +1,81 @@
+from app import desktop_control
+import app.main as main_module
+from fastapi.testclient import TestClient
+from app.main import app
+
+
+class FakeGui:
+    FAILSAFE = True
+    PAUSE = 0
+    def size(self):
+        return (1280, 720)
+    def moveTo(self, *args, **kwargs):
+        self.moved = args
+    def click(self, **kwargs):
+        self.clicked = kwargs
+    def write(self, *args, **kwargs):
+        self.typed = args[0]
+    def press(self, *args):
+        self.pressed = args
+    def hotkey(self, *args):
+        self.hotkeyed = args
+    def scroll(self, *args):
+        self.scrolled = args
+
+
+def setup_fake(monkeypatch):
+    fake = FakeGui()
+    monkeypatch.setattr(desktop_control, "_pyautogui", lambda: fake)
+    return fake
+
+
+def test_desktop_operator_is_disabled_until_explicit_enable(monkeypatch):
+    setup_fake(monkeypatch)
+    desktop_control.disable()
+    with TestClient(app) as client:
+        blocked = client.post("/api/v1/desktop/type", json={"text": "hello"})
+        enabled = client.post("/api/v1/desktop/enable")
+        typed = client.post("/api/v1/desktop/type", json={"text": "hello"})
+        stopped = client.post("/api/v1/system/emergency-stop")
+        after_stop = client.post("/api/v1/desktop/type", json={"text": "again"})
+    assert blocked.status_code == 409
+    assert enabled.status_code == 200 and enabled.json()["enabled"] is True
+    assert typed.status_code == 200
+    assert stopped.status_code == 200
+    assert after_stop.status_code == 409
+
+
+def test_desktop_mouse_coordinates_and_keyboard_allowlist(monkeypatch):
+    fake = setup_fake(monkeypatch)
+    desktop_control.enable()
+    moved = desktop_control.move(200, 300)
+    clicked = desktop_control.click(200, 300)
+    typed = desktop_control.type_text("hello VS Code")
+    hotkey = desktop_control.hotkey(["ctrl", "s"])
+    assert moved["ok"] and clicked["ok"] and typed["characters"] == 12
+    assert hotkey["ok"] and fake.hotkeyed == ("ctrl", "s")
+    try:
+        desktop_control.press("win")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Unsupported single keys must be rejected")
+    try:
+        desktop_control.move(5000, 5000)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Out-of-screen coordinates must be rejected")
+    desktop_control.disable()
+
+
+def test_desktop_type_rejects_non_ascii_for_first_milestone(monkeypatch):
+    setup_fake(monkeypatch)
+    desktop_control.enable()
+    try:
+        desktop_control.type_text("اردو")
+    except ValueError as exc:
+        assert "ASCII" in str(exc)
+    else:
+        raise AssertionError("Non-ASCII typing is not supported in this milestone")
+    desktop_control.disable()
