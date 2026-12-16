@@ -109,8 +109,8 @@ def scan_development_tools() -> dict[str, Any]:
     }
 
 
-def launch_development_tool(tool_id: str) -> dict[str, str]:
-    """Launch only a known IDE discovered by this scanner; never accepts a caller path."""
+def launch_development_tool(tool_id: str, workspace_path: str | None = None) -> dict[str, str | bool]:
+    """Launch only a freshly discovered IDE; workspace paths are validated directories."""
     if os.name != "nt":
         raise RuntimeError("Development-app launching is currently supported on Windows only.")
     tools = _discover_tools()
@@ -118,13 +118,28 @@ def launch_development_tool(tool_id: str) -> dict[str, str]:
     if selected is None:
         raise ValueError("That editor was not found in the latest development-tools scan.")
     target = selected["launch_target"]
+    folder = None
+    if workspace_path:
+        folder = Path(workspace_path).expanduser().resolve(strict=True)
+        if not folder.is_dir():
+            raise ValueError("The selected workspace is not an existing folder.")
+    opens_folder = bool(folder) and selected["name"] != "Notepad++"
+    folder_arg = str(folder) if opens_folder and folder else None
     if selected["launch_kind"] == "shortcut":
-        os.startfile(target)  # type: ignore[attr-defined]
+        if folder_arg:
+            os.startfile(target, "open", f'"{folder_arg}"', str(folder))  # type: ignore[attr-defined]
+        else:
+            os.startfile(target)  # type: ignore[attr-defined]
     elif selected["launch_kind"] == "cli":
-        subprocess.Popen(["cmd.exe", "/k", f'"{target}"'], shell=False,
-                          creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+        subprocess.Popen(["cmd.exe", "/d", "/k", f'"{target}"'], cwd=str(folder) if folder else None,
+                          shell=False, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
     elif Path(target).suffix.casefold() in {".cmd", ".bat"}:
-        os.startfile(target)  # type: ignore[attr-defined]
+        if folder_arg:
+            os.startfile(target, "open", f'"{folder_arg}"', str(folder))  # type: ignore[attr-defined]
+        else:
+            os.startfile(target)  # type: ignore[attr-defined]
     else:
-        subprocess.Popen([target], shell=False, close_fds=True)
-    return {"launched": selected["name"], "source": selected["source"]}
+        args = [target, folder_arg] if folder_arg else [target]
+        subprocess.Popen(args, cwd=str(folder) if folder else None, shell=False, close_fds=True)
+    return {"launched": selected["name"], "source": selected["source"],
+            "workspace_opened": opens_folder}
