@@ -274,58 +274,6 @@ $("#approvalList")?.addEventListener("click",async event=>{
 
 
 // Local AXEL GitHub connector: token stays in OS keyring; API exposes read-only operations only.
-async function loadGithubLocalStatus(){
- const state=document.querySelector("#githubLocalState"),feedback=document.querySelector("#githubLocalFeedback");
- if(!state||!feedback)return;
- try{
-  const result=await apiRequest("/github/status");
-  state.textContent=result.configured?"TOKEN SAVED • READ ONLY":"NOT CONNECTED";
-  state.classList.toggle("connected",result.configured);
-  feedback.textContent=result.configured?"A GitHub token is stored in this PC's OS credential vault. Test it before repository access.":"No local GitHub token saved yet.";
- }catch{state.textContent="LOCAL BACKEND OFFLINE";feedback.textContent="Start AI Army on your PC to configure this connection."}
-}
-async function saveGithubLocalToken(){
- const input=document.querySelector("#githubLocalToken"),button=document.querySelector("#saveGithubLocalToken"),feedback=document.querySelector("#githubLocalFeedback");
- const token=input.value.trim();if(!token){feedback.textContent="Paste a fine-grained GitHub token first.";return}
- button.disabled=true;
- try{
-  await apiRequest("/github/token",{method:"PUT",body:JSON.stringify({token})});
-  input.value="";feedback.textContent="Token saved securely in the OS credential vault. Now test the connection.";
-  await loadGithubLocalStatus();
- }catch{feedback.textContent="Could not save token. Check the local backend and OS credential vault."}
- finally{button.disabled=false}
-}
-async function testGithubLocal(){
- const feedback=document.querySelector("#githubLocalFeedback"),button=document.querySelector("#testGithubLocal");
- button.disabled=true;feedback.textContent="Testing GitHub read-only access…";
- try{
-  const result=await apiRequest("/github/test",{method:"POST"});
-  feedback.textContent="CONNECTED AS "+result.login+" • READ-ONLY MODE";
-  await loadGithubLocalStatus();
- }catch(error){feedback.textContent="Connection failed. Check token validity and repository-read permissions."}
- finally{button.disabled=false}
-}
-async function inspectGithubRepo(){
- const owner=document.querySelector("#githubRepoOwner").value.trim(),repo=document.querySelector("#githubRepoName").value.trim(),output=document.querySelector("#githubRepoResult"),button=document.querySelector("#inspectGithubRepo");
- if(!owner||!repo){output.textContent="Enter both repository owner and name.";return}
- button.disabled=true;output.textContent="Reading repository metadata…";
- try{
-  const result=await apiRequest("/github/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo));
-  output.textContent=JSON.stringify(result,null,2);
- }catch{output.textContent="Could not inspect repository. Test the connection and verify the repository permissions."}
- finally{button.disabled=false}
-}
-const githubTokenInput=document.querySelector("#githubLocalToken");
-if(githubTokenInput){
- const localOnly=["localhost","127.0.0.1"].includes(window.location.hostname);
- if(!localOnly){document.querySelector("#githubLocalToken").disabled=true;document.querySelector("#saveGithubLocalToken").disabled=true;document.querySelector("#testGithubLocal").disabled=true;document.querySelector("#inspectGithubRepo").disabled=true;document.querySelector("#githubLocalFeedback").textContent="Hosted preview only. Configure GitHub tokens from the local PC app."}
- document.querySelector("#saveGithubLocalToken").addEventListener("click",()=>{if(localOnly)saveGithubLocalToken()});
- document.querySelector("#testGithubLocal").addEventListener("click",()=>{if(localOnly)testGithubLocal()});
- document.querySelector("#inspectGithubRepo").addEventListener("click",()=>{if(localOnly)inspectGithubRepo()});
- if(localOnly)loadGithubLocalStatus();
-}
-
-
 // Full Operator Mode: explicit local enable, direct desktop controls, emergency stop integration.
 async function desktopApi(path,body){
  return apiRequest("/desktop/"+path,{method:"POST",body:body===undefined?undefined:JSON.stringify(body)});
@@ -386,3 +334,42 @@ $("#desktopTypeButton")?.addEventListener("click",async()=>{
 $("#desktopEnterKey")?.addEventListener("click",()=>runDesktopAction("press",{key:"enter"}));
 $("#desktopTabKey")?.addEventListener("click",()=>runDesktopAction("press",{key:"tab"}));
 $$("[data-desktop-hotkey]").forEach(button=>button.addEventListener("click",()=>runDesktopAction("hotkey",{keys:button.dataset.desktopHotkey.split(",")})));
+
+
+// Universal coding editor discovery. The server only launches IDs returned by its local scanner.
+function renderDevelopmentTools(data){
+ const root=$("#developmentToolsList");
+ if(!root)return;
+ const tools=data.tools||[];
+ if(!tools.length){
+  root.innerHTML='<div class="empty-state"><strong>No supported coding editors found</strong><small>Portable/custom installs may not appear in this first scan.</small></div>';
+  return;
+ }
+ root.innerHTML=tools.map(tool=>'<div class="development-tool-row"><span><strong>'+escapeHtml(tool.name)+'</strong><small>'+escapeHtml(tool.source)+'</small></span><button class="small-btn" type="button" data-launch-development-tool="'+escapeHtml(tool.id)+'">Open editor</button></div>').join("");
+}
+async function scanDevelopmentTools(){
+ const button=$("#scanDevelopmentTools"),feedback=$("#developmentToolsFeedback");
+ if(button)button.disabled=true;
+ feedback.textContent="Scanning supported coding editors…";
+ try{
+  const data=await apiRequest("/development-tools");
+  renderDevelopmentTools(data);
+  feedback.textContent=data.count+" coding editor(s) found. Inventory is read-only; no app was opened.";
+ }catch(error){
+  feedback.textContent="Could not scan coding editors. Start AI Army on your Windows PC first.";
+ }finally{if(button)button.disabled=false}
+}
+$("#scanDevelopmentTools")?.addEventListener("click",scanDevelopmentTools);
+$("#developmentToolsList")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-launch-development-tool]");
+ if(!button)return;
+ if(!window.confirm("Open "+button.closest(".development-tool-row").querySelector("strong").textContent+" on this PC?"))return;
+ button.disabled=true;
+ try{
+  const result=await apiRequest("/development-tools/launch",{method:"POST",body:JSON.stringify({tool_id:button.dataset.launchDevelopmentTool})});
+  $("#developmentToolsFeedback").textContent=result.launched+" launch requested. Check your Windows desktop.";
+  $("#desktopLastAction").textContent="Launched "+result.launched+".";
+ }catch(error){
+  $("#developmentToolsFeedback").textContent="Could not launch this editor. Run a fresh scan and try again.";
+ }finally{button.disabled=false}
+});
