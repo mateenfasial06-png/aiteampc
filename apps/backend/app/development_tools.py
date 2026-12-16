@@ -186,7 +186,10 @@ def launch_development_tool(tool_id: str, workspace_path: str | None = None) -> 
     target = selected["launch_target"]
     folder = None
     if workspace_path:
-        folder = Path(workspace_path).expanduser().resolve(strict=True)
+        try:
+            folder = Path(workspace_path).expanduser().resolve(strict=True)
+        except OSError as exc:
+            raise ValueError("The selected workspace folder is no longer available.") from exc
         if not folder.is_dir():
             raise ValueError("The selected workspace is not an existing folder.")
     opens_folder = bool(folder) and selected["name"] != "Notepad++"
