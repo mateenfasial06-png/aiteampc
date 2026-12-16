@@ -494,15 +494,17 @@ def test_falcon_emergency_stop_cancels_active_model_worker(monkeypatch):
         release.set()
         time.sleep(0.05)
         final = client.get("/api/v1/runs").json()[0]
+        blocked_start = client.post(f"/api/v1/runs/{run['id']}/start")
         second_plan = client.post("/api/v1/plans", json={
             "request": "Review another public topic.", "provider": "groq", "slot": 1, "model": "test-model"
         }).json()
         client.post(f"/api/v1/plans/{second_plan['id']}/decision", json={"decision": "approved"})
-        second_run = client.post(f"/api/v1/plans/{second_plan['id']}/enqueue").json()
-        blocked_start = client.post(f"/api/v1/runs/{second_run['id']}/start")
+        blocked_enqueue = client.post(f"/api/v1/plans/{second_plan['id']}/enqueue")
 
     assert blocked_start.status_code == 409
     assert "Emergency Stop is active" in blocked_start.json()["detail"]
+    assert blocked_enqueue.status_code == 409
+    assert "Emergency Stop is active" in blocked_enqueue.json()["detail"]
     assert final["status"] == "cancelled"
     assert final["steps"][0]["status"] == "cancelled"
     assert final["steps"][0]["result"] == ""
