@@ -29,7 +29,10 @@ from .session_security import validate_local_session
 async def lifespan(_: FastAPI):
     initialize_database()
     run_engine.recover_interrupted_runs()
-    yield
+    try:
+        yield
+    finally:
+        run_engine.cancel_all_runs()
 
 
 app = FastAPI(
