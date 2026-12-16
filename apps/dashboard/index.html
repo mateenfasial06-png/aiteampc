@@ -20,6 +20,7 @@
         <button class="nav-item active" data-view="overview"><span>◈</span> Overview</button>
         <button class="nav-item" data-view="agents"><span>⬡</span> Agent Army <b>9</b></button>
         <button class="nav-item" data-view="tasks"><span>▤</span> Task Manager</button>
+        <button class="nav-item" data-view="pc-operator"><span>⌖</span> PC Operator <b>NEW</b></button>
         <button class="nav-item" data-view="projects"><span>▦</span> Projects</button>
         <button class="nav-item" data-view="inbox"><span>✉</span> Universal Inbox</button>
       </nav>
@@ -91,6 +92,29 @@
         <section class="panel"><div class="panel-heading"><div><p class="eyebrow">LOCAL TASK QUEUE</p><h3>All tasks</h3></div><span class="muted small" id="taskTotal">0 tasks</span></div><div id="taskList" class="task-list"></div></section>
       </section>
 
+      <section class="page" id="view-pc-operator">
+        <div class="page-heading"><p class="eyebrow">LOCAL DESKTOP • FULL OPERATOR MODE</p><h1>PC <em>Operator</em></h1><p class="muted">Screen, mouse and keyboard control for your own Windows desktop. The operator starts disabled on every launch; enable it when you are ready.</p></div>
+        <section class="panel pc-operator-panel">
+          <div class="panel-heading"><div><p class="eyebrow">BLAZE • LIVE DESKTOP</p><h3>Desktop control</h3></div><span class="provider-state" id="desktopOperatorState">DISABLED</span></div>
+          <p class="security-footnote">Emergency stop disables desktop control. PyAutoGUI failsafe is active: move the mouse to the top-left corner to abort an action. Keep private windows and password fields closed during operation.</p>
+          <div class="pc-actions"><button class="primary-btn" id="enableDesktopOperator" type="button">Enable full operator</button><button class="small-btn" id="disableDesktopOperator" type="button">Disable operator</button><button class="small-btn" id="captureDesktopScreen" type="button">Capture screen</button><span class="provider-feedback" id="desktopOperatorFeedback">Operator disabled. Enable it to start.</span></div>
+          <div class="desktop-preview-wrap"><img id="desktopScreenPreview" alt="Local desktop screenshot preview" hidden><div id="desktopScreenPlaceholder" class="empty-state"><strong>No screen capture yet</strong><small>Enable the operator, then capture your desktop.</small></div></div>
+        </section>
+        <div class="security-grid pc-control-grid">
+          <section class="panel"><div class="panel-heading"><div><p class="eyebrow">MOUSE</p><h3>Move and click</h3></div></div>
+            <div class="desktop-control-row"><label>X coordinate<input id="desktopMouseX" type="number" min="0" max="20000" value="400"></label><label>Y coordinate<input id="desktopMouseY" type="number" min="0" max="20000" value="300"></label></div>
+            <div class="pc-actions"><button class="small-btn" id="desktopMoveMouse" type="button">Move mouse</button><button class="primary-btn" id="desktopClickMouse" type="button">Left click</button><button class="small-btn" id="desktopDoubleClickMouse" type="button">Double click</button></div>
+            <div class="pc-actions"><button class="small-btn" id="desktopRightClickMouse" type="button">Right click</button><button class="small-btn" id="desktopScrollUp" type="button">Scroll up</button><button class="small-btn" id="desktopScrollDown" type="button">Scroll down</button></div>
+          </section>
+          <section class="panel"><div class="panel-heading"><div><p class="eyebrow">KEYBOARD</p><h3>Type and shortcuts</h3></div></div>
+            <label for="desktopTypeText">TYPE INTO THE CURRENTLY FOCUSED APP</label><textarea id="desktopTypeText" rows="3" maxlength="4000" placeholder="Text to type into the active window…"></textarea>
+            <div class="pc-actions"><button class="primary-btn" id="desktopTypeButton" type="button">Type text</button><button class="small-btn" id="desktopEnterKey" type="button">Enter</button><button class="small-btn" id="desktopTabKey" type="button">Tab</button></div>
+            <div class="pc-actions"><button class="small-btn" data-desktop-hotkey="ctrl,s" type="button">Ctrl + S</button><button class="small-btn" data-desktop-hotkey="ctrl,f" type="button">Ctrl + F</button><button class="small-btn" data-desktop-hotkey="ctrl,shift,p" type="button">Ctrl + Shift + P</button></div>
+          </section>
+        </div>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">ACTION LOG</p><h3>Latest desktop operation</h3></div></div><p id="desktopLastAction" class="provider-feedback">No action recorded.</p></section>
+        <p class="security-footnote">First milestone limitations: Windows only; English/ASCII typing; no autonomous task planner, app launcher, arbitrary shell, file editing, or browser workflow yet. These will be added in stages after local testing.</p>
+      </section>
       <section class="page" id="view-projects"><div class="page-heading"><p class="eyebrow">WORKSPACES</p><h1>Project <em>Manager</em></h1><p class="muted">Project workspaces planned for the next build phase.</p></div><div class="project-grid"><article class="project-card"><span class="project-symbol cyan">DA</span><h3>Dain AI Solutions</h3><p>Agency operations, prospects, websites and client delivery.</p><span class="project-state">PLANNED</span></article><article class="project-card"><span class="project-symbol violet">AA</span><h3>AI Army Development</h3><p>Core operating system, dashboard, agents and integrations.</p><span class="project-state">IN BUILD</span></article><article class="project-card"><span class="project-symbol amber">DS</span><h3>Dar Son Wholesale</h3><p>Wholesale catalogue and customer ordering website.</p><span class="project-state">PLANNED</span></article></div></section>
 
       <section class="page" id="view-inbox"><div class="page-heading"><p class="eyebrow">CONNECTED COMMUNICATIONS</p><h1>Universal <em>Inbox</em></h1><p class="muted">Email, WhatsApp and CRM sources will be connected after secure integration setup.</p></div><div class="panel empty-state tall"><span class="empty-icon">✉</span><strong>No inbox sources connected</strong><small>This preview does not read or send messages.</small></div></section>
