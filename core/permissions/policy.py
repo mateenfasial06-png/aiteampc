@@ -29,6 +29,8 @@ class PolicyEngine:
         self.emergency_stop = bool(active)
 
     def evaluate(self, agent_id: str, profile_name: str, action: str, *, approved: bool = False) -> PermissionDecision:
+        if action == "emergency_stop":
+            return PermissionDecision(True, reason="Emergency Stop is always permitted.")
         if self.emergency_stop:
             return PermissionDecision(False, reason="Emergency Stop is active.")
         defaults = self.policy.get("defaults", {})
