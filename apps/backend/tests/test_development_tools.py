@@ -95,8 +95,8 @@ def test_launcher_rejects_missing_workspace_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(development_tools, "os", SimpleNamespace(name="nt", environ={}))
     try:
         development_tools.launch_development_tool(tool_id, str(tmp_path / "missing"))
-    except FileNotFoundError:
-        pass
+    except ValueError as exc:
+        assert "no longer available" in str(exc)
     else:
         raise AssertionError("A missing workspace must not be launched")
 
