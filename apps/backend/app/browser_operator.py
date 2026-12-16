@@ -1,10 +1,16 @@
 from __future__ import annotations
 
 from urllib.parse import urlsplit
+import base64
+import hashlib
+import json
+import threading
+import time
+from uuid import uuid4
 
 from . import desktop_control
 
-BROWSER_HINTS = (
+_vision_lock = threading.Lock()\n_vision_tokens: dict[str, dict] = {}\n_VISION_TOKEN_TTL_SECONDS = 120\n\nBROWSER_HINTS = (
     "google chrome", "microsoft edge", "mozilla firefox", "firefox",
     "brave", "vivaldi", "opera", "arc browser",
 )
@@ -101,3 +107,68 @@ def press(key: str) -> dict:
 def scroll(amount: int) -> dict:
     _require_browser_foreground()
     return desktop_control.scroll(amount)
+
+
+def register_vision_targets(capture: dict, analysis: str) -> str:
+    """Issue a short-lived, single-use token bound to the exact analyzed screenshot."""
+    try:
+        parsed = json.loads(analysis)
+        targets = parsed.get("targets", [])
+        raw = base64.b64decode(capture["image_base64"], validate=True)
+        width, height = int(capture["width"]), int(capture["height"])
+        title = str(capture["browser_title"])
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        raise ValueError("Cannot issue a target token for invalid screenshot analysis.") from exc
+    if not isinstance(targets, list) or not 1 <= width <= 20000 or not 1 <= height <= 20000:
+        raise ValueError("Screenshot dimensions or target list are invalid.")
+    normalized = []
+    for item in targets[:12]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            x, y = float(item["x_percent"]), float(item["y_percent"])
+            label = str(item["label"])[:80]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if label and 0 <= x <= 100 and 0 <= y <= 100:
+            normalized.append({"label": label, "x_percent": x, "y_percent": y})
+    token = uuid4().hex
+    now = time.monotonic()
+    record = {
+        "expires": now + _VISION_TOKEN_TTL_SECONDS,
+        "digest": hashlib.sha256(raw).hexdigest(),
+        "width": width, "height": height, "browser_title": title,
+        "targets": normalized,
+    }
+    with _vision_lock:
+        for key in list(_vision_tokens):
+            if _vision_tokens[key]["expires"] <= now:
+                _vision_tokens.pop(key, None)
+        _vision_tokens[token] = record
+    return token
+
+
+def click_vision_target(token: str, target_index: int) -> dict:
+    """Consume a target token only if the foreground browser screenshot is unchanged."""
+    with _vision_lock:
+        record = _vision_tokens.pop(token, None)
+    if not record or record["expires"] <= time.monotonic():
+        raise ValueError("Visual target approval expired. Capture and analyze the page again.")
+    if not isinstance(target_index, int) or isinstance(target_index, bool) or not 0 <= target_index < len(record["targets"]):
+        raise ValueError("Select a valid target from the latest visual analysis.")
+    current = screenshot()
+    try:
+        raw = base64.b64decode(current["image_base64"], validate=True)
+    except (ValueError, KeyError) as exc:
+        raise RuntimeError("Could not verify the current browser screenshot.") from exc
+    if (current.get("browser_title") != record["browser_title"]
+            or int(current.get("width", 0)) != record["width"]
+            or int(current.get("height", 0)) != record["height"]
+            or hashlib.sha256(raw).hexdigest() != record["digest"]):
+        raise RuntimeError("Browser screen changed since analysis. No click was performed; analyze again.")
+    target = record["targets"][target_index]
+    x = max(0, min(record["width"] - 1, round(target["x_percent"] * record["width"] / 100)))
+    y = max(0, min(record["height"] - 1, round(target["y_percent"] * record["height"] / 100)))
+    result = click(x, y)
+    return {**result, "target": target["label"], "x": x, "y": y,
+            "note": "One user-approved click was sent after exact screenshot verification."}
