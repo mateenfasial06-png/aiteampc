@@ -1,0 +1,48 @@
+"""Composition root for shared AI Army services."""
+from __future__ import annotations
+from dataclasses import dataclass
+
+from core.agents.catalog import load_catalog
+from core.events.bus import EventBus
+from core.orchestration.router import load_routing_policy
+from core.permissions.policy import PolicyEngine
+from core.runtime.manager import RuntimeManager
+from core.tools.catalog import load_tool_catalog
+from core.tools.registry import ToolRegistry
+
+
+@dataclass(slots=True)
+class CoreApplication:
+    agents: dict
+    routing: dict
+    declared_tools: dict
+    policy: PolicyEngine
+    events: EventBus
+    runtime: RuntimeManager
+    tools: ToolRegistry
+
+    @classmethod
+    def create(cls, *, max_workers: int = 1) -> "CoreApplication":
+        policy = PolicyEngine()
+        events = EventBus()
+        runtime = RuntimeManager(max_workers=max_workers)
+        registry = ToolRegistry(policy)
+        return cls(
+            agents=load_catalog(),
+            routing=load_routing_policy(),
+            declared_tools=load_tool_catalog(),
+            policy=policy,
+            events=events,
+            runtime=runtime,
+            tools=registry,
+        )
+
+    def emergency_stop(self) -> dict[str, int]:
+        self.policy.set_emergency_stop(True)
+        result = self.runtime.emergency_stop()
+        self.events.publish("system.emergency_stop", result)
+        return result
+
+    def shutdown(self) -> None:
+        self.emergency_stop()
+        self.runtime.shutdown()
