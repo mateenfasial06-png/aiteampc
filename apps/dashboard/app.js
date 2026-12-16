@@ -359,6 +359,30 @@ $("#readForegroundWindow")?.addEventListener("click",async()=>{
  }finally{button.disabled=false}
 });
 
+async function refreshDesktopWindows(){
+ const select=$("#desktopWindowSelect"),feedback=$("#desktopWindowFeedback"),button=$("#refreshDesktopWindows");
+ if(button)button.disabled=true;
+ try{
+  const result=await apiRequest("/desktop/windows");
+  select.innerHTML='<option value="">Select an open app…</option>'+result.windows.map(win=>'<option value="'+escapeHtml(win.id)+'">'+escapeHtml(win.title)+'</option>').join("");
+  feedback.textContent=result.windows.length+" visible window(s) found. Titles only; no window contents are read.";
+ }catch(error){feedback.textContent="Could not list open apps. Enable the desktop operator first."}
+ finally{if(button)button.disabled=false}
+}
+$("#refreshDesktopWindows")?.addEventListener("click",refreshDesktopWindows);
+$("#focusDesktopWindow")?.addEventListener("click",async()=>{
+ const select=$("#desktopWindowSelect"),feedback=$("#desktopWindowFeedback"),windowId=select?.value;
+ if(!windowId){feedback.textContent="Select an open app first.";return}
+ const button=$("#focusDesktopWindow");button.disabled=true;
+ try{
+  const result=await apiRequest("/desktop/focus",{method:"POST",body:JSON.stringify({window_id:windowId})});
+  feedback.textContent=result.last_action||"Switched application.";
+  $("#desktopLastAction").textContent=result.last_action||"Application switched.";
+ }catch(error){feedback.textContent="Could not switch to that app. Refresh the list and try again."}
+ finally{button.disabled=false}
+});
+
+
 // Universal coding editor discovery. The server only launches IDs returned by its local scanner.
 function renderDevelopmentTools(data){
  const root=$("#developmentToolsList");
