@@ -53,5 +53,11 @@ def generate_plan(provider: str, slot: int, model: str, request: str) -> list[di
             raise ValueError("FALCON returned a step with missing or invalid fields.") from exc
         if step.agent_id not in allowed:
             raise ValueError("FALCON assigned a step to an unknown agent.")
-        steps.append(step.model_dump())
+        if not step.title.strip() or not step.objective.strip():
+            raise ValueError("FALCON returned a blank step title or objective.")
+        steps.append({
+            "title": step.title.strip(),
+            "agent_id": step.agent_id,
+            "objective": step.objective.strip(),
+        })
     return steps
