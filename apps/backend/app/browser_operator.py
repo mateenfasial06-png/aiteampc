@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from urllib.parse import urlsplit
+
+from . import desktop_control
+
+BROWSER_HINTS = (
+    "google chrome", "microsoft edge", "mozilla firefox", "firefox",
+    "brave", "vivaldi", "opera", "arc browser",
+)
+
+
+def _is_browser_title(title: str) -> bool:
+    value = title.casefold()
+    return bool(value) and any(hint in value for hint in BROWSER_HINTS)
+
+
+def status() -> dict:
+    state = desktop_control.status()
+    return {
+        "supported": state["supported"],
+        "enabled": state["enabled"],
+        "last_action": state["last_action"],
+        "scope": "Visible browser windows only. No DOM, cookies, passwords, page source or browser profile data are read.",
+        "supported_browsers": ["Chrome", "Edge", "Firefox", "Brave", "Vivaldi", "Opera"],
+    }
+
+
+def list_windows() -> dict:
+    state = desktop_control.status()
+    if not state["enabled"]:
+        raise RuntimeError("Enable the local desktop operator before using the browser operator.")
+    windows = desktop_control.list_windows()["windows"]
+    browsers = [item for item in windows if _is_browser_title(item["title"])]
+    return {"windows": browsers, "count": len(browsers)}
+
+
+def focus_window(window_id: str) -> dict:
+    match = next((item for item in list_windows()["windows"] if item["id"] == window_id), None)
+    if match is None:
+        raise ValueError("Select a visible browser window from the refreshed browser list.")
+    return desktop_control.focus_window(window_id)
+
+
+def _require_browser_foreground() -> dict:
+    state = desktop_control.status()
+    if not state["enabled"]:
+        raise RuntimeError("Enable the local desktop operator before using the browser operator.")
+    active = desktop_control.foreground_window()
+    if not active.get("available") or not _is_browser_title(active.get("title", "")):
+        raise RuntimeError("The active window is not a recognized browser. Switch to a browser window first.")
+    return active
+
+
+def screenshot() -> dict:
+    active = _require_browser_foreground()
+    image = desktop_control.screenshot()
+    return {**image, "browser_title": active["title"]}
+
+
+def navigate(url: str) -> dict:
+    if not isinstance(url, str) or len(url) > 2048 or any(ch.isspace() for ch in url):
+        raise ValueError("Enter a valid public HTTPS URL.")
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").casefold().rstrip(".")
+    if parsed.scheme.casefold() != "https" or not host or parsed.username or parsed.password:
+        raise ValueError("Only public HTTPS URLs without embedded credentials are allowed.")
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        raise ValueError("Local and internal network addresses are blocked.")
+    from ipaddress import ip_address
+    try:
+        address = ip_address(host)
+    except ValueError:
+        address = None
+    if address and not address.is_global:
+        raise ValueError("Private, local and reserved IP addresses are blocked.")
+
+    active = _require_browser_foreground()
+    desktop_control.hotkey(["ctrl", "l"])
+    desktop_control.type_text(url)
+    desktop_control.press("enter")
+    return {"ok": True, "browser_title": active["title"], "host": host,
+            "last_action": "Navigated the active browser to " + host + "."}
+
+
+def click(x: int, y: int, button: str = "left", clicks: int = 1) -> dict:
+    _require_browser_foreground()
+    return desktop_control.click(x, y, button, clicks)
+
+
+def type_text(text: str) -> dict:
+    _require_browser_foreground()
+    return desktop_control.type_text(text)
+
+
+def press(key: str) -> dict:
+    _require_browser_foreground()
+    return desktop_control.press(key)
+
+
+def scroll(amount: int) -> dict:
+    _require_browser_foreground()
+    return desktop_control.scroll(amount)
