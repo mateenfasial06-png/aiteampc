@@ -600,6 +600,16 @@ $("#enableDesktopOperator")?.addEventListener("click",async()=>{
  try{const result=await desktopApi("enable");setDesktopOperatorUi(result)}
  catch{$("#desktopOperatorFeedback").textContent="Could not enable operator. Confirm PyAutoGUI is installed and this is the local Windows app."}
 });
+$("#resetEmergencyStop")?.addEventListener("click",async()=>{
+  if(!confirm("Reset the global Emergency Stop lock? This will NOT enable desktop control or automation. You must enable the desktop operator separately."))return;
+  const button=$("#resetEmergencyStop");if(button)button.disabled=true;
+  try{
+    const result=await apiRequest("/system/emergency-stop/reset",{method:"POST",body:JSON.stringify({confirm:true})});
+    $("#desktopOperatorFeedback").textContent=result.message||"Emergency Stop reset. Desktop and automation remain disabled.";
+    await loadDesktopStatus();
+  }catch(error){$("#desktopOperatorFeedback").textContent="Emergency Stop reset blocked: "+error.message;}
+  finally{if(button)button.disabled=false;}
+});
 $("#disableDesktopOperator")?.addEventListener("click",async()=>{
  try{setDesktopOperatorUi(await desktopApi("disable"))}
  catch{$("#desktopOperatorFeedback").textContent="Could not reach local operator. Use the terminal emergency stop."}
