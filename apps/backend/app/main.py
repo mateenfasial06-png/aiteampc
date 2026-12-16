@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Response, status, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
-from . import desktop_control, development_tools, workspace
+from . import desktop_control, development_tools, workspace, file_editor
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -246,6 +246,13 @@ class DevelopmentToolLaunchPayload(BaseModel):
 class WorkspaceReadPayload(BaseModel):
     path: str = Field(min_length=1, max_length=500)
 
+class WorkspaceEditPayload(BaseModel):
+    path: str = Field(min_length=1, max_length=500)
+    content: str = Field(max_length=200000)
+
+class WorkspaceChangeDecisionPayload(BaseModel):
+    decision: str = Field(pattern="^(approved|rejected)$")
+
 @app.get("/api/v1/workspace", tags=["workspace"])
 def get_workspace() -> dict:
     return workspace.current_workspace()
@@ -276,6 +283,64 @@ def read_workspace_file(payload: WorkspaceReadPayload) -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/workspace/propose-edit", tags=["workspace"])
+def propose_workspace_edit(payload: WorkspaceEditPayload) -> dict:
+    try:
+        return file_editor.propose_edit(payload.path, payload.content)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/workspace/changes", tags=["workspace"])
+def list_workspace_changes(status_filter: str | None = None) -> list[dict]:
+    try:
+        return file_editor.list_changes(status_filter)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/workspace/changes/{change_id}/decision", tags=["workspace"])
+def decide_workspace_change(change_id: str, payload: WorkspaceChangeDecisionPayload) -> dict:
+    try:
+        result = file_editor.decide_change(change_id, payload.decision)
+        record_audit_event("workspace_change_decided", actor="local_user", target=change_id,
+                           outcome="success", metadata={"decision": payload.decision, "new_hash": result["new_hash"]})
+        return result
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/workspace/changes/{change_id}/apply", tags=["workspace"])
+def apply_workspace_change(change_id: str) -> dict:
+    try:
+        result = file_editor.apply_change(change_id)
+        record_audit_event("workspace_file_applied", actor="local_user", target=change_id,
+                           outcome="success", metadata={"path": result["path"], "backup_id": result["backup_id"]})
+        return result
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/workspace/changes/{change_id}/propose-restore", tags=["workspace"])
+def propose_workspace_restore(change_id: str) -> dict:
+    try:
+        return file_editor.propose_restore(change_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
