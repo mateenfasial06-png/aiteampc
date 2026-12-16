@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 def _utc_now() -> str:
@@ -221,6 +221,19 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 (_utc_now(),),
             )
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (8, _utc_now()))
+        if 9 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS browser_workflow_events (
+                    id TEXT PRIMARY KEY,
+                    step_id TEXT NOT NULL,
+                    label TEXT NOT NULL,
+                    event_type TEXT NOT NULL CHECK(event_type IN ('queued','clicked','blocked','cleared')),
+                    detail TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_browser_workflow_events_created ON browser_workflow_events(created_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (9, _utc_now()))
         connection.commit()
 
 
