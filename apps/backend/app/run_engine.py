@@ -13,6 +13,7 @@ MAX_RESULT_CHARS = 8000
 _lock = threading.RLock()
 _cancel_events: dict[str, threading.Event] = {}
 _threads: dict[str, threading.Thread] = {}
+_emergency_stop_latched = False
 
 
 def _now() -> str:
@@ -59,9 +60,17 @@ def recover_interrupted_runs() -> int:
     return len(rows)
 
 
+def latch_emergency_stop() -> None:
+    global _emergency_stop_latched
+    with _lock:
+        _emergency_stop_latched = True
+
+
 def start_run(run_id: str) -> dict:
     """Start a user-authorized, model-only run in a daemon worker."""
     with _lock:
+        if _emergency_stop_latched:
+            raise RuntimeError("Emergency Stop is active. Restart AI Army before starting another run.")
         now = _now()
         with get_connection() as connection:
             run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
