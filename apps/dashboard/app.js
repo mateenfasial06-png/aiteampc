@@ -437,6 +437,24 @@ async function loadBrowserWorkflowQueueFromBackend(){
   const status=$("#browserWorkflowStatus");if(status)status.textContent="Using this browser's saved queue; local backend workflow history is currently unavailable.";
  }
 }
+async function logBrowserWorkflowEvent(step,eventType,detail=""){
+ try{return await apiRequest("/browser/workflow/events",{method:"POST",body:JSON.stringify({step_id:step.id,label:step.label,event_type:eventType,detail})})}
+ catch(error){const status=$("#browserWorkflowStatus");if(status)status.textContent="Workflow history could not be saved to SQLite. Check local backend connection.";return null}
+}
+async function loadBrowserWorkflowHistory(){
+ const list=$("#browserWorkflowHistory");if(!list)return;
+ try{
+  const result=await apiRequest("/browser/workflow/events?limit=30");
+  list.replaceChildren();
+  if(!result.events.length){const empty=document.createElement("li");empty.className="muted";empty.textContent="No recorded events yet.";list.append(empty);return}
+  result.events.forEach(event=>{
+   const item=document.createElement("li"),strong=document.createElement("strong"),detail=document.createElement("small");
+   strong.textContent=event.label+" · "+event.event_type;
+   detail.textContent=event.detail+" · "+new Date(event.created_at).toLocaleString();
+   item.append(strong,detail);list.append(item);
+  });
+ }catch{list.textContent="Local execution history unavailable."}
+}
 function renderBrowserWorkflow(){
  const list=$("#browserWorkflowQueue"),status=$("#browserWorkflowStatus");
  if(!list||!status)return;
@@ -493,16 +511,20 @@ $("#browserAnalyzeButton")?.addEventListener("click",async()=>{
 $("#browserQueueSelectedTarget")?.addEventListener("click",()=>{
  const target=browserVisionState.targets[browserVisionState.selectedIndex];
  if(!target||browserWorkflowQueue.length>=5)return;
- browserWorkflowQueue.push({id:crypto.randomUUID?.()||String(Date.now()),label:target.label,purpose:target.purpose,state:"Pending fresh analysis and explicit click approval"});
- saveBrowserWorkflowQueue();renderBrowserWorkflow();
+ const queuedStep={id:crypto.randomUUID?.()||String(Date.now()),label:target.label,purpose:target.purpose,state:"Pending fresh analysis and explicit click approval"};
+ browserWorkflowQueue.push(queuedStep);
+ logBrowserWorkflowEvent(queuedStep,"queued","Added to workflow queue");
+ saveBrowserWorkflowQueue();renderBrowserWorkflow();loadBrowserWorkflowHistory();
  $("#browserQueueSelectedTarget").disabled=true;
 });
 $("#browserClearWorkflow")?.addEventListener("click",()=>{
- browserWorkflowQueue=[];renderBrowserWorkflow();
+ browserWorkflowQueue.forEach(step=>logBrowserWorkflowEvent(step,"cleared","Removed when workflow queue was cleared"));
+ browserWorkflowQueue=[];saveBrowserWorkflowQueue();renderBrowserWorkflow();loadBrowserWorkflowHistory();
  $("#browserQueueSelectedTarget").disabled=browserVisionState.selectedIndex<0;
 });
 renderBrowserWorkflow();
 loadBrowserWorkflowQueueFromBackend();
+loadBrowserWorkflowHistory();
 $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
  const index=browserVisionState.selectedIndex,target=browserVisionState.targets[index];
  if(!target||!browserVisionState.visionToken)return;
@@ -515,12 +537,16 @@ $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
  button.textContent="Verifying screenshot…";
  try{
   const result=await apiRequest("/browser/click-target",{method:"POST",body:JSON.stringify({vision_token:browserVisionState.visionToken,target_index:index})});
+  await logBrowserWorkflowEvent({id:browserWorkflowQueue[0]?.id||"manual-"+Date.now(),label:target.label},"clicked","User-approved visible click at ("+result.x+", "+result.y+").");
   $("#browserOperatorFeedback").textContent="User-approved click sent to '"+target.label+"' at ("+result.x+", "+result.y+").";
+  loadBrowserWorkflowHistory();
   $("#browserSelectedTargetInfo").textContent="Click sent. The one-time visual approval is consumed; capture and analyze again before another click.";
   if(browserWorkflowQueue.length && browserWorkflowQueue[0].label===target.label){browserWorkflowQueue.shift();saveBrowserWorkflowQueue();renderBrowserWorkflow();}
   browserVisionState.selectedIndex=-1;browserVisionState.visionToken=null;
  }catch(error){
+  await logBrowserWorkflowEvent({id:browserWorkflowQueue[0]?.id||"manual-"+Date.now(),label:target.label},"blocked","Click rejected: browser screenshot changed, browser window changed, or approval expired.");
   $("#browserOperatorFeedback").textContent="Target click blocked: the browser screen may have changed or approval expired. Analyze again.";
+  loadBrowserWorkflowHistory();
   $("#browserSelectedTargetInfo").textContent="Visual approval consumed or expired. Run a fresh screenshot analysis.";
   browserVisionState.selectedIndex=-1;browserVisionState.visionToken=null;
  }
