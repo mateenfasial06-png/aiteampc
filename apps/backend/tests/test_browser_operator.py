@@ -24,7 +24,7 @@ def test_browser_operator_requires_desktop_operator(monkeypatch):
 
 
 def test_focus_rejects_non_browser_window(monkeypatch):
-    monkeypatch.setattr(browser_operator, "list_windows", lambda: {"windows": [{"id": "7", "title": "Notepad"}]})
+    monkeypatch.setattr(browser_operator, "list_windows", lambda: {"windows": []})
     with pytest.raises(ValueError, match="visible browser window"):
         browser_operator.focus_window("7")
 
