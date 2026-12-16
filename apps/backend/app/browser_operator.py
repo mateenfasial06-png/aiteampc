@@ -10,7 +10,11 @@ from uuid import uuid4
 
 from . import desktop_control
 
-_vision_lock = threading.Lock()\n_vision_tokens: dict[str, dict] = {}\n_VISION_TOKEN_TTL_SECONDS = 120\n\nBROWSER_HINTS = (
+_vision_lock = threading.Lock()
+_vision_tokens: dict[str, dict] = {}
+_VISION_TOKEN_TTL_SECONDS = 120
+
+BROWSER_HINTS = (
     "google chrome", "microsoft edge", "mozilla firefox", "firefox",
     "brave", "vivaldi", "opera", "arc browser",
 )
