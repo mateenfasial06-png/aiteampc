@@ -39,6 +39,16 @@ class RuntimeManager:
         cancelled = sum(1 for future in futures if future.cancel())
         return {"cancelled_before_start": cancelled, "in_flight": len(futures) - cancelled}
 
+    def reset_emergency_stop(self) -> None:
+        """Clear cooperative cancellation only when no runtime work is active."""
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Runtime is shutting down and cannot be reset.")
+            active = [future for future in self._futures if not future.done()]
+            if active:
+                raise RuntimeError("Cannot reset Emergency Stop while runtime tasks are active.")
+            self._stop.clear()
+
     def shutdown(self) -> None:
         self.emergency_stop()
         with self._lock:
