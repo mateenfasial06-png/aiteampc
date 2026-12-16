@@ -89,7 +89,7 @@ def analyze_image(provider: str, slot: int, model: str, prompt: str, image_base6
         raw = base64.b64decode(image_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise ValueError("Screenshot is not valid base64.") from exc
-    if not raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Only PNG screenshots are accepted.")
     if len(raw) > 5_000_000:
         raise ValueError("Screenshot must be 5 MB or smaller.")
