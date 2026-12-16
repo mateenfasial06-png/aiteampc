@@ -106,3 +106,14 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .development-tool-row strong{font-size:12px;color:var(--text)}
 .development-tool-row small{font-size:10px;color:#8798ae}
 .development-tool-row button{flex:0 0 auto}
+
+
+/* User-selected local project workspace */
+.workspace-layout{display:grid;grid-template-columns:minmax(220px,.85fr) minmax(280px,1.15fr);gap:14px;margin-top:18px}
+.workspace-file-list{display:grid;gap:6px;max-height:480px;overflow:auto;margin-top:10px}
+.workspace-file-row{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:1px solid #263950;border-radius:8px;background:#0b1422;color:var(--text);text-align:left;cursor:pointer}
+.workspace-file-row:hover{border-color:#4aa9cb;background:#101e30}
+.workspace-file-row small{margin-left:auto;color:#8798ae}
+.workspace-file-preview{min-height:220px;max-height:560px;overflow:auto;margin-top:10px;padding:12px;border:1px solid #263950;border-radius:9px;background:#080e18}
+.workspace-file-preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#cbd5e1}
+@media(max-width:900px){.workspace-layout{grid-template-columns:1fr}}
