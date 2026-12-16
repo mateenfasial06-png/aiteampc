@@ -324,3 +324,47 @@ def test_falcon_plan_rejects_secret_like_requests(monkeypatch):
             "provider": "groq", "slot": 1, "model": "test-model",
         })
     assert secret.status_code == 422
+
+
+def test_chat_persists_and_reuses_bounded_conversation_history(monkeypatch):
+    calls = []
+
+    def fake_chat(provider, slot, model, message, agent_id, **kwargs):
+        calls.append({"message": message, "history": kwargs.get("history", [])})
+        return f"Assistant reply {len(calls)}"
+
+    monkeypatch.setattr(main_module, "chat_completion", fake_chat)
+    with TestClient(app) as client:
+        first = client.post("/api/v1/chat", json={
+            "provider": "groq", "slot": 1, "model": "test-model",
+            "message": "My project is called Atlas.", "agent_id": "maximus",
+        })
+        conversation_id = first.json()["conversation_id"]
+        second = client.post("/api/v1/chat", json={
+            "provider": "groq", "slot": 1, "model": "test-model",
+            "message": "What is my project called?", "agent_id": "maximus",
+            "conversation_id": conversation_id,
+        })
+        changed_model = client.post("/api/v1/chat", json={
+            "provider": "groq", "slot": 1, "model": "different-model",
+            "message": "Continue.", "agent_id": "maximus",
+            "conversation_id": conversation_id,
+        })
+    assert first.status_code == second.status_code == 200
+    assert second.json()["conversation_id"] == conversation_id
+    assert calls[0]["history"] == []
+    assert calls[1]["history"] == [
+        {"role": "user", "content": "My project is called Atlas."},
+        {"role": "assistant", "content": "Assistant reply 1"},
+    ]
+    assert changed_model.status_code == 409
+
+
+def test_chat_rejects_malformed_conversation_id():
+    with TestClient(app) as client:
+        response = client.post("/api/v1/chat", json={
+            "provider": "groq", "slot": 1, "model": "test-model",
+            "message": "Continue.", "agent_id": "maximus",
+            "conversation_id": "not-a-uuid",
+        })
+    assert response.status_code == 422
