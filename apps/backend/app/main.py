@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Response, status, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
+from .orchestration import generate_plan
 from . import desktop_control, development_tools, workspace, file_editor, terminal_runner
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -21,7 +22,7 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead
 from .session_security import validate_local_session
 
 @asynccontextmanager
@@ -110,6 +111,75 @@ def list_skills() -> list[dict]:
 @app.get("/api/v1/agents", response_model=list[AgentRead], tags=["agents"])
 def list_agents() -> list[AgentRead]:
     return [AgentRead(**agent) for agent in get_agents()]
+
+
+
+
+@app.get("/api/v1/plans", response_model=list[AgentPlanRead], tags=["orchestration"])
+def list_agent_plans() -> list[AgentPlanRead]:
+    with get_connection() as connection:
+        rows = connection.execute("SELECT * FROM agent_plans ORDER BY created_at DESC LIMIT 100").fetchall()
+    return [
+        AgentPlanRead(
+            id=row["id"], request=row["request"], provider=row["provider"], model=row["model"],
+            plan=json.loads(row["plan_json"]), status=row["status"],
+            created_at=row["created_at"], decided_at=row["decided_at"],
+        )
+        for row in rows
+    ]
+
+
+@app.post("/api/v1/plans", response_model=AgentPlanRead, status_code=status.HTTP_201_CREATED, tags=["orchestration"])
+def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
+    request_text = payload.request.strip()
+    if not request_text:
+        raise HTTPException(status_code=422, detail="Plan request cannot be blank.")
+    lowered = request_text.casefold()
+    if any(marker in lowered for marker in ("api_key", "password:", "secret:", "-----begin private key-----", "one-time code")):
+        raise HTTPException(status_code=422, detail="Do not send credentials or one-time codes to the planning model.")
+    try:
+        steps = generate_plan(payload.provider, payload.slot, payload.model, request_text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="FALCON planning request failed. Check provider, model and network.") from exc
+    now = now_iso()
+    plan_id = str(uuid4())
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at)
+               VALUES (?, ?, ?, ?, ?, 'pending', ?)""",
+            (plan_id, request_text, payload.provider, payload.model, json.dumps(steps, ensure_ascii=False), now),
+        )
+    record_audit_event("agent_plan_created", actor="falcon", target=plan_id,
+                       outcome="success", metadata={"step_count": len(steps), "provider": payload.provider})
+    return AgentPlanRead(
+        id=plan_id, request=request_text, provider=payload.provider, model=payload.model,
+        plan=steps, status="pending", created_at=now, decided_at=None,
+    )
+
+
+@app.post("/api/v1/plans/{plan_id}/decision", response_model=AgentPlanRead, tags=["orchestration"])
+def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead:
+    now = now_iso()
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "UPDATE agent_plans SET status=?, decided_at=? WHERE id=? AND status='pending'",
+            (payload.decision, now, plan_id),
+        )
+        if cursor.rowcount == 0:
+            exists = connection.execute("SELECT 1 FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
+            if not exists:
+                raise HTTPException(status_code=404, detail="Plan not found.")
+            raise HTTPException(status_code=409, detail="This plan has already been decided.")
+        row = connection.execute("SELECT * FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
+    record_audit_event("agent_plan_decided", actor="local_user", target=plan_id,
+                       outcome="success", metadata={"decision": payload.decision})
+    return AgentPlanRead(
+        id=row["id"], request=row["request"], provider=row["provider"], model=row["model"],
+        plan=json.loads(row["plan_json"]), status=row["status"],
+        created_at=row["created_at"], decided_at=row["decided_at"],
+    )
 
 
 @app.get("/api/v1/tasks", response_model=list[TaskRead], tags=["tasks"])
