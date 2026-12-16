@@ -59,7 +59,7 @@ def test_cli_coding_agent_opens_a_separate_terminal(monkeypatch):
                         lambda args, **kwargs: launched.update(args=args, kwargs=kwargs))
     result = development_tools.launch_development_tool(tool_id)
     assert result["launched"] == "OpenCode CLI"
-    assert launched["args"] == ["cmd.exe", "/k", f'"{target}"']
+    assert launched["args"] == ["cmd.exe", "/d", "/k", f'"{target}"']
     assert launched["kwargs"]["shell"] is False
 
 
