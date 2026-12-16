@@ -183,6 +183,28 @@ def emergency_stop() -> dict[str, bool | str]:
 
 
 
+class DesktopClickPayload(BaseModel):
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+    button: str = Field(default="left", pattern="^(left|right)$")
+    clicks: int = Field(default=1, ge=1, le=2)
+
+class DesktopMovePayload(BaseModel):
+    x: int = Field(ge=0, le=20000)
+    y: int = Field(ge=0, le=20000)
+
+class DesktopTypePayload(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+class DesktopPressPayload(BaseModel):
+    key: str = Field(min_length=1, max_length=20)
+
+class DesktopHotkeyPayload(BaseModel):
+    keys: list[str] = Field(min_length=2, max_length=3)
+
+class DesktopScrollPayload(BaseModel):
+    amount: int = Field(ge=-10, le=10)
+
 # Local desktop operator: disabled at every backend start; user must enable it in the PC dashboard.
 @app.get("/api/v1/desktop/status", tags=["desktop"])
 def desktop_status() -> dict:
@@ -441,28 +463,6 @@ def delete_memory(memory_id: str) -> Response:
         raise HTTPException(status_code=404, detail="Memory not found.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-
-class DesktopClickPayload(BaseModel):
-    x: int = Field(ge=0, le=20000)
-    y: int = Field(ge=0, le=20000)
-    button: str = Field(default="left", pattern="^(left|right)$")
-    clicks: int = Field(default=1, ge=1, le=2)
-
-class DesktopMovePayload(BaseModel):
-    x: int = Field(ge=0, le=20000)
-    y: int = Field(ge=0, le=20000)
-
-class DesktopTypePayload(BaseModel):
-    text: str = Field(min_length=1, max_length=4000)
-
-class DesktopPressPayload(BaseModel):
-    key: str = Field(min_length=1, max_length=20)
-
-class DesktopHotkeyPayload(BaseModel):
-    keys: list[str] = Field(min_length=2, max_length=3)
-
-class DesktopScrollPayload(BaseModel):
-    amount: int = Field(ge=-10, le=10)
 
 class GitHubTokenPayload(BaseModel):
     token: str = Field(min_length=1, max_length=512)
