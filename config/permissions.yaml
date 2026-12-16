@@ -14,7 +14,7 @@ profiles:
   personal_assistant:
     allow: [read_project_status, create_internal_tasks, draft_content, read_shared_memory, read_scoped_memory, write_scoped_memory]
   orchestration:
-    allow: [assign_tasks, update_task_status, schedule_internal_tasks, request_agent_reviews, create_internal_schedule, pause_schedule, resume_schedule]
+    allow: [assign_tasks, update_task_status, schedule_internal_tasks, request_agent_reviews, create_internal_schedule, pause_schedule, resume_schedule, read_scoped_memory, write_scoped_memory]
   pc_operator:
     allow:
       - browser_read
@@ -22,6 +22,7 @@ profiles:
       - approved_workspace_file_write
       - capture_screen
       - inspect_visible_window
+      - list_workspace
       - list_windows
       - focus_window
       - move_mouse
@@ -51,17 +52,21 @@ profiles:
       - read_hardware_inventory
       - read_resource_usage
       - emergency_stop
+      - list_audio_devices
+      - transcribe_after_activation
+      - speak_response
+      - stop_speech
   researcher:
-    allow: [web_research, source_summarization, read_knowledge_library, search_public_web, open_public_page, summarize_sources]
+    allow: [web_research, source_summarization, read_knowledge_library, search_public_web, open_public_page, summarize_sources, read_scoped_memory]
   finance_analysis_only:
     allow: [financial_data_analysis, risk_calculation, watchlist_management]
     deny: [place_orders, transfer_funds, access_wallet_secrets]
   developer:
-    allow: [read_code, write_code_in_workspace, run_project_tests, git_branch_work, read_workspace_file, propose_file_edit, apply_approved_edit, propose_restore, propose_command, run_approved_command, cancel_command, discover_installed_editors, launch_editor, switch_application]
+    allow: [read_code, write_code_in_workspace, run_project_tests, git_branch_work, list_workspace, read_workspace_file, propose_file_edit, apply_approved_edit, propose_restore, propose_command, run_approved_command, cancel_command, discover_installed_editors, launch_editor, switch_application]
   business_development:
-    allow: [public_business_research, lead_deduplication, draft_outreach, crm_read]
+    allow: [public_business_research, lead_deduplication, draft_outreach, crm_read, search_public_web, open_public_page, summarize_sources]
   creative:
-    allow: [draft_content, create_design_briefs, prepare_campaign_assets]
+    allow: [draft_content, create_design_briefs, prepare_campaign_assets, read_scoped_memory, write_scoped_memory]
   system_security:
     allow: [inspect_system_health, review_audit_log, enforce_permissions, manage_emergency_stop, prepare_safe_recovery, read_hardware_inventory, read_resource_usage, emergency_stop, list_ai_army_processes, inspect_process]
 
