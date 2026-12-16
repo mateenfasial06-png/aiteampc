@@ -36,8 +36,8 @@ def _request(url: str, headers: dict, body: dict) -> dict:
     with urlopen(request, timeout=35) as response:
         return json.loads(response.read().decode("utf-8"))
 
-def _reply(provider: str, key: str, model: str, message: str) -> str:
-    system = "You are MAXIMUS, a helpful personal assistant in the user AI Army. Be truthful and ask before external actions."
+def _reply(provider: str, key: str, model: str, message: str, system: str | None = None) -> str:
+    system = system or "You are a helpful assistant in the AI Army. Be truthful and ask before external actions."
     if provider == "groq":
         data = _request("https://api.groq.com/openai/v1/chat/completions", {"Authorization": f"Bearer {key}"}, {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": message}], "temperature": 0.4})
         return data["choices"][0]["message"]["content"]
@@ -51,5 +51,6 @@ def test_provider(provider: str, model: str, slot: int = 1) -> dict:
     reply = _reply(provider, _get_key(provider, slot), model, "Reply with exactly: AI Army connection test successful.")
     return {"ok": True, "message": reply[:180]}
 
-def chat_completion(provider: str, slot: int, model: str, message: str, agent_id: str) -> str:
-    return _reply(provider, _get_key(provider, slot), model, f"You are {agent_id.upper()}, a specialist in the AI Army. " + message)
+def chat_completion(provider: str, slot: int, model: str, message: str, agent_id: str, skill_context: str | None = None) -> str:
+    system = skill_context or f"You are {agent_id.upper()}, a specialist in the AI Army. Respect approval boundaries."
+    return _reply(provider, _get_key(provider, slot), model, message, system)
