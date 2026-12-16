@@ -135,7 +135,7 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
     if not request_text:
         raise HTTPException(status_code=422, detail="Plan request cannot be blank.")
     lowered = request_text.casefold()
-    if any(marker in lowered for marker in ("api_key", "password:", "secret:", "-----begin private key-----", "one-time code")):
+    if any(marker in lowered for marker in ("api_key", "api key:", "password:", "password=", "secret:", "secret=", "token:", "otp:", "one-time code", "-----begin private key-----")):
         raise HTTPException(status_code=422, detail="Do not send credentials or one-time codes to the planning model.")
     try:
         steps = generate_plan(payload.provider, payload.slot, payload.model, request_text)
