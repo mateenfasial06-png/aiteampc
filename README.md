@@ -23,18 +23,19 @@ On first launch, the single launcher creates a private `.venv`, installs the pac
 - Groq/Gemini key slots stored in the operating system credential vault.
 - Read-only PC hardware/OS scan and registered Windows application inventory.
 - Universal coding editor discovery from PATH, common Windows install roots and Start Menu shortcuts, with selected-workspace launch where supported.
-- Opt-in Windows desktop control with screen capture, mouse, keyboard, active-window title reading and visible-window app switching.
+- Opt-in Windows desktop control with screen capture, mouse, keyboard, active-window title reading, visible-window app switching and user-initiated public HTTPS website opening in the default browser.
+- FALCON draft planning: generate and save up to eight validated specialist steps, then explicitly approve or reject the plan.
 - User-selected local project workspace with bounded UTF-8 text previews and AXEL approval-based file editing, unified diffs, automatic backups and proposal-based restore.
 - Restricted project terminal with a fixed command allowlist, exact-command approval, 120-second timeout, bounded output and Emergency Stop cancellation.
 - Conservative resource estimates and local-only services.
 
 ## Current limitations
 
-This is an active build, not the completed autonomous AI operating system. The first-run profile wizard, live voice interface, complete nine-agent orchestration, autonomous task planner, visual browser automation and native desktop installer are still being built. Agent cards are profiles, not nine independent running models.
+This is an active build, not the completed autonomous AI operating system. FALCON can create a structured draft plan, but approving it does not start agents or execute tasks. The first-run profile wizard, live voice interface, task queue/workers, full nine-agent orchestration, visual browser automation and native desktop installer are still being built. Agent cards are profiles, not nine independent running models.
 
 AXEL currently edits existing UTF-8 text files up to 200 KB inside the selected workspace. Every edit requires a proposal, review and explicit approval; a local backup is created before applying. Restore is a separate proposal. The terminal exposes only predefined Python/pytest, Git, Node/npm and .NET commands; no arbitrary shell or package-install command is exposed. Every exact command requires approval, runs only in the selected workspace, has a 120-second timeout and a 24 KB output cap. Emergency Stop terminates active terminal processes and locks further terminal execution until AI Army restarts.
 
-The system scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). The editor scanner checks a limited allowlist of PATH commands, common Windows install roots and Start Menu shortcuts; portable apps and uncommon custom installs may be missed. Workspace inspection reads only files under a folder explicitly selected by the user, with secrets and generated folders blocked.
+The system scanner reads hardware/OS information and up to 500 registered Windows applications (name, version, publisher). The editor scanner checks a limited allowlist of PATH commands, common Windows install roots and Start Menu shortcuts; portable apps and uncommon custom installs may be missed. Workspace inspection reads only files under a folder explicitly selected by the user, with secrets and generated folders blocked. The browser operator currently opens user-entered public HTTPS URLs in the default browser; it does not yet inspect page contents or automate website forms. No GitHub, Vercel, Gmail, WhatsApp or other external app API connectors are used.
 
 ## Security
 
