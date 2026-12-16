@@ -8,7 +8,7 @@ def test_scanner_finds_known_editors_on_path(monkeypatch):
         return r"C:\\Tools\\code.exe" if command == "code" else None
 
     monkeypatch.setattr(development_tools.shutil, "which", fake_which)
-    monkeypatch.setattr(development_tools.os, "name", "posix")
+    monkeypatch.setattr(development_tools, "os", SimpleNamespace(name="posix", environ={}))
     result = development_tools.scan_development_tools()
     assert result["count"] == 1
     assert result["tools"][0]["name"] == "Visual Studio Code"
