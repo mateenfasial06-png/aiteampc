@@ -385,3 +385,46 @@ $("#developmentToolsList")?.addEventListener("click",async event=>{
   $("#developmentToolsFeedback").textContent="Could not launch this editor. Run a fresh scan and try again.";
  }finally{button.disabled=false}
 });
+
+
+// Approved local workspace: selection is performed by the Windows native folder picker.
+async function loadWorkspaceFiles(){
+ const list=$("#workspaceFileList"),status=$("#workspaceStatus");
+ try{
+  const state=await apiRequest("/workspace");
+  if(!state.selected){
+   status.textContent="No project folder selected.";
+   list.innerHTML='<div class="empty-state"><strong>No workspace loaded</strong><small>Choose a folder to inspect files.</small></div>';
+   return;
+  }
+  status.textContent="Selected workspace: "+state.workspace.name+" • Local read-only access";
+  const data=await apiRequest("/workspace/files");
+  list.innerHTML=data.entries.map(entry=>entry.kind==="file"
+   ?'<button class="workspace-file-row" type="button" data-workspace-file="'+escapeHtml(entry.path)+'"><span>▤</span><span>'+escapeHtml(entry.path)+'</span><small>'+Math.ceil(entry.size/1024)+' KB</small></button>'
+   :'<div class="workspace-file-row"><span>▣</span><span>'+escapeHtml(entry.path)+'</span></div>'
+  ).join("")||'<div class="empty-state"><strong>No visible project files</strong></div>';
+  if(data.truncated)status.textContent+=" • File list limited to first 500 entries / 4 levels.";
+ }catch(error){
+  status.textContent="Could not load workspace. Start AI Army locally and choose a folder.";
+ }
+}
+$("#selectWorkspace")?.addEventListener("click",async()=>{
+ const button=$("#selectWorkspace"),status=$("#workspaceStatus");
+ button.disabled=true;status.textContent="Opening Windows folder picker…";
+ try{
+  const result=await apiRequest("/workspace/select",{method:"POST"});
+  if(result.selected){$("#workspaceFilePreview").innerHTML='<div class="empty-state"><strong>Workspace selected</strong><small>Choose a text file to preview.</small></div>';await loadWorkspaceFiles();}
+  else status.textContent="Folder selection cancelled. Current workspace remains unchanged.";
+ }catch(error){status.textContent="Folder picker could not open. Run AI Army on your Windows PC."}
+ finally{button.disabled=false}
+});
+$("#refreshWorkspaceFiles")?.addEventListener("click",loadWorkspaceFiles);
+$("#workspaceFileList")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-workspace-file]");if(!button)return;
+ const path=button.dataset.workspaceFile,preview=$("#workspaceFilePreview");
+ preview.textContent="Reading "+path+"…";
+ try{
+  const result=await apiRequest("/workspace/read",{method:"POST",body:JSON.stringify({path})});
+  preview.innerHTML='<pre>'+escapeHtml(result.content)+'</pre>';
+ }catch(error){preview.textContent="This file is blocked or could not be read. Secret files and unsupported types are intentionally excluded."}
+});
