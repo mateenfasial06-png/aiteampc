@@ -297,7 +297,7 @@ def open_secure_website(url: str) -> dict:
         address = ip_address(host)
     except ValueError:
         address = None
-    if address and (address.is_private or address.is_loopback or address.is_link_local or address.is_reserved):
+    if address and not address.is_global:
         raise ValueError("Private, local and reserved IP addresses are blocked.")
 
     _require_enabled()
