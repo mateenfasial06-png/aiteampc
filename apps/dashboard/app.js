@@ -26,6 +26,8 @@ const $$=(s,root=document)=>[...root.querySelectorAll(s)];
 let AGENTS=[...FALLBACK_AGENTS];
 let tasks=[];
 let apiAvailable=false;
+let maximusConversationId=null;
+let conversationSignature=null;
 function safeRead(){try{return JSON.parse(sessionStorage.getItem("ai-army-demo-tasks")||"[]")}catch{return[]}}
 function saveTasks(){try{sessionStorage.setItem("ai-army-demo-tasks",JSON.stringify(tasks))}catch{}}
 async function apiRequest(path,options={}){
@@ -232,7 +234,15 @@ async function sendMaximusMessage(event){
  event.preventDefault();const input=document.querySelector('#providerChatInput'),send=document.querySelector('#providerChatSend'),message=input.value.trim();if(!message)return;
  const provider=document.querySelector('#chatProvider').value,slot=Number(document.querySelector('#chatSlot').value),model=document.querySelector(provider==='groq'?'#groqModel':'#geminiModel').value;
  addChatBubble('user',message);input.value='';send.disabled=true;const pending=addChatBubble('assistant','MAXIMUS is thinking…');
- try{const result=await apiRequest('/chat',{method:'POST',body:JSON.stringify({provider:provider,slot:slot,model:model,message:message,agent_id:selectedAgentId})});pending.textContent=result.reply;document.querySelector('#runtimeSummary').textContent='AI RESPONSE RECEIVED'}catch(error){pending.textContent='Could not reach AI provider. Confirm local backend, saved key slot and model.'}finally{send.disabled=false;input.focus()}
+ const signature=[selectedAgentId,provider,slot,model].join("|");
+ if(conversationSignature!==signature){maximusConversationId=null;conversationSignature=signature}
+ try{
+  const result=await apiRequest('/chat',{method:'POST',body:JSON.stringify({provider:provider,slot:slot,model:model,message:message,agent_id:selectedAgentId,conversation_id:maximusConversationId})});
+  maximusConversationId=result.conversation_id||null;
+  pending.textContent=result.reply;
+  document.querySelector('#runtimeSummary').textContent='MULTI-TURN CHAT READY';
+ }catch(error){pending.textContent='Could not reach AI provider. Confirm local backend, saved key slot and model.'}
+ finally{send.disabled=false;input.focus()}
 }
 function applyAppearanceSettings(){
  const theme=localStorage.getItem('ai-army-theme')||'cinematic',motion=localStorage.getItem('ai-army-motion')||'full',density=localStorage.getItem('ai-army-density')||'comfortable',accent=localStorage.getItem('ai-army-accent')||'#54d7f5';document.body.dataset.theme=theme;document.body.dataset.motion=motion;document.body.dataset.density=density;document.body.style.setProperty('--cyan',accent);
