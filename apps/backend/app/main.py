@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import json
 from uuid import uuid4
@@ -19,7 +20,14 @@ from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_database()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="AI Army API",
     version="0.1.0",
     description=(
@@ -48,10 +56,6 @@ app.add_middleware(
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
-
-@app.on_event("startup")
-def startup() -> None:
-    initialize_database()
 
 
 @app.get("/api/v1/health", response_model=HealthRead, tags=["system"])
