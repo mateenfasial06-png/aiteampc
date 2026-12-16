@@ -41,6 +41,7 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 
 ## Milestone 5 — Agent capabilities
 - [ ] Implement specialist profiles and tools one at a time
+- [x] Launch a discovered coding IDE with the selected project folder where supported
 - [ ] Full workspace isolation and role-based permissions
 - [x] Selected-workspace UTF-8 file edit proposals, unified diff, explicit approval, backup and proposal-based restore
 - [x] Restricted allowlisted terminal proposals with exact approval, timeout, output cap and emergency cancellation (latest CI verification pending)
@@ -57,8 +58,8 @@ This roadmap tracks implementation truthfully. A UI preview is not a running age
 - [ ] Security, resource and recovery tests
 
 ## Current truth
-The latest completed Windows CI run (Run #195) passed **58 backend tests**, the Python launcher compile check, dependency installation, and dashboard JavaScript syntax check. That run predates the terminal-runner commits. The newest terminal-runner CI is pending; do not treat it as passed until its Windows backend job completes. CI does not replace testing on the user's actual PC.
+The latest completed Windows CI run (Run #204) passed **62 backend tests**, the Python launcher compile check, dependency installation, and dashboard JavaScript syntax check. Subsequent IDE-workspace-launch and common-install discovery commits are awaiting their own CI runs. CI does not replace testing on the user's actual PC. CI does not replace testing on the user's actual PC.
 
-Implemented since the original foundation: root bootstrap launcher, Groq/Gemini provider chat and keyring slots, memory CRUD, versioned SQLite migrations and local audit events, per-launch local session authentication, PC inventory, resource estimates, opt-in Windows desktop controls, foreground-window title lookup, universal editor discovery/launch, persistent selected workspace, AXEL approval-based file edits with diff/backup/restore, and an allowlisted terminal runner with exact-command approval, timeout/output limits and Emergency Stop cancellation. These are bounded features, not a complete autonomous agent system.
+Implemented since the original foundation: root bootstrap launcher, Groq/Gemini provider chat and keyring slots, memory CRUD, versioned SQLite migrations and local audit events, per-launch local session authentication, PC inventory, resource estimates, opt-in Windows desktop controls, foreground-window title lookup, expanded universal editor discovery/launch with selected-workspace opening, persistent selected workspace, AXEL approval-based file edits with diff/backup/restore, and an allowlisted terminal runner with exact-command approval, timeout/output limits and Emergency Stop cancellation. These are bounded features, not a complete autonomous agent system.
 
 Still not implemented: real FALCON orchestration, independent agent workers, unified permission enforcement across all tools, visual browser automation, voice, scheduler, reports/backup recovery, first-run wizard, native desktop shell and installer. Several dashboard pages remain previews/placeholders. Actual PC hardware, screen control, audio, voice, editor launch and clean-install behavior are not yet verified. See [Full Project Audit](FULL_PROJECT_AUDIT.md) for the complete dependency and release checklist.
