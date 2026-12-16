@@ -112,6 +112,53 @@ def health() -> HealthRead:
     )
 
 
+@app.post("/api/v1/core/approvals", tags=["tools"])
+def issue_core_tool_approval(payload: CoreToolRequestPayload) -> dict:
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    encoded = json.dumps(payload.arguments, ensure_ascii=False, separators=(",", ":"), default=str)
+    if len(encoded) > 16000:
+        raise HTTPException(status_code=413, detail="Tool arguments exceed 16 KB.")
+    entry = next((item for item in core.tools.describe()
+                  if item["tool"] == payload.tool_name and item["action"] == payload.action), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Tool action is not registered.")
+    decision = core.policy.evaluate(payload.agent_id, entry["permission_profile"], payload.action)
+    if not decision.requires_approval:
+        raise HTTPException(status_code=409, detail=decision.reason or "This action does not require an approval ticket.")
+    from core.contracts import ToolRequest
+    request = ToolRequest(payload.tool_name, payload.action, payload.arguments,
+                          payload.agent_id, payload.task_id)
+    ticket = core.tools.approvals.issue_after_user_confirmation(request)
+    record_audit_event("core_tool_approval_issued", actor="local_user",
+                       target=f"{payload.tool_name}.{payload.action}",
+                       metadata={"agent_id": payload.agent_id, "task_id": payload.task_id or ""})
+    return {"approval_id": ticket, "expires_in_seconds": core.tools.approvals.ttl_seconds,
+            "tool": payload.tool_name, "action": payload.action}
+
+
+@app.post("/api/v1/core/execute", tags=["tools"])
+def execute_core_tool(payload: CoreToolExecutePayload) -> dict:
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    encoded = json.dumps(payload.arguments, ensure_ascii=False, separators=(",", ":"), default=str)
+    if len(encoded) > 16000:
+        raise HTTPException(status_code=413, detail="Tool arguments exceed 16 KB.")
+    from core.contracts import ToolRequest
+    request = ToolRequest(payload.tool_name, payload.action, payload.arguments,
+                          payload.agent_id, payload.task_id, payload.approval_id)
+    result = core.tools.execute(request)
+    record_audit_event("core_tool_executed", actor=payload.agent_id,
+                       target=f"{payload.tool_name}.{payload.action}",
+                       outcome="success" if result.ok else "denied",
+                       metadata={"task_id": payload.task_id or "", "error": result.error[:300]})
+    return {"ok": result.ok, "tool": result.tool_name, "action": result.action,
+            "output": result.output, "error": result.error,
+            "started_at": result.started_at, "finished_at": result.finished_at}
+
+
 @app.get("/api/v1/core/status", tags=["system"])
 def core_status() -> dict:
     core = getattr(app.state, "core", None)
@@ -427,6 +474,9 @@ def emergency_stop() -> dict[str, bool | str]:
     terminal_runner.cancel_all()
     run_engine.latch_emergency_stop()
     run_engine.cancel_all_runs()
+    core = getattr(app.state, "core", None)
+    if core is not None:
+        core.emergency_stop()
     state = activate_emergency_stop()
     record_audit_event("emergency_stop_activated", actor="local_user", outcome="success")
     return {"message": "Emergency stop activated.", **state}
@@ -461,6 +511,18 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class CoreToolRequestPayload(BaseModel):
+    tool_name: str = Field(min_length=1, max_length=80)
+    action: str = Field(min_length=1, max_length=80)
+    arguments: dict = Field(default_factory=dict)
+    agent_id: str = Field(default="maximus", min_length=2, max_length=40)
+    task_id: str | None = Field(default=None, max_length=80)
+
+
+class CoreToolExecutePayload(CoreToolRequestPayload):
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 
 class ScopedMemoryCreatePayload(BaseModel):
@@ -697,7 +759,13 @@ def desktop_status() -> dict:
 @app.post("/api/v1/desktop/enable", tags=["desktop"])
 def desktop_enable() -> dict:
     try:
-        return desktop_control.enable()
+        result = desktop_control.enable()
+        core = getattr(app.state, "core", None)
+        if core is not None:
+            # This route is authenticated and is called only by the user's explicit Enable control.
+            core.policy.set_emergency_stop(False)
+        record_audit_event("core_operator_enabled", actor="local_user", outcome="success")
+        return result
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
