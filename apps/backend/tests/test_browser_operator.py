@@ -139,7 +139,7 @@ def test_visual_target_click_requires_exact_unchanged_screenshot(monkeypatch):
     import base64
     import json
     image = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"visual-test").decode("ascii")
-    capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Example - Google Chrome"}
+    capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Example - Google Chrome", "browser_window_id": "1001"}
     analysis = json.dumps({"targets": [{"label": "Continue", "x_percent": 50, "y_percent": 25}]})
     token = browser_operator.register_vision_targets(capture, analysis)
     monkeypatch.setattr(browser_operator, "screenshot", lambda: dict(capture))
@@ -155,7 +155,7 @@ def test_visual_target_click_rejects_changed_screenshot_and_consumes_token(monke
     import json
     image = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"first").decode("ascii")
     changed = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"changed").decode("ascii")
-    capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Chrome"}
+    capture = {"image_base64": image, "width": 1000, "height": 800, "browser_title": "Chrome", "browser_window_id": "1002"}
     token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "Save", "x_percent": 50, "y_percent": 50}]}))
     monkeypatch.setattr(browser_operator, "screenshot", lambda: {**capture, "image_base64": changed})
     actions = []
@@ -171,7 +171,7 @@ def test_visual_target_click_rejects_invalid_target_index(monkeypatch):
     import base64
     import json
     image = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"visual-test").decode("ascii")
-    capture = {"image_base64": image, "width": 100, "height": 100, "browser_title": "Chrome"}
+    capture = {"image_base64": image, "width": 100, "height": 100, "browser_title": "Chrome", "browser_window_id": "1002"}
     token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "OK", "x_percent": 10, "y_percent": 10}]}))
     with pytest.raises(ValueError, match="valid target"):
         browser_operator.click_vision_target(token, 3)
