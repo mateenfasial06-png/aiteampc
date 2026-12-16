@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import threading
 from pathlib import Path
-from tkinter import Tk, filedialog
 from typing import Any
 
 _lock = threading.RLock()
@@ -23,6 +22,7 @@ def select_workspace_dialog() -> dict[str, Any]:
     """Open a native folder picker; the user chooses the only workspace root."""
     if os.name != "nt":
         raise RuntimeError("Workspace selection currently requires Windows.")
+    from tkinter import Tk, filedialog
     root = Tk()
     root.withdraw()
     root.attributes("-topmost", True)
