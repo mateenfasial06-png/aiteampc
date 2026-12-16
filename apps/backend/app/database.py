@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def _utc_now() -> str:
@@ -186,6 +186,25 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 "INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)",
                 (5, _utc_now()),
             )
+        if 6 not in applied:
+            connection.execute("""CREATE TABLE IF NOT EXISTS task_runs (
+                id TEXT PRIMARY KEY, plan_id TEXT NOT NULL UNIQUE REFERENCES agent_plans(id),
+                status TEXT NOT NULL CHECK(status IN ('queued','running','completed','failed','cancelled')),
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, finished_at TEXT
+            )""")
+            connection.execute("""CREATE TABLE IF NOT EXISTS run_steps (
+                id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES task_runs(id) ON DELETE CASCADE,
+                step_index INTEGER NOT NULL CHECK(step_index >= 0), title TEXT NOT NULL,
+                agent_id TEXT NOT NULL, objective TEXT NOT NULL,
+                status TEXT NOT NULL CHECK(status IN ('queued','blocked','running','completed','failed','cancelled')),
+                depends_on_step_id TEXT REFERENCES run_steps(id),
+                attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 3),
+                result TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(run_id, step_index)
+            )""")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_run_steps_queue ON run_steps(status, created_at)")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_task_runs_created ON task_runs(created_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (6, _utc_now()))
         connection.commit()
 
 
