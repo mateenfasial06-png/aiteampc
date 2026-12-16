@@ -205,3 +205,73 @@ def foreground_window() -> dict:
         if isinstance(exc, RuntimeError):
             raise
         raise RuntimeError("Could not read the foreground window title.") from exc
+
+
+def _visible_windows() -> list[dict[str, str]]:
+    if os.name != "nt":
+        raise RuntimeError("Window switching is currently supported on Windows only.")
+    _ensure_active()
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    enum_callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    found: list[dict[str, str]] = []
+
+    def collect(handle, _parameter):
+        if not user32.IsWindowVisible(handle):
+            return True
+        length = min(user32.GetWindowTextLengthW(handle), 512)
+        if length <= 0:
+            return True
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(handle, buffer, length + 1)
+        title = buffer.value.strip()
+        if title:
+            found.append({"id": str(int(handle)), "title": title[:512]})
+        return True
+
+    callback = enum_callback_type(collect)
+    if not user32.EnumWindows(callback, 0):
+        raise RuntimeError("Could not enumerate visible Windows applications.")
+    _ensure_active()
+    return found[:100]
+
+
+def list_windows() -> dict:
+    _require_enabled()
+    return {"windows": _visible_windows()}
+
+
+def focus_window(window_id: str) -> dict:
+    if not window_id.isdigit() or len(window_id) > 20:
+        raise ValueError("Select a valid visible-window ID.")
+    _require_enabled()
+    windows = _visible_windows()
+    selected = next((item for item in windows if item["id"] == window_id), None)
+    if selected is None:
+        raise ValueError("That window is no longer visible. Refresh the window list.")
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wintypes.BOOL
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.SetForegroundWindow.restype = wintypes.BOOL
+    handle = wintypes.HWND(int(window_id))
+    _ensure_active()
+    user32.ShowWindow(handle, 9)  # SW_RESTORE
+    focused = bool(user32.SetForegroundWindow(handle))
+    _ensure_active()
+    if not focused:
+        raise RuntimeError("Windows did not allow the application to become foreground.")
+    message = "Switched to " + selected["title"] + "."
+    _set_last_action(message)
+    return {"ok": True, "title": selected["title"], "last_action": message}
