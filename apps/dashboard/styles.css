@@ -117,3 +117,11 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .workspace-file-preview{min-height:220px;max-height:560px;overflow:auto;margin-top:10px;padding:12px;border:1px solid #263950;border-radius:9px;background:#080e18}
 .workspace-file-preview pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#cbd5e1}
 @media(max-width:900px){.workspace-layout{grid-template-columns:1fr}}
+
+
+/* FALCON plan step list */
+.approval-card ol{margin:12px 0 0;padding-left:20px;display:grid;gap:10px}
+.approval-card li{padding-left:4px;color:var(--text);font-size:12px}
+.approval-card li p{margin:4px 0 0}
+.approval-status.approved{color:var(--green)}
+.approval-status.rejected{color:#e88c8c}
