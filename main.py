@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -35,7 +36,7 @@ def port_in_use(port: int) -> bool:
 
 def setup_environment() -> None:
     if sys.version_info < (3, 11):
-        raise SystemExit("AI Army needs Python 3.10 or newer. Install Python 3.11+ and retry.")
+        raise SystemExit("AI Army needs Python 3.11 or newer. Install Python 3.11+ and retry.")
     if os.environ.get(BOOTSTRAPPED) == "1":
         return
 
@@ -76,6 +77,9 @@ def run_services() -> None:
     env["PYTHONPATH"] = str(ROOT / "apps" / "backend")
     env["AI_ARMY_HOST"] = "127.0.0.1"
     env["AI_ARMY_PORT"] = "8000"
+    session_token = secrets.token_urlsafe(32)
+    env["AI_ARMY_SESSION_TOKEN"] = session_token
+    env.pop("AI_ARMY_TEST_MODE", None)
     backend_log = (LOG_DIR / "backend.log").open("a", encoding="utf-8")
     dashboard_log = (LOG_DIR / "dashboard.log").open("a", encoding="utf-8")
     processes: list[subprocess.Popen] = []
@@ -110,7 +114,7 @@ def run_services() -> None:
             raise RuntimeError("AI Army did not start. Check data/logs/backend.log and dashboard.log.")
 
         say("AI Army is ready. Opening the dashboard.")
-        webbrowser.open(DASHBOARD_URL)
+        webbrowser.open(f"{DASHBOARD_URL}#ai-army-session={session_token}")
         print(f"\nDashboard: {DASHBOARD_URL}")
         print("Keep this terminal open. Press Ctrl+C to stop AI Army.")
         while all(process.poll() is None for process in processes):
