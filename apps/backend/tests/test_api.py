@@ -113,7 +113,7 @@ def test_provider_key_storage_and_chat_routes(monkeypatch):
     monkeypatch.setattr(main_module, 'save_provider_key', lambda provider, slot, key: stored.update({(provider, slot): key}))
     monkeypatch.setattr(main_module, 'provider_status', lambda provider: {'provider': provider, 'configured': 1, 'slots': {'1': True, '2': False, '3': False, '4': False}})
     monkeypatch.setattr(main_module, 'test_provider', lambda provider, model, slot: {'ok': True, 'message': 'test passed'})
-    monkeypatch.setattr(main_module, 'chat_completion', lambda provider, slot, model, message, agent_id: 'Hello from MAXIMUS')
+    monkeypatch.setattr(main_module, 'chat_completion', lambda provider, slot, model, message, agent_id, **kwargs: 'Hello from MAXIMUS')
     with TestClient(app) as client:
         saved = client.put('/api/v1/providers/groq/keys/1', json={'api_key': 'test-key-value-123'})
         status_response = client.get('/api/v1/providers/groq/status')
@@ -189,3 +189,34 @@ def test_pc_scanner_includes_software_catalogue_without_install_paths(monkeypatc
     assert "install_path" not in inventory["items"][0]
     assert report["personal_files_scanned"] is False
     assert report["network_upload"] is False
+
+
+
+def test_skills_catalogue_contains_nine_specialists():
+    with TestClient(app) as client:
+        response = client.get("/api/v1/skills")
+    assert response.status_code == 200
+    skills = response.json()
+    assert len(skills) == 9
+    by_id = {item["id"]: item for item in skills}
+    assert "Source triangulation" in by_id["ares"]["skills"]
+    assert "Software architecture" in by_id["axel"]["skills"]
+    assert "Lead verification" in by_id["hunter"]["skills"]
+
+
+def test_agent_skill_instructions_are_injected_into_chat(monkeypatch):
+    captured = {}
+    def fake_chat(provider, slot, model, message, agent_id, **kwargs):
+        captured.update(kwargs)
+        return "skill-aware response"
+    monkeypatch.setattr(main_module, "chat_completion", fake_chat)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/chat",
+            json={"provider": "groq", "slot": 1, "model": "test-model",
+                  "message": "Research competitors", "agent_id": "ares"},
+        )
+    assert response.status_code == 200
+    assert "Research Analyst" in captured["skill_context"]
+    assert "Source triangulation" in captured["skill_context"]
+    assert response.json()["reply"] == "skill-aware response"
