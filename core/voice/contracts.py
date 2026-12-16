@@ -1,0 +1,16 @@
+"""Provider-neutral speech adapter contracts."""
+from typing import Protocol
+
+
+class SpeechToText(Protocol):
+    def transcribe(self, audio_bytes: bytes, language: str | None = None) -> str: ...
+
+
+class TextToSpeech(Protocol):
+    def speak(self, text: str, voice_id: str | None = None) -> None: ...
+    def stop(self) -> None: ...
+
+
+class AudioDeviceProvider(Protocol):
+    def list_input_devices(self) -> list[dict]: ...
+    def list_output_devices(self) -> list[dict]: ...
