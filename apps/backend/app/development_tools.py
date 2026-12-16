@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+# Deliberately limited to common development editors and IDEs. No arbitrary executable paths.
+COMMANDS = {
+    "code": "Visual Studio Code",
+    "code-insiders": "Visual Studio Code Insiders",
+    "cursor": "Cursor",
+    "windsurf": "Windsurf",
+    "devenv": "Microsoft Visual Studio",
+    "pycharm64": "PyCharm",
+    "idea64": "IntelliJ IDEA",
+    "webstorm64": "WebStorm",
+    "rider64": "JetBrains Rider",
+    "studio64": "Android Studio",
+    "sublime_text": "Sublime Text",
+    "notepad++": "Notepad++",
+    "zed": "Zed",
+}
+
+NAME_HINTS = (
+    "visual studio code", "vs code", "code - insiders", "cursor", "windsurf",
+    "visual studio", "pycharm", "intellij", "webstorm", "rider",
+    "android studio", "sublime text", "notepad++", "zed",
+)
+
+
+def _tool_id(kind: str, path: str) -> str:
+    return hashlib.sha256((kind + "|" + path.casefold()).encode("utf-8")).hexdigest()[:16]
+
+
+def _is_development_name(value: str) -> bool:
+    normalized = value.casefold()
+    return any(hint in normalized for hint in NAME_HINTS)
+
+
+def scan_development_tools() -> dict[str, Any]:
+    """Find known coding editors from PATH and Start Menu shortcuts; read-only."""
+    found: dict[str, dict[str, str]] = {}
+
+    for command, display_name in COMMANDS.items():
+        executable = shutil.which(command)
+        if executable:
+            key = _tool_id("executable", executable)
+            found[key] = {
+                "id": key, "name": display_name, "source": "PATH",
+                "launch_kind": "executable", "launch_target": executable,
+            }
+
+    if os.name == "nt":
+        roots = [
+            Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs",
+            Path(os.environ.get("PROGRAMDATA", "")) / "Microsoft/Windows/Start Menu/Programs",
+        ]
+        for root in roots:
+            if not root.is_dir():
+                continue
+            try:
+                shortcuts = root.rglob("*.lnk")
+                for shortcut in shortcuts:
+                    try:
+                        if not _is_development_name(shortcut.stem):
+                            continue
+                        resolved = str(shortcut.resolve(strict=True))
+                        key = _tool_id("shortcut", resolved)
+                        found[key] = {
+                            "id": key, "name": shortcut.stem[:120], "source": "Start Menu shortcut",
+                            "launch_kind": "shortcut", "launch_target": resolved,
+                        }
+                    except (OSError, RuntimeError):
+                        continue
+            except OSError:
+                continue
+
+    tools = sorted(found.values(), key=lambda item: item["name"].casefold())
+    public_tools = [
+        {key: value for key, value in item.items() if key != "launch_target"}
+        for item in tools
+    ]
+    return {
+        "platform_supported": os.name == "nt",
+        "count": len(public_tools),
+        "tools": public_tools,
+        "scope": "Known development editors found on PATH and in Windows Start Menu shortcuts.",
+        "complete": False,
+        "note": "Portable editors, custom install locations without shortcuts, and unregistered tools may be missed.",
+    }
+
+
+def launch_development_tool(tool_id: str) -> dict[str, str]:
+    """Launch only a known IDE discovered by this scanner; never accepts a caller path."""
+    if os.name != "nt":
+        raise RuntimeError("Development-app launching is currently supported on Windows only.")
+    scan = scan_development_tools()
+    selected = next((item for item in scan["tools"] if item["id"] == tool_id), None)
+    if selected is None:
+        raise ValueError("That editor was not found in the latest development-tools scan.")
+    target = selected["launch_target"]
+    if selected["launch_kind"] == "shortcut":
+        os.startfile(target)  # type: ignore[attr-defined]
+    else:
+        subprocess.Popen([target], shell=False, close_fds=True)
+    return {"launched": selected["name"], "source": selected["source"]}
