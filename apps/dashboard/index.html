@@ -88,6 +88,13 @@
 
       <section class="page" id="view-tasks">
         <div class="page-heading"><p class="eyebrow">COMMAND AND CONTROL</p><h1>Task <em>Manager</em></h1><p class="muted">Create local demo tasks and assign them to an agent profile.</p></div>
+        <section class="panel"><div class="panel-heading"><div><p class="eyebrow">FALCON • COMMAND PLANNING</p><h3>Build an AI execution plan</h3></div><span class="provider-state">DRAFT ONLY</span></div>
+          <p class="muted">FALCON turns your request into a small plan and assigns specialist roles. The plan is saved for review; approval does not run tasks yet.</p>
+          <form id="falconPlanForm"><label for="falconPlanRequest">WHAT SHOULD THE AI ARMY PLAN?</label><textarea id="falconPlanRequest" rows="3" maxlength="4000" placeholder="Describe the outcome you want. Do not include passwords, API keys or OTPs." required></textarea>
+            <div class="provider-controls"><label>Provider<select id="falconPlanProvider"><option value="groq">Groq</option><option value="gemini">Gemini</option></select></label><label>Model<input id="falconPlanModel" value="llama-3.3-70b-versatile" maxlength="100"></label><label>Key slot<select id="falconPlanSlot"><option value="1">Key 1</option><option value="2">Key 2</option><option value="3">Key 3</option><option value="4">Key 4</option></select></label><button class="primary-btn" id="falconPlanSubmit" type="submit">Generate plan</button></div>
+          </form><div id="falconPlanFeedback" class="provider-feedback">Save a Groq or Gemini key in AI Core settings before planning.</div>
+          <div id="falconPlanList" class="approval-list"><div class="empty-state"><strong>No FALCON plans yet</strong><small>Your draft plans will appear here for review.</small></div></div>
+        </section>
         <section class="panel create-task-panel"><form id="taskForm"><label for="taskTitle">TASK TITLE</label><div class="task-form-row"><input id="taskTitle" maxlength="100" placeholder="e.g. Research local AI hosting options" required><select id="taskAgent" aria-label="Assign agent"></select><button class="primary-btn" type="submit">＋ Add task</button></div></form></section>
         <section class="panel"><div class="panel-heading"><div><p class="eyebrow">LOCAL TASK QUEUE</p><h3>All tasks</h3></div><span class="muted small" id="taskTotal">0 tasks</span></div><div id="taskList" class="task-list"></div></section>
       </section>
