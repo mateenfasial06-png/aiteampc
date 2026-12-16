@@ -37,7 +37,7 @@ class PolicyEngine:
             return PermissionDecision(False, reason="Unknown permission profile.")
         if action in set(profile.get("deny", [])):
             return PermissionDecision(False, reason="Action is explicitly denied for this agent.")
-        if action not in set(profile.get("allow", [])) and action not in set(self.policy.get("approval_required", [])):
+        if action not in set(profile.get("allow", [])):
             return PermissionDecision(False, reason="Action is not allowlisted for this agent.")
         protected = action in set(self.policy.get("approval_required", []))
         external = defaults.get("external_actions") == "require_user_approval"
