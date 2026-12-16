@@ -5,7 +5,9 @@ from datetime import datetime, timezone
 import json
 from uuid import uuid4
 
-import os\n\nfrom fastapi import FastAPI, HTTPException, Response, status, Request\nfrom fastapi.responses import JSONResponse
+import os
+
+from fastapi import FastAPI, HTTPException, Response, status, Request\nfrom fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
 from . import desktop_control, development_tools, workspace
@@ -18,7 +20,8 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead\nfrom .session_security import validate_local_session
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead
+from .session_security import validate_local_session
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
