@@ -152,3 +152,34 @@ def test_focus_window_accepts_only_a_currently_listed_window(monkeypatch):
         assert "valid visible-window ID" in str(exc)
     else:
         raise AssertionError("Window handles must be numeric")
+
+
+def test_secure_website_opens_public_https_in_default_browser(monkeypatch):
+    import webbrowser
+    opened = []
+    monkeypatch.setattr(desktop_control, "_require_enabled", lambda: None)
+    monkeypatch.setattr(desktop_control, "_ensure_active", lambda: None)
+    monkeypatch.setattr(webbrowser, "open_new_tab", lambda url: opened.append(url) or True)
+    result = desktop_control.open_secure_website("https://example.com/projects")
+    assert result["ok"] is True
+    assert result["host"] == "example.com"
+    assert opened == ["https://example.com/projects"]
+
+
+def test_secure_website_blocks_insecure_private_and_credential_urls(monkeypatch):
+    monkeypatch.setattr(desktop_control, "_require_enabled", lambda: None)
+    blocked = [
+        "http://example.com",
+        "https://user:pass@example.com",
+        "https://localhost",
+        "https://127.0.0.1",
+        "https://192.168.1.10",
+        "javascript:alert(1)",
+    ]
+    for url in blocked:
+        try:
+            desktop_control.open_secure_website(url)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Unsafe URL was accepted: {url}")
