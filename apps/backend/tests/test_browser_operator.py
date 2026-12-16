@@ -159,6 +159,20 @@ def test_visual_target_click_rejects_changed_screenshot_and_consumes_token(monke
     assert actions == []
 
 
+def test_visual_target_click_rejects_different_browser_window(monkeypatch):
+    import base64
+    import json
+    image = base64.b64encode(bytes.fromhex("89504e470d0a1a0a") + b"same-screen").decode("ascii")
+    capture = {"image_base64": image, "width": 100, "height": 100, "browser_title": "Chrome", "browser_window_id": "1001"}
+    token = browser_operator.register_vision_targets(capture, json.dumps({"targets": [{"label": "Next", "x_percent": 20, "y_percent": 30}]}))
+    monkeypatch.setattr(browser_operator, "screenshot", lambda: {**capture, "browser_window_id": "2002"})
+    actions = []
+    monkeypatch.setattr(browser_operator, "click", lambda *args: actions.append(args))
+    with pytest.raises(RuntimeError, match="screen changed"):
+        browser_operator.click_vision_target(token, 0)
+    assert actions == []
+
+
 def test_visual_target_click_rejects_invalid_target_index(monkeypatch):
     import base64
     import json
