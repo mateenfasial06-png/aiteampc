@@ -1,0 +1,39 @@
+"""Explicit tool registry. Tools are never exposed directly to model prompts."""
+from __future__ import annotations
+from collections.abc import Callable
+from typing import Any
+from core.contracts import ToolRequest, ToolResult
+from core.permissions.policy import PolicyEngine
+
+ToolHandler = Callable[[dict[str, Any]], Any]
+
+
+class ToolRegistry:
+    def __init__(self, policy: PolicyEngine) -> None:
+        self.policy = policy
+        self._handlers: dict[tuple[str, str], tuple[str, ToolHandler]] = {}
+
+    def register(self, tool_name: str, action: str, permission_profile: str, handler: ToolHandler) -> None:
+        key = (tool_name, action)
+        if key in self._handlers:
+            raise ValueError(f"Tool action already registered: {tool_name}.{action}")
+        self._handlers[key] = (permission_profile, handler)
+
+    def describe(self) -> list[dict[str, str]]:
+        return [{"tool": tool, "action": action, "permission_profile": profile}
+                for (tool, action), (profile, _) in sorted(self._handlers.items())]
+
+    def execute(self, request: ToolRequest, *, approved: bool = False) -> ToolResult:
+        key = (request.tool_name, request.action)
+        entry = self._handlers.get(key)
+        if entry is None:
+            return ToolResult(False, request.tool_name, request.action, error="Tool action is not registered.")
+        profile, handler = entry
+        decision = self.policy.evaluate(request.agent_id, profile, request.action, approved=approved)
+        if not decision.allowed:
+            return ToolResult(False, request.tool_name, request.action, error=decision.reason)
+        try:
+            output = handler(request.arguments)
+            return ToolResult(True, request.tool_name, request.action, output=output)
+        except Exception as exc:
+            return ToolResult(False, request.tool_name, request.action, error=f"{type(exc).__name__}: {exc}")
