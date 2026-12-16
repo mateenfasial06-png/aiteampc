@@ -1,0 +1,22 @@
+version: 1
+routing:
+  default_agent: maximus
+  coordinator: falcon
+  max_plan_steps: 8
+  max_handoffs_per_task: 8
+  max_retries_per_step: 1
+  max_concurrent_model_tasks: 1
+  require_plan_review: true
+  require_explicit_run_start: true
+  stop_on_dependency_failure: true
+  persist_task_context: true
+specialists:
+  personal: maximus
+  planning: falcon
+  desktop_and_browser: blaze
+  research: ares
+  finance_analysis: titan
+  software_and_debugging: axel
+  business_and_leads: hunter
+  creative_and_content: nolan
+  system_and_security: orion
