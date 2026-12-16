@@ -408,14 +408,64 @@ $("#browserCaptureButton")?.addEventListener("click",async()=>{
   $("#browserOperatorFeedback").textContent="Captured visible screen: "+r.browser_title;
  }catch(error){$("#browserOperatorFeedback").textContent="Capture failed. Focus a recognized browser window first."}
 });
+let browserVisionState={targets:[],selectedIndex:-1,width:0,height:0};
+function selectBrowserVisionTarget(index){
+ const target=browserVisionState.targets[index];if(!target)return;
+ browserVisionState.selectedIndex=index;
+ document.querySelectorAll(".browser-target-marker,.browser-vision-targets button").forEach((el,i)=>{
+  const marker=el.classList.contains("browser-target-marker");
+  const itemIndex=Number(el.dataset.targetIndex);
+  el.setAttribute("aria-pressed",String(itemIndex===index));
+ });
+ $("#browserClickSelectedTarget").disabled=false;
+ $("#browserSelectedTargetInfo").textContent="Selected: "+target.label+" — "+target.purpose+" | Verify the page has not moved, then approve the click.";
+}
+function renderBrowserVisionTargets(){
+ const overlay=$("#browserTargetOverlay"),list=$("#browserVisionTargets");
+ overlay.replaceChildren();list.replaceChildren();
+ browserVisionState.targets.forEach((target,index)=>{
+  const marker=document.createElement("button");marker.type="button";marker.className="browser-target-marker";
+  marker.textContent=String(index+1);marker.title=target.label+" — "+target.purpose;
+  marker.style.left=target.x_percent+"%";marker.style.top=target.y_percent+"%";
+  marker.dataset.targetIndex=String(index);marker.setAttribute("aria-label","Select target "+target.label);
+  marker.setAttribute("aria-pressed","false");marker.addEventListener("click",()=>selectBrowserVisionTarget(index));overlay.append(marker);
+  const item=document.createElement("button");item.type="button";item.dataset.targetIndex=String(index);
+  item.innerHTML="<strong></strong><small></small>";item.querySelector("strong").textContent=(index+1)+". "+target.label;
+  item.querySelector("small").textContent=target.purpose+" · "+Math.round(target.x_percent)+"%, "+Math.round(target.y_percent)+"%";
+  item.setAttribute("aria-pressed","false");item.addEventListener("click",()=>selectBrowserVisionTarget(index));list.append(item);
+ });
+ if(!browserVisionState.targets.length)list.textContent="No confident visible targets were identified. You can still use manual coordinates.";
+ browserVisionState.selectedIndex=-1;$("#browserClickSelectedTarget").disabled=true;
+ $("#browserSelectedTargetInfo").textContent="Select a marker or target below. Selection does not click it.";
+}
 $("#browserAnalyzeButton")?.addEventListener("click",async()=>{
  const button=$("#browserAnalyzeButton"),output=$("#browserVisionAnalysis"),slot=Number($("#browserVisionSlot").value||1);
  button.disabled=true;output.textContent="Capturing the active browser and asking Gemini to identify visible controls…";
  try{
   const result=await apiRequest("/browser/analyze",{method:"POST",body:JSON.stringify({slot,model:"gemini-2.5-flash",prompt:"Describe the visible page and list clearly visible buttons, links and form fields. Give approximate positions as percentages from top-left. Return only the requested JSON."})});
-  output.textContent=result.analysis+"\n\n"+result.note;
- }catch(error){output.textContent="Visual analysis failed. Check that the desktop operator is enabled, a supported browser is active, and the selected Gemini key slot is configured."}
+  const parsed=JSON.parse(result.analysis);
+  browserVisionState={targets:Array.isArray(parsed.targets)?parsed.targets:[],selectedIndex:-1,width:result.width,height:result.height};
+  $("#browserScreenPreview").src="data:image/png;base64,"+result.image_base64;$("#browserScreenPreview").hidden=false;$("#browserScreenPlaceholder").hidden=true;
+  renderBrowserVisionTargets();
+  output.textContent=parsed.summary+"\n\n"+result.note+"\nScreenshot: "+result.width+" × "+result.height+" px.";
+  $("#browserOperatorFeedback").textContent="Analyzed visible browser: "+result.browser_title;
+ }catch(error){output.textContent="Visual analysis failed or returned invalid data. Check Gemini key, active browser and network connection."}
  finally{button.disabled=false}
+});
+$("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
+ const index=browserVisionState.selectedIndex,target=browserVisionState.targets[index];
+ if(!target||!browserVisionState.width||!browserVisionState.height)return;
+ if(!window.confirm("Approve one click on the visible target '"+target.label+"'? Make sure the browser page has not moved since the screenshot."))return;
+ const x=Math.max(0,Math.min(browserVisionState.width-1,Math.round(target.x_percent*browserVisionState.width/100)));
+ const y=Math.max(0,Math.min(browserVisionState.height-1,Math.round(target.y_percent*browserVisionState.height/100)));
+ const button=$("#browserClickSelectedTarget");button.disabled=true;
+ try{
+  await apiRequest("/browser/click",{method:"POST",body:JSON.stringify({x,y,button:"left",clicks:1})});
+  $("#browserOperatorFeedback").textContent="User-approved click sent to '"+target.label+"' at ("+x+", "+y+").";
+  $("#browserSelectedTargetInfo").textContent="Click sent. Capture and analyze again before choosing another target.";
+  browserVisionState.selectedIndex=-1;
+ }catch(error){$("#browserOperatorFeedback").textContent="Target click blocked. Focus the recognized browser and verify the current page."}
+ finally{button.disabled=browserVisionState.selectedIndex<0}
 });
 $("#browserClickButton")?.addEventListener("click",async()=>{
  const x=Number($("#browserClickX").value),y=Number($("#browserClickY").value);
