@@ -28,6 +28,7 @@ def test_falcon_plan_parses_and_validates_registered_agent_ids(monkeypatch):
         {"title": f"Step {i}", "agent_id": "axel", "objective": "Review"}
         for i in range(9)
     ]}),
+    '{"steps":[{"title":"   ","agent_id":"axel","objective":"Review"}]}',
 ])
 def test_falcon_rejects_malformed_or_unsafe_plan_output(monkeypatch, raw):
     monkeypatch.setattr(orchestration, "chat_completion", lambda *args, **kwargs: raw)
