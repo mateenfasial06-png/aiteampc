@@ -381,6 +381,48 @@ $("#approvalList")?.addEventListener("click",async event=>{
 
 
 // Local AXEL GitHub connector: token stays in OS keyring; API exposes read-only operations only.
+// BLAZE visible browser operator. Every action is a direct, user-triggered control.
+async function refreshBrowserWindows(){
+ const feedback=$("#browserOperatorFeedback"),select=$("#browserWindowSelect");
+ try{
+  const data=await apiRequest("/browser/windows");
+  select.innerHTML='<option value="">Select a browser window…</option>'+data.windows.map(w=>'<option value="'+escapeHtml(w.id)+'">'+escapeHtml(w.title)+'</option>').join("");
+  feedback.textContent=data.count+" visible browser window(s) found. Page contents are not inspected.";
+ }catch(error){feedback.textContent="Could not list browser windows. Enable desktop operator and open a supported browser."}
+}
+$("#refreshBrowserWindows")?.addEventListener("click",refreshBrowserWindows);
+$("#focusBrowserWindow")?.addEventListener("click",async()=>{
+ const id=$("#browserWindowSelect").value;if(!id){$("#browserOperatorFeedback").textContent="Select a browser window first.";return}
+ try{const r=await apiRequest("/browser/focus",{method:"POST",body:JSON.stringify({window_id:id})});$("#browserOperatorFeedback").textContent=r.last_action}
+ catch(error){$("#browserOperatorFeedback").textContent="Could not focus that browser. Refresh the browser list."}
+});
+$("#browserNavigateButton")?.addEventListener("click",async()=>{
+ const url=$("#browserNavigateUrl").value.trim();if(!url){$("#browserOperatorFeedback").textContent="Enter a public HTTPS URL.";return}
+ try{const r=await apiRequest("/browser/navigate",{method:"POST",body:JSON.stringify({url})});$("#browserOperatorFeedback").textContent=r.last_action}
+ catch(error){$("#browserOperatorFeedback").textContent="Navigation blocked. Focus a recognized browser and use a public HTTPS URL."}
+});
+$("#browserCaptureButton")?.addEventListener("click",async()=>{
+ try{
+  const r=await apiRequest("/browser/screenshot",{method:"POST"});
+  $("#browserScreenPreview").src="data:image/png;base64,"+r.image_base64;$("#browserScreenPreview").hidden=false;$("#browserScreenPlaceholder").hidden=true;
+  $("#browserOperatorFeedback").textContent="Captured visible screen: "+r.browser_title;
+ }catch(error){$("#browserOperatorFeedback").textContent="Capture failed. Focus a recognized browser window first."}
+});
+$("#browserClickButton")?.addEventListener("click",async()=>{
+ const x=Number($("#browserClickX").value),y=Number($("#browserClickY").value);
+ try{await apiRequest("/browser/click",{method:"POST",body:JSON.stringify({x,y,button:"left",clicks:1})});$("#browserOperatorFeedback").textContent="Clicked visible browser at ("+x+", "+y+")."}
+ catch(error){$("#browserOperatorFeedback").textContent="Click blocked. Make sure a browser is the active window."}
+});
+$("#browserTypeButton")?.addEventListener("click",async()=>{
+ const text=$("#browserTypeText").value;if(!text){$("#browserOperatorFeedback").textContent="Enter non-sensitive text first.";return}
+ try{await apiRequest("/browser/type",{method:"POST",body:JSON.stringify({text})});$("#browserOperatorFeedback").textContent="Typed text into the focused browser field."}
+ catch(error){$("#browserOperatorFeedback").textContent="Typing blocked. Focus a recognized browser first."}
+});
+$("#browserEnterButton")?.addEventListener("click",async()=>{
+ try{await apiRequest("/browser/press",{method:"POST",body:JSON.stringify({key:"enter"})});$("#browserOperatorFeedback").textContent="Pressed Enter in the active browser."}
+ catch(error){$("#browserOperatorFeedback").textContent="Enter key blocked. Focus a recognized browser first."}
+});
+
 // Full Operator Mode: explicit local enable, direct desktop controls, emergency stop integration.
 async function desktopApi(path,body){
  return apiRequest("/desktop/"+path,{method:"POST",body:body===undefined?undefined:JSON.stringify(body)});
