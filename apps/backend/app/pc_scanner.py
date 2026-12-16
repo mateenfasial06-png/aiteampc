@@ -39,6 +39,15 @@ def _powershell_json(script: str, timeout: int = 8) -> Any:
         return None
 
 
+def _as_inventory_items(value: Any) -> list[dict[str, Any]]:
+    """Normalize CIM singleton/list/null values without trusting unexpected shapes."""
+    if isinstance(value, dict):
+        return [value]
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, dict)]
+    return []
+
+
 def _safe_round(value: Any, digits: int = 1) -> float | None:
     try:
         return round(float(value), digits)
@@ -149,15 +158,9 @@ def scan_pc() -> dict[str, Any]:
             for item in (win.get("Drives") or [])
         ]
 
-    gpu_items = win.get("GPU") or []
-    audio_items = win.get("AudioDevices") or []
-    display_items = win.get("Displays") or []
-    if isinstance(audio_items, dict):
-        audio_items = [audio_items]
-    if isinstance(display_items, dict):
-        display_items = [display_items]
-    if isinstance(gpu_items, dict):
-        gpu_items = [gpu_items]
+    gpu_items = _as_inventory_items(win.get("GPU"))
+    audio_items = _as_inventory_items(win.get("AudioDevices"))
+    display_items = _as_inventory_items(win.get("Displays"))
     gpus = [
         {
             "name": item.get("Name"),
