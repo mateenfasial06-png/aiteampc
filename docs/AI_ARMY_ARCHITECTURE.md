@@ -115,3 +115,21 @@ Run a read-only PC scan before selecting local models or speech engines. Target 
 ## Current implementation caveat
 
 The repository already has a working API/dashboard foundation, local SQLite, provider chat, nine role profiles, FALCON model-only runs, approved workspace edits, restricted terminal execution, Windows desktop controls, visible browser controls and Gemini screenshot suggestions. The shared-core package, configuration domains, tool registry, Windows/browser/file/terminal adapters, short-lived one-use approval tickets and backend lifecycle composition root have now been added. Existing API endpoints are still being migrated to call the shared registry consistently; voice engines, full scheduler execution, complete first-run wizard and native packaging remain unfinished. This architecture is not a release-completion claim.
+
+
+## Approved specification set (2026-12-16)
+
+The user has approved the architecture with **all skill departments**, **research + paper trading**, **local-first memory**, and **no corrections**. This freezes the target design, not implementation status.
+
+Read the detailed specifications in this order:
+1. [Approved Master Specification](APPROVED_MASTER_SPECIFICATION.md) — canonical product contract and system diagram.
+2. [Full Skill Catalogue](FULL_SKILL_CATALOG.md) — complete department and individual-skill inventory.
+3. [Memory Specification](MEMORY_SPECIFICATION.md) — eight memory categories, five access scopes, schema, retention and privacy.
+4. [Agent Permissions](AGENT_PERMISSIONS.md) — authority, risk classes, approvals and prohibited actions.
+5. [Model Strategy](MODEL_STRATEGY.md) — Groq/Gemini/local routing and resource policy.
+6. [Agent and Skill File Map](AGENT_AND_SKILL_FILE_MAP.md) — ownership and repository mapping.
+7. [Implementation Roadmap](IMPLEMENTATION_ROADMAP.md) — phased development and release gates.
+
+**Approved decisions:** all major skill departments; TITAN research + paper trading only; local-first SQLite memory; one shared resource-aware runtime; Groq preferred hosted primary and Gemini secondary; local model only after actual hardware scan. The eight memory categories are classified within five access scopes; they are not eight separate permission scopes.
+
+No implementation work is represented as completed by these documents. Before coding, reconcile every planned file against the current repository and reuse existing backend/core modules instead of duplicating them.
