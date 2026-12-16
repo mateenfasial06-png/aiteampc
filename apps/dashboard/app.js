@@ -134,6 +134,8 @@ document.addEventListener("click",async e=>{
   }catch{showToast("Could not update task. Check the local API.");renderTasks()}
   return;
  }
+ const enqueue=e.target.closest("[data-plan-enqueue]");if(enqueue){enqueue.disabled=true;try{await apiRequest("/plans/"+encodeURIComponent(enqueue.dataset.planEnqueue)+"/enqueue",{method:"POST"});showToast("Approved plan added to the task queue. Nothing has executed.");await loadAgentPlans()}catch(error){showToast("Could not queue plan. It may already have a run or needs approval.")}return}
+ const cancelRun=e.target.closest("[data-run-cancel]");if(cancelRun){cancelRun.disabled=true;try{await apiRequest("/runs/"+encodeURIComponent(cancelRun.dataset.runCancel)+"/cancel",{method:"POST"});showToast("Queued run cancelled.");await loadAgentRuns()}catch(error){showToast("Could not cancel this run.")}return}
  const planDecision=e.target.closest("[data-plan-decision]");
  if(planDecision){
   const id=planDecision.dataset.planId,decision=planDecision.dataset.planDecision;
@@ -157,14 +159,23 @@ function renderAgentPlans(plans){
  if(!plans.length){root.innerHTML='<div class="empty-state"><strong>No FALCON plans yet</strong><small>Describe an outcome above to generate a draft plan.</small></div>';return}
  root.innerHTML=plans.map(plan=>{
   const steps=plan.plan.map((step,index)=>'<li><strong>'+escapeHtml(step.title)+'</strong> <span class="approval-agent">'+escapeHtml(step.agent_id.toUpperCase())+'</span><p class="approval-tool">'+escapeHtml(step.objective)+'</p></li>').join("");
-  const actions=plan.status==="pending"?'<div class="approval-actions"><button class="small-btn" data-plan-decision="approved" data-plan-id="'+escapeHtml(plan.id)+'">Approve plan</button><button class="small-btn" data-plan-decision="rejected" data-plan-id="'+escapeHtml(plan.id)+'">Reject</button></div>':"";
+  const actions=plan.status==="pending"?'<div class="approval-actions"><button class="small-btn" data-plan-decision="approved" data-plan-id="'+escapeHtml(plan.id)+'">Approve plan</button><button class="small-btn" data-plan-decision="rejected" data-plan-id="'+escapeHtml(plan.id)+'">Reject</button></div>':(plan.status==="approved"?'<div class="approval-actions"><button class="small-btn" data-plan-enqueue="'+escapeHtml(plan.id)+'">Queue approved plan</button></div>':"");
   return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">FALCON • '+escapeHtml(plan.provider.toUpperCase())+'</span><span class="approval-status '+escapeHtml(plan.status)+'">'+escapeHtml(plan.status.toUpperCase())+'</span></div><h4>'+escapeHtml(plan.request)+'</h4><p class="approval-tool">'+escapeHtml(plan.model)+' • '+plan.plan.length+' planned steps</p><ol>'+steps+'</ol>'+actions+(plan.status==="approved"?'<p class="security-footnote">Plan approved for review only. No tasks or PC actions have been executed.</p>':"")+'</article>';
  }).join("");
 }
 async function loadAgentPlans(){
  const feedback=$("#falconPlanFeedback");if(!apiAvailable){if(feedback)feedback.textContent="Connect the local PC backend to use FALCON planning.";return}
- try{const plans=await apiRequest("/plans");renderAgentPlans(plans)}
+ try{const plans=await apiRequest("/plans");renderAgentPlans(plans);await loadAgentRuns()}
  catch(error){if(feedback)feedback.textContent="Could not load saved plans. Check the local backend."}
+}
+function renderAgentRuns(runs){
+ const root=$("#falconRunList");if(!root)return;
+ if(!runs.length){root.innerHTML='<div class="empty-state"><strong>No queued runs</strong><small>Queue an approved plan to create its dependency chain.</small></div>';return}
+ root.innerHTML=runs.map(run=>'<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">RUN • '+escapeHtml(run.id.slice(0,8))+'</span><span class="approval-status '+escapeHtml(run.status)+'">'+escapeHtml(run.status.toUpperCase())+'</span></div><ol>'+run.steps.map(step=>'<li><strong>'+escapeHtml(step.title)+'</strong> <span class="approval-agent">'+escapeHtml(step.agent_id.toUpperCase())+'</span><p class="approval-tool">'+escapeHtml(step.status.toUpperCase())+(step.depends_on_step_id?' • waits for previous step':' • first step')+'</p></li>').join('')+'</ol>'+(run.status==="queued"?'<div class="approval-actions"><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel queued run</button></div>':'')+'<p class="security-footnote">Queued only. No agent worker or PC action has started.</p></article>').join("");
+}
+async function loadAgentRuns(){
+ try{const runs=await apiRequest("/runs");renderAgentRuns(runs)}
+ catch(error){const root=$("#falconRunList");if(root)root.textContent="Could not load queued runs."}
 }
 $("#falconPlanProvider")?.addEventListener("change",()=>{
  const provider=$("#falconPlanProvider").value;
