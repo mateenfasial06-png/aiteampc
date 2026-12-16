@@ -228,7 +228,7 @@ This section records implementation progress without changing the product requir
 
 **Universal coding workflow:** IDE discovery checks PATH, common Windows install roots and Start Menu shortcuts. The selected workspace can be passed to supported editors. Portable/custom installs and editor-specific behavior still require validation on the target PC.
 
-**Verification:** The latest completed passing CI run at this snapshot is Run #280: 81 Windows backend tests passed, Python launcher compile and dependency installation passed. Dashboard JavaScript syntax also passed in Run #284. Verified coverage includes MAXIMUS multi-turn conversation history, FALCON draft planning, safe browser opening and visible-window app switching. The backend code has not changed since Run #280. CI does not replace a real Windows PC test.
+**Verification:** The latest completed passing CI run at this snapshot is Run #284: 81 Windows backend tests passed, dashboard JavaScript syntax passed, and the Python launcher compile and dependency installation checks passed. Verified coverage includes MAXIMUS multi-turn conversation history, FALCON draft planning, safe browser opening and visible-window app switching. CI does not replace a real Windows PC test.
 
 **Not yet complete:** MAXIMUS voice and task intake, FALCON task execution/queue/retries, independent agent workers, central permission enforcement for every tool, visual browser reasoning and interaction (only user-initiated public HTTPS URL opening is implemented), voice, scheduler, first-run wizard, native desktop shell, installer, full backup/recovery and real-device validation. Agent cards remain role profiles, not nine autonomous workers.
 
