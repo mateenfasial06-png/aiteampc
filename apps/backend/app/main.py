@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Response, status, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from .providers import provider_status, save_provider_key, test_provider, chat_completion
-from . import desktop_control, development_tools, workspace, file_editor
+from . import desktop_control, development_tools, workspace, file_editor, terminal_runner
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agents import get_agents, get_agent_ids
@@ -210,6 +210,7 @@ def run_pc_scan() -> dict:
 @app.post("/api/v1/system/emergency-stop", tags=["system"])
 def emergency_stop() -> dict[str, bool | str]:
     desktop_control.disable()
+    terminal_runner.cancel_all()
     state = activate_emergency_stop()
     record_audit_event("emergency_stop_activated", actor="local_user", outcome="success")
     return {"message": "Emergency stop activated.", **state}
@@ -251,6 +252,12 @@ class WorkspaceEditPayload(BaseModel):
     content: str = Field(max_length=200000)
 
 class WorkspaceChangeDecisionPayload(BaseModel):
+    decision: str = Field(pattern="^(approved|rejected)$")
+
+class TerminalCommandProposalPayload(BaseModel):
+    command_id: str = Field(min_length=1, max_length=40)
+
+class TerminalCommandDecisionPayload(BaseModel):
     decision: str = Field(pattern="^(approved|rejected)$")
 
 @app.get("/api/v1/workspace", tags=["workspace"])
@@ -342,6 +349,56 @@ def propose_workspace_restore(change_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/terminal/commands", tags=["terminal"])
+def list_terminal_commands() -> list[dict]:
+    return terminal_runner.list_commands()
+
+
+@app.post("/api/v1/terminal/propose", tags=["terminal"])
+def propose_terminal_command(payload: TerminalCommandProposalPayload) -> dict:
+    try:
+        return terminal_runner.propose_command(payload.command_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/terminal/commands/{command_id}/decision", tags=["terminal"])
+def decide_terminal_command(command_id: str, payload: TerminalCommandDecisionPayload) -> dict:
+    try:
+        result = terminal_runner.decide_command(command_id, payload.decision)
+        record_audit_event("terminal_command_decided", actor="local_user", target=command_id,
+                           outcome="success", metadata={"decision": payload.decision})
+        return result
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/terminal/commands/{command_id}/run", tags=["terminal"])
+def run_terminal_command(command_id: str) -> dict:
+    try:
+        result = terminal_runner.run_command(command_id)
+        record_audit_event("terminal_command_finished", actor="local_user", target=command_id,
+                           outcome="success" if result["status"] == "completed" else "failure",
+                           metadata={"status": result["status"], "exit_code": result["exit_code"]})
+        return result
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Could not run the approved command.") from exc
+
+
+@app.post("/api/v1/terminal/cancel", tags=["terminal"])
+def cancel_terminal_commands() -> dict:
+    terminal_runner.cancel_all()
+    return {"cancelled": True}
 
 
 @app.get("/api/v1/development-tools", tags=["development"])
