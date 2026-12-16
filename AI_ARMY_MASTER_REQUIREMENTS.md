@@ -132,47 +132,29 @@ Provide:
 
 Never claim quality or performance improvements without measured test results. Self-repair must not bypass approval boundaries or make risky system/security changes.
 
-## 12. Suggested repository structure
+## 12. Final repository structure
 
-```text
-aiteampc/
-├── README.md
-├── AI_ARMY_MASTER_REQUIREMENTS.md
-├── config/
-│   ├── master_config.example.yaml
-│   ├── agent_registry.yaml
-│   ├── permissions.yaml
-│   ├── task_router.yaml
-│   └── scheduler.yaml
-├── apps/
-│   └── dashboard/
-├── agents/
-│   ├── maximus/
-│   ├── falcon/
-│   ├── blaze/
-│   ├── ares/
-│   ├── titan/
-│   ├── axel/
-│   ├── hunter/
-│   ├── nolan/
-│   └── orion/
-├── core/
-│   ├── orchestration/
-│   ├── memory/
-│   ├── task_queue/
-│   ├── approvals/
-│   └── monitoring/
-├── integrations/
-├── projects/
-├── knowledge/
-├── tests/
-├── scripts/
-├── docs/
-├── .gitignore
-└── .env.example
-```
+The canonical folder map is maintained in [AI Army Architecture](docs/AI_ARMY_ARCHITECTURE.md). The repository is organized around these boundaries:
 
-Never commit real secrets. Keep credentials out of tracked configuration files; commit placeholders only.
+- `main.py`: one-command Windows bootstrap and launcher.
+- `config/`: agent registry, permissions, task routing, tool capability catalogue, runtime and scheduler defaults.
+- `agents/`: nine specialist identity/workspace descriptions.
+- `core/`: shared runtime, orchestration, agent catalogue, permissions, tool registry, memory scopes, events, knowledge, scheduler, monitoring, recovery, voice and project context.
+- `apps/backend/app/`: authenticated local API, SQLite persistence and Windows/browser/provider adapters. It remains compatible while services migrate into `core/`.
+- `apps/dashboard/`: MAXIMUS home, agent workspace, task/approval/project/system panels and voice controls.
+- `skills/`: bounded reusable skills loaded for specialist roles.
+- `data/`, `memory/local/`, `logs/`, `backups/`: generated local-only state; never commit personal data or secrets.
+- `scripts/`: setup, diagnostics and maintenance.
+- `docs/`: product blueprint, architecture, safety, setup and operator documentation.
+- Existing backend tests remain under `apps/backend/tests/`; consolidate and run them after the feature-complete build.
+
+No external app API connector layer is required or permitted in this product direction. Website interactions use the user's visible signed-in browser session.
+
+## 12A. Core execution contract
+
+All model-generated actions are proposals, never direct OS commands. A request must pass the registered tool/action catalogue, the requesting agent's allowlist, global Emergency Stop, argument validation, workspace/browser context validation, and explicit user approval when required. Only then may a platform adapter execute it. Results are bounded, persisted and audited. Unknown actions fail closed.
+
+The nine agent profiles share one resource-aware runtime; do not launch nine heavyweight models. Local model/runtime selection waits for a real hardware scan. External messages, public publishing, form submission, purchases, account/security changes, software installation and financial operations require separate explicit approval. Password, OTP, cookie and private-key extraction and security-prompt bypass are always denied.
 
 ## 13. Implementation phases
 
