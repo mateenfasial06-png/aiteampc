@@ -123,3 +123,32 @@ def test_emergency_stop_cancels_long_typing_at_next_chunk(monkeypatch):
 
     assert len(writes) == 1
     assert desktop_control.status()["enabled"] is False
+
+
+def test_window_list_requires_enabled_operator(monkeypatch):
+    monkeypatch.setattr(desktop_control, "_require_enabled",
+                        lambda: (_ for _ in ()).throw(RuntimeError("Operator disabled")))
+    try:
+        desktop_control.list_windows()
+    except RuntimeError as exc:
+        assert "disabled" in str(exc)
+    else:
+        raise AssertionError("Window listing must require the enabled operator")
+
+
+def test_focus_window_accepts_only_a_currently_listed_window(monkeypatch):
+    monkeypatch.setattr(desktop_control, "_require_enabled", lambda: None)
+    monkeypatch.setattr(desktop_control, "_visible_windows",
+                        lambda: [{"id": "1234", "title": "Project Editor"}])
+    try:
+        desktop_control.focus_window("9999")
+    except ValueError as exc:
+        assert "no longer visible" in str(exc)
+    else:
+        raise AssertionError("A stale or unlisted window handle must not be focused")
+    try:
+        desktop_control.focus_window("not-a-window")
+    except ValueError as exc:
+        assert "valid visible-window ID" in str(exc)
+    else:
+        raise AssertionError("Window handles must be numeric")
