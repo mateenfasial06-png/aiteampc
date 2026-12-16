@@ -559,3 +559,68 @@ def test_falcon_worker_retries_provider_once_and_saves_attempt_count(monkeypatch
     assert result["steps"][0]["attempts"] == 2
     assert result["steps"][0]["result"] == "Recovered result after one retry."
     assert len(calls) == 2
+
+
+
+def test_falcon_failed_step_cancels_dependants_and_never_calls_them(monkeypatch):
+    calls = []
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Inspect", "agent_id": "axel", "objective": "Inspect the supplied project."},
+        {"title": "Summarize", "agent_id": "maximus", "objective": "Summarize the inspection."},
+    ])
+
+    def failing_agent(provider, slot, model, message, agent_id, **kwargs):
+        calls.append(agent_id)
+        raise RuntimeError("provider unavailable")
+
+    monkeypatch.setattr(run_engine, "chat_completion", failing_agent)
+    with TestClient(app) as client:
+        plan = client.post("/api/v1/plans", json={
+            "request": "Inspect a project safely.", "provider": "groq", "slot": 1, "model": "test-model"
+        }).json()
+        client.post(f"/api/v1/plans/{plan['id']}/decision", json={"decision": "approved"})
+        run = client.post(f"/api/v1/plans/{plan['id']}/enqueue").json()
+        started = client.post(f"/api/v1/runs/{run['id']}/start")
+        assert started.status_code == 200
+
+        deadline = time.monotonic() + 3
+        result = client.get("/api/v1/runs").json()[0]
+        while result["status"] == "running" and time.monotonic() < deadline:
+            time.sleep(0.01)
+            result = client.get("/api/v1/runs").json()[0]
+
+    assert result["status"] == "failed"
+    assert [step["status"] for step in result["steps"]] == ["failed", "cancelled"]
+    assert result["steps"][0]["attempts"] == 2
+    assert calls == ["axel", "axel"]
+
+
+def test_falcon_restart_recovery_fails_running_run_and_cancels_remaining_steps(monkeypatch):
+    monkeypatch.setattr(main_module, "generate_plan", lambda *args: [
+        {"title": "Inspect", "agent_id": "axel", "objective": "Inspect the supplied project."},
+        {"title": "Summarize", "agent_id": "maximus", "objective": "Summarize the inspection."},
+    ])
+    with TestClient(app) as client:
+        plan = client.post("/api/v1/plans", json={
+            "request": "Inspect a project safely.", "provider": "groq", "slot": 1, "model": "test-model"
+        }).json()
+        client.post(f"/api/v1/plans/{plan['id']}/decision", json={"decision": "approved"})
+        run = client.post(f"/api/v1/plans/{plan['id']}/enqueue").json()
+
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE task_runs SET status='running', started_at=?, updated_at=? WHERE id=?",
+                ("2026-12-16T00:00:00+00:00", "2026-12-16T00:00:00+00:00", run["id"]),
+            )
+            connection.execute(
+                "UPDATE run_steps SET status='running' WHERE run_id=? AND step_index=0",
+                (run["id"],),
+            )
+
+        assert run_engine.recover_interrupted_runs() >= 1
+        recovered = client.get("/api/v1/runs").json()[0]
+
+    assert recovered["id"] == run["id"]
+    assert recovered["status"] == "failed"
+    assert [step["status"] for step in recovered["steps"]] == ["failed", "cancelled"]
+    assert "Backend restarted" in recovered["steps"][0]["error"]
