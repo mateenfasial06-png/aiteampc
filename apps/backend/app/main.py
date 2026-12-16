@@ -244,6 +244,9 @@ class DesktopScrollPayload(BaseModel):
 class DesktopWindowFocusPayload(BaseModel):
     window_id: str = Field(min_length=1, max_length=20, pattern="^[0-9]+$")
 
+class DesktopOpenWebsitePayload(BaseModel):
+    url: str = Field(min_length=8, max_length=2048)
+
 class DevelopmentToolLaunchPayload(BaseModel):
     tool_id: str = Field(min_length=16, max_length=16, pattern="^[a-f0-9]{16}$")
 
@@ -444,6 +447,19 @@ def desktop_enable() -> dict:
 @app.post("/api/v1/desktop/disable", tags=["desktop"])
 def desktop_disable() -> dict:
     return desktop_control.disable()
+
+
+@app.post("/api/v1/desktop/open-website", tags=["desktop"])
+def desktop_open_website(payload: DesktopOpenWebsitePayload) -> dict:
+    try:
+        result = desktop_control.open_secure_website(payload.url)
+        record_audit_event("desktop_website_opened", actor="local_user", target=result["host"],
+                           outcome="success")
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/desktop/windows", tags=["desktop"])
