@@ -225,3 +225,57 @@ def test_agent_skill_instructions_are_injected_into_chat(monkeypatch):
     assert "Research Analyst" in captured["skill_context"]
     assert "Source triangulation" in captured["skill_context"]
     assert response.json()["reply"] == "skill-aware response"
+
+
+def test_tool_catalogue_and_approval_queue_are_fail_closed():
+    with TestClient(app) as client:
+        catalogue = client.get("/api/v1/tools/catalogue")
+        assert catalogue.status_code == 200
+        entries = {item["id"]: item for item in catalogue.json()}
+        assert entries["ares_web_research"]["status"] == "not_connected"
+        assert entries["blaze_pc_scan"]["status"] == "available_read_only"
+
+        invalid = client.post("/api/v1/approvals", json={
+            "agent_id": "blaze", "tool_name": "arbitrary_shell_command",
+            "summary": "Run an unregistered command", "details": {},
+        })
+        assert invalid.status_code == 422
+
+        proposal = client.post("/api/v1/approvals", json={
+            "agent_id": "axel", "tool_name": "axel_code_change",
+            "summary": "Prepare a reviewed patch", "details": {"path": "src/example.py"},
+        })
+        assert proposal.status_code == 201
+        item = proposal.json()
+        assert item["status"] == "pending"
+
+        pending = client.get("/api/v1/approvals?status_filter=pending")
+        assert any(x["id"] == item["id"] for x in pending.json())
+
+        approved = client.post(
+            f"/api/v1/approvals/{item['id']}/decision",
+            json={"decision": "approved"},
+        )
+        assert approved.status_code == 200
+        assert approved.json()["status"] == "approved"
+
+        duplicate = client.post(
+            f"/api/v1/approvals/{item['id']}/decision",
+            json={"decision": "rejected"},
+        )
+        assert duplicate.status_code == 409
+
+
+def test_approval_decision_does_not_claim_tool_execution():
+    with TestClient(app) as client:
+        proposal = client.post("/api/v1/approvals", json={
+            "agent_id": "ares", "tool_name": "ares_web_research",
+            "summary": "Research a public topic", "details": {},
+        }).json()
+        decision = client.post(
+            f"/api/v1/approvals/{proposal['id']}/decision",
+            json={"decision": "approved"},
+        )
+    assert decision.status_code == 200
+    assert decision.json()["status"] == "approved"
+    assert "executed" not in decision.json()
