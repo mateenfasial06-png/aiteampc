@@ -278,6 +278,7 @@ TOOL_CATALOGUE = [
     {"id": "axel_code_change", "name": "Code change proposal", "agent_id": "axel", "description": "Prepare a reviewed patch proposal; does not commit changes.", "status": "not_connected"},
     {"id": "axel_test_runner", "name": "Local test runner", "agent_id": "axel", "description": "Run project tests in the user's local workspace.", "status": "not_connected"},
     {"id": "blaze_pc_scan", "name": "Read-only PC inventory", "agent_id": "blaze", "description": "Use the separately available user-triggered PC scanner.", "status": "available_read_only"},
+    {"id": "blaze_desktop_control", "name": "Keyboard, mouse and screen control", "agent_id": "blaze", "description": "Opt-in local Windows desktop control; disabled until owner enables it.", "status": "available_opt_in"},
     {"id": "blaze_workspace_files", "name": "Approved workspace files", "agent_id": "blaze", "description": "Read or organize only folders explicitly approved by the user.", "status": "not_connected"},
     {"id": "blaze_browser", "name": "Browser navigation", "agent_id": "blaze", "description": "Navigate websites with explicit permission and action logging.", "status": "not_connected"},
 ]
@@ -287,6 +288,10 @@ ALLOWED_TOOL_IDS = {item["id"] for item in TOOL_CATALOGUE}
 @app.get("/api/v1/tools/catalogue", tags=["tools"])
 def tool_catalogue() -> list[dict]:
     items = [dict(item) for item in TOOL_CATALOGUE]
+    desktop_state = desktop_control.status()
+    for item in items:
+        if item["id"] == "blaze_desktop_control":
+            item["status"] = "enabled" if desktop_state["enabled"] else "available_opt_in"
     if github_client.token_configured():
         for item in items:
             if item["id"] == "axel_github_read":
