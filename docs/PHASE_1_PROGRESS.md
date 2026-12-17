@@ -196,3 +196,12 @@
 - The registered handler owns the fresh recognized-browser capture, Gemini-only image analysis, and one-use vision-target registration. The API route now dispatches the action and records the audit event; it no longer calls those adapters directly.
 - Existing PNG/base64/prompt/size validation and screenshot-bound, single-use visual-target click safeguards are preserved. Analysis remains suggestion-only and cannot perform a browser action.
 - Static verification only. Automated tests, runtime YAML parsing, FastAPI route-table verification, external provider execution and Windows browser verification remain pending.
+
+
+## 19. Legacy memory API and chat-context hardening (completed increment)
+
+- Replaced the legacy `/api/v1/memories` read path with scope-filtered `MemoryStore.list_for_agent`.
+- Legacy create/update/delete endpoints remain for compatibility but are deprecated and now route through the registered scoped-memory owner actions. Legacy `agent_id=all` maps to team_shared; a named agent maps to that agent's private scope.
+- Chat context no longer reads the legacy unscoped `memories` table. It now uses `MemoryStore.list_for_agent`, preventing older global-memory records from bypassing the approved five-scope visibility model.
+- Existing old-table rows are not automatically migrated or deleted. They remain in the legacy table and are no longer injected into agent prompts through chat.
+- Static source inspection only. Automated tests, YAML parsing, FastAPI runtime route-table verification and Windows PC testing remain pending.
