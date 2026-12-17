@@ -51,10 +51,13 @@ def load_skill_packages() -> dict[str, dict[str, Any]]:
         for field in ("name", "version", "department", "purpose", "instructions", "last_reviewed"):
             if not isinstance(item[field], str) or not item[field].strip() or len(item[field]) > 5000:
                 raise RuntimeError(f"Skill package field {field} is invalid: {skill_id}")
-        for field in ("workflow", "quality_checks", "supported_tasks", "exclusions", "deliverables",
-                      "prerequisites", "required_tools", "external_sources", "permission_requirements", "references"):
+        for field in ("workflow", "quality_checks", "supported_tasks", "exclusions",
+                      "deliverables", "permission_requirements", "references"):
             if not isinstance(item[field], list) or not item[field]:
                 raise RuntimeError(f"Skill package field {field} must be a non-empty list.")
+        for field in ("prerequisites", "required_tools", "external_sources"):
+            if not isinstance(item[field], list):
+                raise RuntimeError(f"Skill package field {field} must be a list.")
         for field in ("input_schema", "output_schema"):
             if not isinstance(item[field], dict) or item[field].get("type") != "object":
                 raise RuntimeError(f"Skill package field {field} must declare an object schema: {skill_id}")
