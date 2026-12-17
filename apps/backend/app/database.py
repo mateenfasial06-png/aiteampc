@@ -375,6 +375,31 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
         connection.commit()
 
 
+def _redact_audit_value(value):
+    sensitive = ("api_key", "password", "secret", "token", "otp", "cookie", "private_key", "authorization")
+    if isinstance(value, dict):
+        return {
+            str(key): ("[REDACTED]" if any(term in str(key).casefold() for term in sensitive)
+                       else _redact_audit_value(item))
+            for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_redact_audit_value(item) for item in value[:100]]
+    if isinstance(value, str):
+        import re
+        cleaned = value[:2000]
+        patterns = (
+            r"(?i)(api[_ -]?key|password|secret|access[_ -]?token|refresh[_ -]?token|otp)\s*[:=]\s*[^\s,;]+",
+            r"(?i)bearer\s+[A-Za-z0-9._~+/-]+=*",
+        )
+        for pattern in patterns:
+            cleaned = re.sub(pattern, lambda match: match.group(1) + "=[REDACTED]" if match.lastindex else "Bearer [REDACTED]", cleaned)
+        return cleaned
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    return str(value)[:500]
+
+
 def record_audit_event(
     event_type: str,
     *,
@@ -389,7 +414,7 @@ def record_audit_event(
         raise ValueError("event_type must contain 1-80 characters.")
     if outcome not in {"success", "denied", "failure"}:
         raise ValueError("Invalid audit outcome.")
-    safe_metadata = metadata or {}
+    safe_metadata = _redact_audit_value(metadata or {})
     encoded = json.dumps(safe_metadata, ensure_ascii=False, separators=(",", ":"))
     if len(encoded) > 4000:
         raise ValueError("Audit metadata exceeds 4000 characters.")
