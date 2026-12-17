@@ -449,6 +449,14 @@ def delete_knowledge(record_id: str) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@app.get("/api/v1/voice/voices", tags=["voice"])
+def list_voice_options() -> dict:
+    try:
+        return execute_owner_tool("voice", "list_voices", {})
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/voice/transcribe", tags=["voice"])
 def transcribe_voice(payload: VoiceTranscribePayload) -> dict:
     """Transcribe a user-recorded push-to-talk WAV clip; audio is not retained."""
