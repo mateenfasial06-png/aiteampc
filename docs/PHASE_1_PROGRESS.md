@@ -405,3 +405,10 @@
 - The review contract records complete/partial/blocked verdict, summary, completed step references, gaps, quality-check observations and recommendations. Invalid or failed reviews are explicitly marked failed with a safe diagnostic; the specialist run remains completed but does not claim a successful review.
 - Run detail/list APIs now expose review status and structured review. Audit events record only review status/verdict metadata, not full model output.
 - Final review is skipped if a run is cancelled or a specialist/handoff has not completed. Consolidated tests remain deferred until implementation completion, as requested.
+
+
+## 42. Skill catalogue specialization
+
+- Reworked all 213 declarative skill packages across all 12 departments from repeated department-wide templates into skill-name-specific purposes, workflows, instructions, quality checks and deliverables.
+- Bumped the built-in package content version to 1.1.0. Ownership, enabled/disabled overrides, memory-scope declarations, permission boundaries, object input/output schemas and non-executable policy are preserved.
+- Packages remain declarative guidance. They do not grant tools or execute arbitrary code; specialist work still flows through the approved model/runtime and central owner/tool policy.
