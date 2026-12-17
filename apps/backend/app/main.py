@@ -1153,6 +1153,29 @@ def decide_agent_tool_request(request_id: str, payload: AgentToolRequestDecision
     record_audit_event("agent_tool_request_decided", actor="local_user", target=request_id,
                        outcome="success", metadata={"decision": payload.decision,
                        "tool": updated["tool_name"], "action": updated["action"]})
+    if payload.decision == "rejected" and updated["source_step_id"]:
+        with get_connection() as connection:
+            step = connection.execute(
+                "SELECT id, agent_id, tool_results_json FROM run_steps WHERE id=?",
+                (updated["source_step_id"],),
+            ).fetchone()
+            if step and step["agent_id"] == updated["agent_id"]:
+                try:
+                    returned = json.loads(step["tool_results_json"] or "[]")
+                except (TypeError, ValueError):
+                    returned = []
+                if not isinstance(returned, list):
+                    returned = []
+                returned.append({
+                    "request_id": updated["id"], "tool": updated["tool_name"],
+                    "action": updated["action"], "execution_status": "rejected",
+                    "result": {"ok": False, "error": "Rejected by owner."},
+                    "returned_at": now_iso(),
+                })
+                connection.execute(
+                    "UPDATE run_steps SET tool_results_json=?, updated_at=? WHERE id=?",
+                    (json.dumps(returned[-20:], ensure_ascii=False, default=str), now_iso(), step["id"]),
+                )
     _refresh_run_handoff(updated["source_step_id"])
     return {"id": updated["id"], "agent_id": updated["agent_id"], "tool_name": updated["tool_name"],
             "action": updated["action"], "summary": updated["summary"],
