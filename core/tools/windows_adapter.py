@@ -183,7 +183,7 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     add("knowledge", "update", "system_security", lambda a: KnowledgeStore().update(
         str(a["record_id"]), title=str(a["title"]), content=str(a["content"]),
         source_uri=str(a.get("source_uri", "")), source_type=str(a.get("source_type", "user")),
-        tags=a.get("tags", []),
+        tags=a.get("tags", []), expected_version=a.get("expected_version"),
     ))
     add("knowledge", "archive", "system_security", lambda a: KnowledgeStore().archive(str(a["record_id"])))
     add("knowledge", "delete", "system_security", lambda a: (KnowledgeStore().delete(str(a["record_id"])) or {"deleted": True}))
