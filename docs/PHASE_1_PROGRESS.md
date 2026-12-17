@@ -378,3 +378,5 @@
 - The ledger uses decimal arithmetic, one base currency per portfolio, no FX conversion, no short selling, no margin/leverage, no derivatives and no exchange/brokerage connections.
 - Buys require sufficient simulated cash; sells cannot exceed the available long position. Portfolio, trade and position responses are explicitly marked `simulation_only`.
 - Market prices are user-entered for trades; live market data and mark-to-market valuation are not connected. No real money or live orders can be placed through this module.
+
+- Scheduler polling exceptions are now recorded as bounded audit events (error type only) instead of being silently swallowed; repeated identical failures are de-duplicated until a successful poll occurs.
