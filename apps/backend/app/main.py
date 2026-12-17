@@ -256,11 +256,19 @@ def core_status() -> dict:
 
 
 @app.get("/api/v1/memory/scoped", tags=["memory"])
-def list_scoped_memory(agent_id: str = "user", limit: int = 200) -> list[dict]:
+def list_scoped_memory(
+    agent_id: str = "user", limit: int = 200, search: str = "",
+    scope: str | None = None, category: str | None = None, include_archived: bool = False,
+) -> list[dict]:
     if agent_id != "user" and agent_id not in get_agent_ids():
         raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    if include_archived and agent_id != "user":
+        raise HTTPException(status_code=403, detail="Only the local owner may review archived memory.")
     try:
-        return MemoryStore().list_for_agent(agent_id, limit=limit)
+        return MemoryStore().list_for_agent(
+            agent_id, limit=limit, search=search, scope_filter=scope,
+            category=category, include_archived=include_archived,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -297,6 +305,26 @@ def delete_scoped_memory(memory_id: str) -> Response:
     except PermissionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/api/v1/memory/scoped/{memory_id}/archive", tags=["memory"])
+def archive_scoped_memory(memory_id: str) -> dict:
+    try:
+        return execute_owner_tool("memory", "archive_scoped", {"memory_id": memory_id})
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/memory/scoped/{memory_id}/restore", tags=["memory"])
+def restore_scoped_memory(memory_id: str) -> dict:
+    try:
+        return execute_owner_tool("memory", "restore_scoped", {"memory_id": memory_id})
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/skills", tags=["skills"])
