@@ -148,6 +148,9 @@ owner_actions:
     - update_status
     - delete
   orchestration:
+    - create_plan
+    - decide_plan
+    - enqueue_plan
     - start_run
     - resume_run
     - cancel_run
