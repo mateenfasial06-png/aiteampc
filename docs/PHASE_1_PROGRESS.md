@@ -349,3 +349,5 @@
 - Specialist execution repeats the workspace and assignment checks before loading project-scoped memory or starting the model step. If the owner changes the selected workspace or removes the specialist assignment, the run fails closed rather than operating against a stale project context.
 
 - Added the pinned `tzdata` runtime dependency so IANA timezone scheduling works on Windows installations that do not ship a system timezone database.
+
+- Push-to-talk audio validation now also enforces uncompressed PCM WAV, mono/stereo channels, supported sample width, 8–48 kHz sample rate and a maximum 60-second clip before any provider upload.
