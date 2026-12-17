@@ -265,3 +265,18 @@
 - Added owner-only project APIs for listing, creating, retrieving and assigning agents. Project creation is refused until the user selects a workspace; project roots are not accepted as arbitrary paths from the API.
 - Chat memory retrieval now supplies the requesting agent's assigned project IDs, so project-scoped memory is visible only to assigned agents. Project-scoped memory creation requires an existing project.
 - No project UI or automated tests were added in this increment; dashboard work and consolidated final testing remain deferred.
+
+
+## 26. Skill-aware FALCON plans and execution
+
+- FALCON now receives a compact catalogue of available skill IDs, names and owner agents when drafting plans.
+- Each plan step may select up to five exact skill package IDs. The planner output is rejected if a package is missing, disabled or owned by another agent.
+- Migration 15 persists each selected skill ID on its run step. Enqueue revalidates the owner mapping and run workers load the declared package workflow and quality checks before the specialist model call.
+- Skill package text remains untrusted declarative guidance; it cannot register tools, override permission profiles or grant new capabilities.
+
+## 27. Project and knowledge retrieval integration
+
+- Project registry migration 18 and the project store provide workspace-bound project records and explicit agent assignments. The owner can create projects only after selecting a local workspace, then assign registered agents.
+- Project-scoped memory is visible to a specialist only when its agent ID is assigned to that project. The chat memory loader now passes the actual assignment set instead of silently omitting all project memories.
+- Added relevance-ranked local knowledge retrieval for chat and FALCON specialist steps. Only a small number of records are included, with source metadata; retrieved content is clearly marked as untrusted reference material.
+- Archived memory cannot be edited until restored. Archive, restore and permanent delete remain distinct owner operations.
