@@ -371,6 +371,7 @@ def get_task_run(run_id: str) -> dict:
     return {"id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
             "created_at": run["created_at"], "updated_at": run["updated_at"],
             "started_at": run["started_at"], "finished_at": run["finished_at"],
+            "review": json.loads(run["review_json"] or "{}"),
             "steps": [dict(step) for step in steps]}
 
 
