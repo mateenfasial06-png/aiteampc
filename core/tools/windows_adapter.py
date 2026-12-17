@@ -455,7 +455,7 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
             "slot": row["provider_slot"], "model": row["model"],
         })
         now = datetime.now(timezone.utc).isoformat()
-        next_time = next_occurrence(row["run_at"], row["recurrence"])
+        next_time = next_occurrence(row["run_at"], row["recurrence"], row["timezone_name"])
         next_status = "approved" if next_time else "plan_created"
         with database.get_connection() as connection:
             cursor = connection.execute(
