@@ -71,3 +71,30 @@ def test_progress_summary_handles_empty_run():
         "active_step": None,
         "next_step": None,
     }
+
+
+from app.run_engine import validate_dependency_chain
+
+
+def test_dependency_chain_accepts_sequential_blocked_steps():
+    validate_dependency_chain([
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "queued"},
+        {"id": "s2", "step_index": 1, "depends_on_step_id": "s1", "status": "blocked"},
+    ])
+
+
+@pytest.mark.parametrize("steps", [
+    [],
+    [{"id": "s1", "step_index": 1, "depends_on_step_id": None, "status": "queued"}],
+    [{"id": "s1", "step_index": 0, "depends_on_step_id": "s2", "status": "queued"}],
+    [
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "queued"},
+        {"id": "s2", "step_index": 1, "depends_on_step_id": None, "status": "blocked"},
+    ],
+    [
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "running"},
+    ],
+])
+def test_dependency_chain_rejects_invalid_persisted_state(steps):
+    with pytest.raises(RuntimeError):
+        validate_dependency_chain(steps)
