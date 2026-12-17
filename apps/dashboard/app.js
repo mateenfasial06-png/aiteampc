@@ -185,7 +185,7 @@ function renderAgentRuns(runs){
   let actions='';
   if(run.status==='queued')actions='<div class="approval-actions"><button class="primary-btn" data-run-start="'+escapeHtml(run.id)+'">Start AI run</button><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel</button></div>';
   else if(run.status==='running')actions='<div class="approval-actions"><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel running task</button></div>';
-  else if(run.status==='failed'&&run.recovery_state==='interrupted')actions='<div class="approval-actions"><button class="primary-btn" data-run-resume="'+escapeHtml(run.id)+'">Resume interrupted run</button></div><p class="security-footnote">Completed specialist work is preserved. Resume requires your explicit approval.</p>';
+  else if(run.can_resume===true)actions='<div class="approval-actions"><button class="primary-btn" data-run-resume="'+escapeHtml(run.id)+'">Resume interrupted run</button></div><p class="security-footnote">Completed specialist work is preserved. Resume requires your explicit approval.</p>';
   return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">RUN • '+escapeHtml(run.id.slice(0,8))+'</span><span class="approval-status '+escapeHtml(run.status)+'">'+escapeHtml(run.status.toUpperCase())+'</span></div>'+progressLine+'<ol>'+stepRows+'</ol>'+actions+'<p class="security-footnote">Model-only execution. No PC, browser, terminal, email, account or payment actions are available to these workers.</p></article>';
  }).join('');
 }
