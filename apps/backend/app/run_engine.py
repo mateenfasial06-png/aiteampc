@@ -290,9 +290,9 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                 "Return a concise result with findings and any next-step recommendation. "
                 "If an actual registered tool action is needed, append a final block exactly as "
                 "AI_ARMY_TOOL_REQUESTS_JSON: followed by one JSON object: "
-                "{\\"tool_requests\\":[{\\"tool_name\\":\\"registered tool name\\","
-                "\\"action\\":\\"registered action\\",\\"summary\\":\\"why it is needed\\","
-                "\\"arguments\\":{}}]}. Use at most five proposals. "
+                '{"tool_requests":[{"tool_name":"registered tool name",'
+                '"action":"registered action","summary":"why it is needed","arguments":{}}]}. '
+                "Use at most five proposals. "
                 "Do not invent tool names, action names, arguments or claim execution. "
                 "If no tool is needed, do not include the marker."
             )
