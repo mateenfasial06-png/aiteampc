@@ -60,7 +60,7 @@
 - Immediately before each specialist model step, the run worker re-checks authorization. If the shared authorization callback is missing, the step fails closed.
 - The specialist receives its own permission profile and allow/deny action names as context. Delegation is recorded in the audit log with agent ID, profile and execution mode.
 - The core status endpoint exposes each agent's permission profile and whether the global Emergency Stop is blocking work.
-- **Important limitation:** FALCON's current worker remains model-only. This increment does not execute tools from agent output. The system explicitly tells agents that tool execution is disabled and requires exact proposed tool/action/arguments to go through a separate user-approved workflow. A durable pending tool-request and user-approval lifecycle is still required before enabling agent tool handoffs.
+- **Important limitation:** FALCON's worker remains model-only. Specialists can now emit a strict, marked JSON proposal that is validated and saved as a durable pending owner-approval request. No tool executes from model output; execution remains a separate owner action through the Tool Registry.
 
 ### 6. Durable agent tool request and approval lifecycle
 - Added SQLite schema migration 11 and a dedicated `agent_tool_requests` table. Requests, exact action arguments, owner decisions, execution state and results persist across backend restarts.
@@ -70,7 +70,7 @@
 - Execution requires a previously approved request, rechecks the current registry and permission policy, and uses the central ToolRegistry. Actions that additionally require a policy approval receive a fresh single-use ApprovalGate ticket only after the durable owner approval.
 - An atomic SQLite state claim prevents concurrent or repeated execution. A request that is already executing, executed or failed cannot be replayed. An interrupted `executing` request is intentionally not auto-retried because the side effect may have happened before a crash.
 - Dashboard now displays specialist requests, exact arguments, decision controls, a separate Execute button and saved results.
-- **Important limitation:** FALCON's model worker is still model-only. The durable lifecycle is available to authenticated callers, but automatic conversion of specialist model output into these requests is not yet wired. Tool actions remain limited to the registered local handlers; no external integrations are implied.
+- The FALCON worker now recognizes the final `AI_ARMY_TOOL_REQUESTS_JSON:` block, accepts at most five object proposals, and submits each through the same canonical identity/profile/registered-action validation helper used by the API. Invalid or unregistered proposals are rejected and recorded in the step result; valid requests appear in the dashboard queue. The model cannot execute them or mark them approved.
 
 ## Explicitly not complete yet
 
@@ -78,7 +78,7 @@
 - No automatic fallback, retries, model download or local model execution.
 - Central tool-registry migration across all action-capable API routes is not complete. The durable stop guard is a safety backstop, not a replacement for per-agent policy/approval enforcement.
 - Emergency Stop persistence and cross-runtime reset coordination have been implemented in this increment; a full central policy/approval migration for every legacy route remains incomplete.
-- Agent-originated tool handoffs are not yet automatically emitted by the FALCON model worker; its proposal-to-request adapter remains to be implemented.
+- FALCON model-output-to-approval-queue handoff is implemented. Remaining work includes result handback after owner execution, complete registry coverage for legacy routes, consolidated tests, and actual Windows PC verification.
 - No tests were run, in accordance with the user's instruction to defer the consolidated test phase. This is not a claim that the changes pass tests.
 
 ## Next Phase 1 work
