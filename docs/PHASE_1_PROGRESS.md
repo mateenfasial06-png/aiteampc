@@ -468,3 +468,10 @@
 - Knowledge update, archive and delete preserve the previous record version before mutation/removal; existing version counters and audit events remain.
 - Added owner-readable `GET /api/v1/knowledge/{record_id}/versions` with bounded history results and snapshot decoding safeguards.
 - This preserves provenance and earlier content when an owner edits or removes a knowledge record. Runtime migration and recovery tests remain in the final consolidated test phase.
+
+
+## 50. Knowledge update conflict protection
+
+- Knowledge update requests may include the version the owner last viewed.
+- The store checks that version before mutation and also includes the current version in the atomic SQL update predicate. Concurrent/stale edits fail with a conflict instead of silently overwriting newer content.
+- Revision snapshots are written before the update; API callers can refresh the current record and revision history before retrying.
