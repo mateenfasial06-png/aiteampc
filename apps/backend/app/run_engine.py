@@ -25,6 +25,28 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _parse_completion_review(raw: str) -> dict:
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("FALCON completion review was empty.")
+    review_text = raw.strip()
+    if review_text.startswith(chr(96) * 3):
+        review_text = review_text.split("\n", 1)[-1].removesuffix(chr(96) * 3).strip()
+    review = json.loads(review_text)
+    if (not isinstance(review, dict) or set(review) != {"verdict", "summary", "gaps"}
+            or review["verdict"] not in {"complete", "needs_attention"}
+            or not isinstance(review["summary"], str) or not review["summary"].strip()
+            or len(review["summary"]) > 1000
+            or not isinstance(review["gaps"], list) or len(review["gaps"]) > 8
+            or any(not isinstance(gap, str) or not gap.strip() or len(gap) > 300 for gap in review["gaps"])):
+        raise ValueError("FALCON completion review did not match the required structure.")
+    if review["verdict"] == "complete" and review["gaps"]:
+        raise ValueError("A complete review cannot contain unresolved gaps.")
+    if review["verdict"] == "needs_attention" and not review["gaps"]:
+        raise ValueError("A needs-attention review must identify at least one gap.")
+    return {"verdict": review["verdict"], "summary": review["summary"].strip(),
+            "gaps": [gap.strip() for gap in review["gaps"]]}
+
+
 def _snapshot(run_id: str) -> dict:
     with get_connection() as connection:
         run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
@@ -322,18 +344,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             run["provider"], run["provider_slot"], run["model"], review_prompt, "falcon",
             skill_context="You are FALCON, an independent completion reviewer. Return only the requested JSON structure.",
         )
-        review_text = review_raw.strip()
-        if review_text.startswith(chr(96) * 3):
-            review_text = review_text.split("\n", 1)[-1].removesuffix(chr(96) * 3).strip()
-        review = json.loads(review_text)
-        if (not isinstance(review, dict) or set(review) != {"verdict", "summary", "gaps"}
-                or review["verdict"] not in {"complete", "needs_attention"}
-                or not isinstance(review["summary"], str) or len(review["summary"]) > 1000
-                or not isinstance(review["gaps"], list) or len(review["gaps"]) > 8
-                or any(not isinstance(gap, str) or len(gap) > 300 for gap in review["gaps"])):
-            raise ValueError("FALCON completion review did not match the required structure.")
-        if review["verdict"] == "complete" and review["gaps"]:
-            raise ValueError("FALCON completion review is inconsistent: complete verdict contains gaps.")
+        review = _parse_completion_review(review_raw)
         now = _now()
         with get_connection() as connection:
             connection.execute(
