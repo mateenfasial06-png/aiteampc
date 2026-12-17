@@ -102,3 +102,10 @@
 - The audit deliberately did not label a route protected merely because a similarly named action exists in the registry; the route must actually dispatch through the registry or a documented owner-control service.
 - Next implementation order: remove duplicate route declarations; add owner-action enforcement distinct from agent identity; migrate desktop/browser actions; then workspace/terminal/IDE; finally control-plane, provider and memory mutations; add route-table coverage checks.
 - No application behavior was changed in this audit-only increment. No automated tests or Windows PC verification were run.
+
+
+## 8. Duplicate API route cleanup
+- Removed the redundant trailing route block from `apps/backend/app/main.py`, retaining the earlier route implementations that include durable source-step result handback and FALCON approval-handoff coordination.
+- Static route inventory after cleanup: 87 route declarations, 87 unique method/path pairs, zero duplicate pairs, zero duplicate route function names.
+- Removed 640 lines of duplicate/unregistered trailing implementation. No new API behavior was introduced by this cleanup.
+- Runtime FastAPI route-table inspection and automated tests remain deferred to the consolidated verification phase. Central ToolRegistry migration of legacy direct-action routes remains the next engineering task.
