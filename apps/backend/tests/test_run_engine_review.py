@@ -116,3 +116,38 @@ from app.run_engine import is_retryable_provider_error
 ])
 def test_provider_retry_policy_only_retries_transient_failures(error, expected):
     assert is_retryable_provider_error(error) is expected
+
+
+from app.run_engine import validate_resumable_state
+
+
+def test_resumable_state_accepts_completed_prefix_and_pending_chain():
+    validate_resumable_state([
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "completed", "result": "Research done"},
+        {"id": "s2", "step_index": 1, "depends_on_step_id": "s1", "status": "queued", "result": ""},
+        {"id": "s3", "step_index": 2, "depends_on_step_id": "s2", "status": "blocked", "result": ""},
+    ])
+
+
+def test_resumable_state_accepts_review_only_recovery():
+    validate_resumable_state([
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "completed", "result": "Done"},
+    ])
+
+
+@pytest.mark.parametrize("steps", [
+    [{"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "failed", "result": ""}],
+    [
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "queued", "result": ""},
+        {"id": "s2", "step_index": 1, "depends_on_step_id": "s1", "status": "queued", "result": ""},
+    ],
+    [
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "completed", "result": ""},
+    ],
+    [
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None, "status": "blocked", "result": ""},
+    ],
+])
+def test_resumable_state_rejects_corrupt_or_unsafe_step_states(steps):
+    with pytest.raises(RuntimeError):
+        validate_resumable_state(steps)
