@@ -35,7 +35,7 @@ class CoreApplication:
         events = EventBus()
         runtime = RuntimeManager(max_workers=max_workers)
         registry = ToolRegistry(policy)
-        register_windows_tools(registry)
+        register_windows_tools(registry, policy.authorize_delegated_work)
         return cls(
             agents=agents,
             routing=load_routing_policy(),
