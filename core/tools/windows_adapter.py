@@ -259,6 +259,40 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         lambda a: (providers.save_provider_key(str(a["provider"]), int(a["slot"]), str(a["api_key"]))
                    or {"saved": True, "slot": int(a["slot"])}))
 
+    # Browser workflow persistence is an owner-only local configuration action.
+    def save_browser_workflow(args: dict[str, Any]) -> dict:
+        steps = args["steps"]
+        encoded = __import__("json").dumps(steps, ensure_ascii=False, separators=(",", ":"))
+        now = datetime.now(timezone.utc).isoformat()
+        with database.get_connection() as connection:
+            connection.execute(
+                """INSERT INTO browser_workflows(id, steps_json, updated_at)
+                   VALUES ('default', ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET steps_json=excluded.steps_json, updated_at=excluded.updated_at""",
+                (encoded, now),
+            )
+        database.record_audit_event("browser_workflow_saved", actor="local_user", target="default",
+                                    outcome="success", metadata={"step_count": len(steps)})
+        return {"steps": steps, "updated_at": now}
+
+    def record_browser_workflow_event(args: dict[str, Any]) -> dict:
+        event_id = str(uuid4())
+        now = datetime.now(timezone.utc).isoformat()
+        event = {"id": event_id, "step_id": str(args["step_id"]), "label": str(args["label"]),
+                 "event_type": str(args["event_type"]), "detail": str(args.get("detail", "")),
+                 "created_at": now}
+        with database.get_connection() as connection:
+            connection.execute(
+                """INSERT INTO browser_workflow_events
+                   (id, step_id, label, event_type, detail, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (event_id, event["step_id"], event["label"], event["event_type"], event["detail"], now),
+            )
+        return event
+
+    add("browser_workflow", "save", "pc_operator", save_browser_workflow)
+    add("browser_workflow", "record_event", "pc_operator", record_browser_workflow_event)
+
     # Read-only hardware and resource inventory.
     add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
     add("system", "read_resource_usage", "system_security", lambda _: resource_manager.build_resource_status())
