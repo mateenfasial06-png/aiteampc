@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 
 def _utc_now() -> str:
@@ -372,6 +372,16 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             if "project_id" not in step_columns:
                 connection.execute("ALTER TABLE run_steps ADD COLUMN project_id TEXT NOT NULL DEFAULT ''")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (19, _utc_now()))
+        if 20 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS skill_package_state (
+                    skill_id TEXT PRIMARY KEY,
+                    enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),
+                    updated_at TEXT NOT NULL,
+                    updated_by TEXT NOT NULL DEFAULT 'local_user'
+                )"""
+            )
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (20, _utc_now()))
         connection.commit()
 
 
