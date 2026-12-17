@@ -636,7 +636,10 @@ def get_workspace() -> dict:
 @app.post("/api/v1/workspace/select", tags=["workspace"])
 def select_workspace() -> dict:
     try:
-        return workspace.select_workspace_dialog()
+        result = workspace.select_workspace_dialog()
+        record_audit_event("workspace_selected", actor="local_user", target="active_workspace",
+                           outcome="success")
+        return result
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
