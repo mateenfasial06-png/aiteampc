@@ -223,6 +223,11 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
                 raise RuntimeError("Only an approved plan can be queued.")
             project_id = str(plan["project_id"] or "")
             assigned_agents = set(ProjectStore().get(project_id)["agent_ids"]) if project_id else None
+            queued_count = connection.execute(
+                "SELECT COUNT(*) AS total FROM task_runs WHERE status='queued'"
+            ).fetchone()
+            if queued_count and queued_count["total"] >= 10:
+                raise RuntimeError("FALCON queue is full; complete or cancel queued runs first.")
             if connection.execute("SELECT 1 FROM task_runs WHERE plan_id=?", (plan_id,)).fetchone():
                 raise RuntimeError("This plan already has a task run.")
             steps = __import__("json").loads(plan["plan_json"])
