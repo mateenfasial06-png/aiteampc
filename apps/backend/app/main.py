@@ -1059,7 +1059,7 @@ class KnowledgeCreatePayload(BaseModel):
 
 
 class KnowledgeUpdatePayload(KnowledgeCreatePayload):
-    pass
+    expected_version: int | None = Field(default=None, ge=1)
 
 
 class VoiceTranscribePayload(BaseModel):
