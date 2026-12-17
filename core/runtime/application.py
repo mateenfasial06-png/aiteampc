@@ -47,6 +47,10 @@ class CoreApplication:
             tools=registry,
         )
 
+    def authorize_agent_work(self, agent_id: str) -> dict:
+        """Authorize a FALCON delegation against the canonical agent profile."""
+        return self.policy.authorize_delegated_work(agent_id)
+
     def emergency_stop(self) -> dict[str, int]:
         self.policy.set_emergency_stop(True)
         result = self.runtime.emergency_stop()
