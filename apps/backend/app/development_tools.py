@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from core.tools.execution_budget import check_tool_deadline
+
 # Deliberately limited to common development editors and IDEs. No arbitrary executable paths.
 COMMANDS = {
     "code": "Visual Studio Code",
@@ -100,9 +102,11 @@ def _common_install_candidates() -> list[tuple[str, Path]]:
 
 def _discover_tools() -> list[dict[str, str]]:
     """Find known coding editors from PATH and Start Menu shortcuts; read-only."""
+    check_tool_deadline()
     found: dict[str, dict[str, str]] = {}
 
     for command, display_name in COMMANDS.items():
+        check_tool_deadline()
         executable = shutil.which(command)
         if executable:
             key = _tool_id("executable", executable)
@@ -112,6 +116,7 @@ def _discover_tools() -> list[dict[str, str]]:
             }
 
     for command, display_name in CLI_COMMANDS.items():
+        check_tool_deadline()
         executable = shutil.which(command)
         if executable:
             key = _tool_id("cli", executable)
@@ -121,6 +126,7 @@ def _discover_tools() -> list[dict[str, str]]:
             }
 
     for display_name, candidate in _common_install_candidates():
+        check_tool_deadline()
         try:
             if not candidate.is_file():
                 continue
@@ -144,6 +150,7 @@ def _discover_tools() -> list[dict[str, str]]:
             try:
                 shortcuts = root.rglob("*.lnk")
                 for shortcut in shortcuts:
+                    check_tool_deadline()
                     try:
                         if not _is_development_name(shortcut.stem):
                             continue
@@ -177,6 +184,7 @@ def scan_development_tools() -> dict[str, Any]:
 
 def launch_development_tool(tool_id: str, workspace_path: str | None = None) -> dict[str, str | bool]:
     """Launch only a freshly discovered IDE; workspace paths are validated directories."""
+    check_tool_deadline()
     if os.name != "nt":
         raise RuntimeError("Development-app launching is currently supported on Windows only.")
     tools = _discover_tools()
