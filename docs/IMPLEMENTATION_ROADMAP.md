@@ -145,3 +145,11 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - The following direct API operations are intentional user-only controls or human decisions, not agent-callable tool actions: Desktop Enable/Disable, workspace selection, workspace-change approve/reject, terminal-command approve/reject, and plan approve/reject. Keep them behind the local-session middleware and record an audit event for state-changing decisions.
 - Emergency Stop may use its direct safety fallback only before the shared core is initialized; normal operation must use the registered emergency-stop handler and runtime cancellation.
 - FALCON run start/cancel endpoints are user-triggered orchestration controls. They only start an approved, queued, model-only run; cancellation is cooperative and audited by the run engine.
+
+### Phase 2 — bounded FALCON run execution update
+
+- Sequential specialist handoffs now explicitly treat prior agent output as untrusted reference material and ask each specialist to report findings, uncertainty, evidence limits and a handoff note.
+- Each run has a monotonic 570-second execution budget and a maximum of 16 provider calls (8 plan steps × 2 attempts). Provider requests retain their own 35-second network timeout.
+- These limits bound new run work; they do not forcibly terminate an in-flight HTTP request. Cancellation remains cooperative and late results are discarded.
+- Execution remains model-only: specialist steps cannot invoke PC, browser, terminal, messaging, purchasing or account-changing actions. Protected actions still require separate tool approvals.
+- Automated tests have not been run; consolidated verification remains deferred until implementation is complete.
