@@ -134,3 +134,10 @@ owner_actions:
     - decide_file_change
     - apply_approved_edit
     - propose_restore
+  terminal:
+    - propose_command
+    - decide_command
+    - run_approved_command
+    - cancel_command
+  applications:
+    - launch_editor
