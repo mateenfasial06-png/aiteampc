@@ -29,6 +29,7 @@ from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
 from core.knowledge.store import KnowledgeStore
+from core.projects.store import ProjectStore
 
 async def _scheduler_loop(core: CoreApplication) -> None:
     """Poll due jobs; the scheduler only requests confirmation and never runs plans."""
@@ -353,6 +354,41 @@ def get_skill_package(skill_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/projects", tags=["projects"])
+def list_projects() -> list[dict]:
+    return ProjectStore().list()
+
+
+@app.post("/api/v1/projects", status_code=status.HTTP_201_CREATED, tags=["projects"])
+def create_project(payload: ProjectCreatePayload) -> dict:
+    try:
+        return execute_owner_tool("projects", "create", payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/projects/{project_id}", tags=["projects"])
+def get_project(project_id: str) -> dict:
+    try:
+        return ProjectStore().get(project_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.put("/api/v1/projects/{project_id}/agents", tags=["projects"])
+def assign_project_agents(project_id: str, payload: ProjectAgentsPayload) -> dict:
+    try:
+        return execute_owner_tool("projects", "assign_agents", {
+            "project_id": project_id, "agent_ids": payload.agent_ids,
+        })
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/knowledge", tags=["knowledge"])
@@ -758,6 +794,16 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class ProjectCreatePayload(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    agent_ids: list[str] = Field(default_factory=list, max_length=9)
+
+
+class ProjectAgentsPayload(BaseModel):
+    agent_ids: list[str] = Field(default_factory=list, max_length=9)
 
 
 class KnowledgeCreatePayload(BaseModel):
@@ -1695,7 +1741,10 @@ def post_chat(payload: ChatPayload) -> dict:
             total += size
         history = list(reversed(bounded))
     try:
-        memory_rows = MemoryStore().list_for_agent(payload.agent_id, limit=30)
+        assigned_projects = ProjectStore().assigned_project_ids(payload.agent_id)
+        memory_rows = MemoryStore().list_for_agent(
+            payload.agent_id, assigned_project_ids=assigned_projects, limit=30
+        )
         memory_context = "\n".join(
             f"- [{row['category']}] {row['content']}" for row in memory_rows
         )[:6000]
