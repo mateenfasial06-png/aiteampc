@@ -99,6 +99,20 @@ async def require_local_session(request: Request, call_next):
     return await call_next(request)
 
 
+def execute_owner_tool(tool_name: str, action: str, arguments: dict | None = None) -> dict:
+    """Dispatch one explicit owner action through the shared registered-tool boundary."""
+    require_actions_unlocked(f"Owner action {tool_name}.{action}")
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    try:
+        return core.tools.execute_owner(tool_name, action, arguments or {}, confirmed=True)
+    except PermissionError as exc:
+        raise HTTPException(status_code=423 if core.policy.emergency_stop else 403, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -893,7 +907,7 @@ def desktop_open_website(payload: DesktopOpenWebsitePayload) -> dict:
 @app.get("/api/v1/desktop/windows", tags=["desktop"])
 def desktop_windows() -> dict:
     try:
-        return desktop_control.list_windows()
+        return execute_owner_tool("desktop", "list_windows", {})
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -902,7 +916,7 @@ def desktop_windows() -> dict:
 def desktop_focus_window(payload: DesktopWindowFocusPayload) -> dict:
     require_actions_unlocked("Focusing a desktop window")
     try:
-        result = desktop_control.focus_window(payload.window_id)
+        result = execute_owner_tool("desktop", "focus_window", {"window_id": payload.window_id})
         record_audit_event("desktop_window_focused", actor="local_user", target=payload.window_id,
                            outcome="success", metadata={"title": result["title"][:120]})
         return result
@@ -915,7 +929,7 @@ def desktop_focus_window(payload: DesktopWindowFocusPayload) -> dict:
 @app.get("/api/v1/desktop/foreground-window", tags=["desktop"])
 def desktop_foreground_window() -> dict:
     try:
-        return desktop_control.foreground_window()
+        return execute_owner_tool("desktop", "inspect_visible_window", {})
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -924,7 +938,7 @@ def desktop_foreground_window() -> dict:
 def desktop_screenshot() -> dict:
     require_actions_unlocked("Desktop screenshot")
     try:
-        return desktop_control.screenshot()
+        return execute_owner_tool("desktop", "capture_screen", {})
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -933,7 +947,7 @@ def desktop_screenshot() -> dict:
 def desktop_move(payload: DesktopMovePayload) -> dict:
     require_actions_unlocked("Desktop mouse movement")
     try:
-        return desktop_control.move(payload.x, payload.y)
+        return execute_owner_tool("desktop", "move_mouse", {"x": payload.x, "y": payload.y})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -944,7 +958,7 @@ def desktop_move(payload: DesktopMovePayload) -> dict:
 def desktop_click(payload: DesktopClickPayload) -> dict:
     require_actions_unlocked("Desktop mouse click")
     try:
-        return desktop_control.click(payload.x, payload.y, payload.button, payload.clicks)
+        return execute_owner_tool("desktop", "click", {"x": payload.x, "y": payload.y, "button": payload.button, "clicks": payload.clicks})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -955,7 +969,7 @@ def desktop_click(payload: DesktopClickPayload) -> dict:
 def desktop_type(payload: DesktopTypePayload) -> dict:
     require_actions_unlocked("Desktop keyboard typing")
     try:
-        return desktop_control.type_text(payload.text)
+        return execute_owner_tool("desktop", "type_text", {"text": payload.text})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -966,7 +980,7 @@ def desktop_type(payload: DesktopTypePayload) -> dict:
 def desktop_press(payload: DesktopPressPayload) -> dict:
     require_actions_unlocked("Desktop key press")
     try:
-        return desktop_control.press(payload.key)
+        return execute_owner_tool("desktop", "press_key", {"key": payload.key})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -977,7 +991,7 @@ def desktop_press(payload: DesktopPressPayload) -> dict:
 def desktop_hotkey(payload: DesktopHotkeyPayload) -> dict:
     require_actions_unlocked("Desktop keyboard shortcut")
     try:
-        return desktop_control.hotkey(payload.keys)
+        return execute_owner_tool("desktop", "hotkey", {"keys": payload.keys})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -988,7 +1002,7 @@ def desktop_hotkey(payload: DesktopHotkeyPayload) -> dict:
 def desktop_scroll(payload: DesktopScrollPayload) -> dict:
     require_actions_unlocked("Desktop scrolling")
     try:
-        return desktop_control.scroll(payload.amount)
+        return execute_owner_tool("desktop", "scroll", {"amount": payload.amount})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1600,7 +1614,7 @@ def browser_status() -> dict:
 @app.get("/api/v1/browser/windows", tags=["browser"])
 def browser_windows() -> dict:
     try:
-        return browser_operator.list_windows()
+        return execute_owner_tool("browser", "list_browser_windows", {})
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -1609,7 +1623,7 @@ def browser_windows() -> dict:
 def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
     require_actions_unlocked("Browser window focus")
     try:
-        return browser_operator.focus_window(payload.window_id)
+        return execute_owner_tool("browser", "focus_browser", {"window_id": payload.window_id})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1620,7 +1634,7 @@ def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
 def browser_screenshot() -> dict:
     require_actions_unlocked("Browser screenshot")
     try:
-        return browser_operator.screenshot()
+        return execute_owner_tool("browser", "capture_browser", {})
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -1629,7 +1643,7 @@ def browser_screenshot() -> dict:
 def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
     require_actions_unlocked("Browser navigation")
     try:
-        result = browser_operator.navigate(payload.url)
+        result = execute_owner_tool("browser", "navigate_public_https", {"url": payload.url})
         record_audit_event("browser_navigation", actor="local_user", target=result["host"], outcome="success")
         return result
     except ValueError as exc:
@@ -1642,7 +1656,7 @@ def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
 def browser_click(payload: DesktopClickPayload) -> dict:
     require_actions_unlocked("Browser click")
     try:
-        return browser_operator.click(payload.x, payload.y, payload.button, payload.clicks)
+        return execute_owner_tool("browser", "click", {"x": payload.x, "y": payload.y, "button": payload.button, "clicks": payload.clicks})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1653,7 +1667,7 @@ def browser_click(payload: DesktopClickPayload) -> dict:
 def browser_type(payload: DesktopTypePayload) -> dict:
     require_actions_unlocked("Browser typing")
     try:
-        return browser_operator.type_text(payload.text)
+        return execute_owner_tool("browser", "type_text", {"text": payload.text})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1664,7 +1678,7 @@ def browser_type(payload: DesktopTypePayload) -> dict:
 def browser_press(payload: DesktopPressPayload) -> dict:
     require_actions_unlocked("Browser key press")
     try:
-        return browser_operator.press(payload.key)
+        return execute_owner_tool("browser", "press_key", {"key": payload.key})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1675,7 +1689,7 @@ def browser_press(payload: DesktopPressPayload) -> dict:
 def browser_scroll(payload: DesktopScrollPayload) -> dict:
     require_actions_unlocked("Browser scrolling")
     try:
-        return browser_operator.scroll(payload.amount)
+        return execute_owner_tool("browser", "scroll", {"amount": payload.amount})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1688,7 +1702,7 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
     try:
         # A fresh screenshot is captured from the active recognized browser; the client
         # image is not trusted as evidence that the browser is still foreground.
-        capture = browser_operator.screenshot()
+        capture = execute_owner_tool("browser", "capture_browser", {})
         result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, capture["image_base64"])
         vision_token = browser_operator.register_vision_targets(capture, result)
         record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
