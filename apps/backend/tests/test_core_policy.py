@@ -125,8 +125,12 @@ def test_emergency_stop_allows_only_allowlisted_read_only_inspection() -> None:
     policy = PolicyEngine()
 
     safe = policy.evaluate("blaze", "pc_operator", "capture_screen")
+    proposal = policy.evaluate("axel", "developer", "propose_file_edit")
+    cancellation = policy.evaluate("axel", "developer", "cancel_command")
     unsafe = policy.evaluate("blaze", "pc_operator", "click")
 
     assert safe.allowed
+    assert proposal.allowed
+    assert cancellation.allowed
     assert not unsafe.allowed
     assert "Emergency Stop" in unsafe.reason
