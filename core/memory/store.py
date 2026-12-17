@@ -1,6 +1,8 @@
 """SQLite-backed scoped memory with search, versioning, archive and scope checks."""
 from __future__ import annotations
 from uuid import uuid4
+from datetime import datetime, timezone
+import math
 
 from core.memory.scopes import MemoryScope
 
@@ -22,12 +24,14 @@ class MemoryStore:
     def create(self, *, scope: str, content: str, actor_agent_id: str,
                owner_agent_id: str = "", project_id: str = "", category: str = "fact",
                source_type: str = "user", source_ref: str = "",
+               confidence: float = 1.0, sensitivity: str = "normal", expires_at: str | None = None,
                assigned_project_ids: set[str] | None = None) -> dict:
         selected = MemoryScope(scope)
         self._validate_write(selected, actor_agent_id, owner_agent_id, project_id, assigned_project_ids or set())
         value = content.strip()
         self._reject_secrets(value)
         self._validate_category(category)
+        confidence_value, sensitivity_value, expiry_value = self._validate_metadata(confidence, sensitivity, expires_at)
         if not value or len(value) > 12000:
             raise ValueError("Memory content must contain 1-12000 characters.")
         if selected == MemoryScope.AGENT_PRIVATE and not owner_agent_id:
@@ -41,9 +45,10 @@ class MemoryStore:
             connection.execute(
                 """INSERT INTO memory_entries
                    (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref,
-                    version, created_at, updated_at, archived_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'), NULL)""",
-                (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref),
+                    confidence, sensitivity, expires_at, version, created_at, updated_at, archived_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'), NULL)""",
+                (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref,
+                 confidence_value, sensitivity_value, expiry_value),
             )
         record_audit_event("memory_created", actor=actor_agent_id, target=memory_id,
                            outcome="success", metadata={"scope": selected.value, "category": category})
@@ -66,6 +71,7 @@ class MemoryStore:
         if len(query) > 200:
             raise ValueError("Memory search text is limited to 200 characters.")
         projects = assigned_project_ids or set()
+        now = datetime.now(timezone.utc)
         with get_connection() as connection:
             rows = connection.execute(
                 """SELECT * FROM memory_entries
@@ -86,6 +92,18 @@ class MemoryStore:
             )
             if not allowed:
                 continue
+            sensitivity = row["sensitivity"] if "sensitivity" in row.keys() else "normal"
+            if sensitivity == "restricted" and agent_id != "user":
+                continue
+            if sensitivity == "sensitive" and agent_id not in {"user", "maximus"}:
+                continue
+            expiry = row["expires_at"] if "expires_at" in row.keys() else None
+            if expiry:
+                try:
+                    if datetime.fromisoformat(expiry.replace("Z", "+00:00")) <= now:
+                        continue
+                except ValueError:
+                    continue
             if scope_filter and scope.value != scope_filter:
                 continue
             if category and row["category"] != category:
@@ -105,7 +123,9 @@ class MemoryStore:
         return dict(row)
 
     def update(self, memory_id: str, content: str, *, actor_agent_id: str,
-               category: str | None = None, assigned_project_ids: set[str] | None = None) -> dict:
+               category: str | None = None, confidence: float | None = None,
+               sensitivity: str | None = None, expires_at: str | None = None,
+               assigned_project_ids: set[str] | None = None) -> dict:
         value = content.strip()
         self._reject_secrets(value)
         if not value or len(value) > 12000:
@@ -115,10 +135,18 @@ class MemoryStore:
                              current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         selected_category = category or current["category"]
         self._validate_category(selected_category)
+        selected_confidence = current.get("confidence", 1.0) if confidence is None else confidence
+        selected_sensitivity = current.get("sensitivity", "normal") if sensitivity is None else sensitivity
+        selected_expiry = current.get("expires_at") if expires_at is None else expires_at
+        confidence_value, sensitivity_value, expiry_value = self._validate_metadata(
+            selected_confidence, selected_sensitivity, selected_expiry
+        )
         with get_connection() as connection:
             cursor = connection.execute(
-                "UPDATE memory_entries SET content=?, category=?, version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NULL",
-                (value, selected_category, memory_id),
+                """UPDATE memory_entries SET content=?, category=?, confidence=?, sensitivity=?,
+                   expires_at=?, version=version+1, updated_at=datetime('now')
+                   WHERE id=? AND archived_at IS NULL""",
+                (value, selected_category, confidence_value, sensitivity_value, expiry_value, memory_id),
             )
         if cursor.rowcount != 1:
             raise RuntimeError("Archived memory must be restored before editing.")
@@ -165,6 +193,27 @@ class MemoryStore:
             connection.execute("DELETE FROM memory_entries WHERE id=?", (memory_id,))
         record_audit_event("memory_deleted", actor=actor_agent_id, target=memory_id, outcome="success")
         return True
+
+    @staticmethod
+    def _validate_metadata(confidence: float, sensitivity: str, expires_at: str | None):
+        try:
+            score = float(confidence)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Memory confidence must be a number between 0 and 1.") from exc
+        if not math.isfinite(score) or not 0 <= score <= 1:
+            raise ValueError("Memory confidence must be a number between 0 and 1.")
+        if sensitivity not in {"normal", "sensitive", "restricted"}:
+            raise ValueError("Unsupported memory sensitivity.")
+        expiry_value = None
+        if expires_at:
+            try:
+                parsed = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("Memory expiry must be an ISO-8601 timestamp.") from exc
+            if parsed.tzinfo is None:
+                raise ValueError("Memory expiry must include a timezone.")
+            expiry_value = parsed.astimezone(timezone.utc).isoformat()
+        return score, sensitivity, expiry_value
 
     @staticmethod
     def _validate_category(category: str) -> None:
