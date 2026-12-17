@@ -1325,7 +1325,7 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
     try:
         # A fresh screenshot is captured from the active recognized browser; the client
         # image is not trusted as evidence that the browser is still foreground.
-        capture = browser_operator.screenshot()
+        capture = execute_registered_tool("browser", "capture_browser")
         result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, capture["image_base64"])
         vision_token = browser_operator.register_vision_targets(capture, result)
         record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
