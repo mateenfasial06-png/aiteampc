@@ -674,9 +674,11 @@ $("#openDesktopWebsite")?.addEventListener("click",async()=>{
  const url=input?.value.trim();if(!url){feedback.textContent="Enter a public HTTPS website address.";return}
  button.disabled=true;feedback.textContent="Opening the website in your default browser…";
  try{
-  const result=await apiRequest("/desktop/open-website",{method:"POST",body:JSON.stringify({url})});
-  feedback.textContent=result.last_action+" • Visible browser session; no app API used.";
-  $("#desktopLastAction").textContent=result.last_action;
+  const result=await executeApprovedCoreTool("desktop","navigate_public_https",{url},"blaze");
+  if(!result.ok)throw new Error(result.error||"Navigation denied.");
+  const output=result.output||{};
+  feedback.textContent=(output.last_action||"Website opened.")+" • Visible browser session; no app API used.";
+  $("#desktopLastAction").textContent=output.last_action||"Website opened.";
  }catch(error){feedback.textContent="Website was blocked or could not be opened. Use a public HTTPS address and enable the operator."}
  finally{button.disabled=false}
 });
