@@ -9,7 +9,7 @@ from typing import Any
 from core.contracts import ToolRequest, ToolResult, utc_now
 from core.permissions.approvals import ApprovalGate
 from core.permissions.policy import PolicyEngine
-from core.tools.validation import MAX_RESULT_BYTES, validate_tool_arguments
+from core.tools.validation import MAX_RESULT_BYTES, has_tool_schema, validate_tool_arguments
 
 ToolHandler = Callable[[dict[str, Any]], Any]
 
@@ -32,11 +32,8 @@ class ToolRegistry:
         if key in self._handlers:
             raise ValueError(f"Tool action already registered: {tool_name}.{action}")
         # Every registered action must have an explicit fail-closed schema.
-        try:
-            validate_tool_arguments(tool_name, action, {})
-        except ValueError as exc:
-            if str(exc).startswith("No argument schema is registered"):
-                raise ValueError(f"Cannot register {tool_name}.{action}: no argument schema.") from exc
+        if not has_tool_schema(tool_name, action):
+            raise ValueError(f"Cannot register {tool_name}.{action}: no argument schema.")
         self._handlers[key] = (permission_profile, handler)
 
     def describe(self) -> list[dict[str, str]]:
