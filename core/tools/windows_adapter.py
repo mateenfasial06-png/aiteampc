@@ -30,6 +30,11 @@ def register_windows_tools(registry: ToolRegistry) -> None:
 
     add("system", "emergency_stop", "system_security", stop)
 
+    # Desktop lifecycle controls. Disable is the sole owner action permitted during Emergency Stop.
+    add("desktop", "enable", "pc_operator", lambda _: desktop_control.enable())
+    add("desktop", "disable", "pc_operator", lambda _: desktop_control.disable())
+    add("desktop", "open_secure_website", "pc_operator", lambda a: desktop_control.open_secure_website(str(a["url"])))
+
     # Desktop and visible-window controls.
     add("desktop", "capture_screen", "pc_operator", lambda _: desktop_control.screenshot())
     add("desktop", "inspect_visible_window", "pc_operator", lambda _: desktop_control.foreground_window())
