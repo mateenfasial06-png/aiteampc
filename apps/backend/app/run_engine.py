@@ -450,18 +450,26 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                 if cursor.rowcount == 0:
                     return
                 pending_requests = connection.execute(
-                    """SELECT COUNT(*) AS total FROM agent_tool_requests
-                       WHERE source_step_id=?""",
+                    "SELECT COUNT(*) AS total FROM agent_tool_requests WHERE source_step_id=?",
                     (step["id"],),
                 ).fetchone()["total"]
+                unresolved_requests = connection.execute(
+                    """SELECT COUNT(*) AS total FROM agent_tool_requests
+                       WHERE source_step_id=? AND (
+                           status='pending' OR
+                           (status='approved' AND execution_status IN ('pending','executing'))
+                       )""",
+                    (step["id"],),
+                ).fetchone()["total"] if pending_requests else 0
                 if pending_requests:
+                    handoff_status = "waiting" if unresolved_requests else "ready"
                     connection.execute(
                         """INSERT INTO run_handoffs(run_id, source_step_id, status, request_count, created_at, updated_at)
-                           VALUES (?, ?, 'waiting', ?, ?, ?)
+                           VALUES (?, ?, ?, ?, ?, ?)
                            ON CONFLICT(run_id) DO UPDATE SET source_step_id=excluded.source_step_id,
-                           status='waiting', request_count=excluded.request_count,
+                           status=excluded.status, request_count=excluded.request_count,
                            updated_at=excluded.updated_at, resumed_at=NULL""",
-                        (run_id, step["id"], pending_requests, now, now),
+                        (run_id, step["id"], handoff_status, pending_requests, now, now),
                     )
                 else:
                     next_step = connection.execute(
