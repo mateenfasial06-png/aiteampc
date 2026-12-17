@@ -134,3 +134,76 @@ def test_emergency_stop_allows_only_allowlisted_read_only_inspection() -> None:
     assert cancellation.allowed
     assert not unsafe.allowed
     assert "Emergency Stop" in unsafe.reason
+
+
+
+def test_registry_rejects_unexpected_arguments_before_handler() -> None:
+    policy = active_policy()
+    registry = ToolRegistry(policy)
+    calls: list[dict] = []
+    registry.register("desktop", "click", "pc_operator", lambda args: calls.append(args))
+
+    result = registry.execute(ToolRequest(
+        tool_name="desktop", action="click",
+        arguments={"x": 20, "y": 30, "shell": "not-allowed"},
+        agent_id="blaze",
+    ))
+
+    assert not result.ok
+    assert "Unexpected argument" in result.error
+    assert calls == []
+
+
+def test_registry_rejects_boolean_coordinates_and_non_allowlisted_keys() -> None:
+    policy = active_policy()
+    registry = ToolRegistry(policy)
+    calls: list[dict] = []
+    registry.register("desktop", "click", "pc_operator", lambda args: calls.append(args))
+
+    result = registry.execute(ToolRequest(
+        tool_name="desktop", action="click",
+        arguments={"x": True, "y": 30},
+        agent_id="blaze",
+    ))
+
+    assert not result.ok
+    assert "integer" in result.error
+    assert calls == []
+
+
+def test_registry_rejects_unknown_action_schema_at_registration() -> None:
+    policy = active_policy()
+    registry = ToolRegistry(policy)
+
+    try:
+        registry.register("browser", "arbitrary_action", "pc_operator", lambda _: {})
+    except ValueError as exc:
+        assert "no argument schema" in str(exc)
+    else:
+        raise AssertionError("Unvalidated tool actions must not be registered.")
+
+
+def test_registry_rejects_oversized_tool_results() -> None:
+    policy = active_policy()
+    registry = ToolRegistry(policy)
+    registry.register("desktop", "capture_screen", "pc_operator", lambda _: {"payload": "x" * 16_000_001})
+
+    result = registry.execute(ToolRequest(
+        tool_name="desktop", action="capture_screen", arguments={}, agent_id="blaze"
+    ))
+
+    assert not result.ok
+    assert "16 MB" in result.error
+    assert result.output is None
+
+
+def test_registry_rejects_non_public_or_non_https_navigation_urls() -> None:
+    from core.tools.validation import validate_tool_arguments
+
+    for url in ("http://example.com", "https://localhost", "https://127.0.0.1", "https://example.com:8443"):
+        try:
+            validate_tool_arguments("browser", "navigate_public_https", {"url": url})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Unsafe URL was accepted: {url}")
