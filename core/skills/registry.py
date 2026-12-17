@@ -45,11 +45,14 @@ def load_skill_packages() -> dict[str, dict[str, Any]]:
         skill_id = item["id"]
         if not isinstance(skill_id, str) or not skill_id or len(skill_id) > 160 or skill_id in packages:
             raise RuntimeError("Skill package IDs must be unique non-empty strings.")
-        if item["owner_agent"] not in VALID_AGENTS:
+        if not isinstance(item["owner_agent"], str) or item["owner_agent"] not in VALID_AGENTS:
             raise RuntimeError(f"Skill package has an unknown owner: {skill_id}")
-        if item["risk_class"] not in VALID_RISKS:
+        if not isinstance(item["risk_class"], str) or item["risk_class"] not in VALID_RISKS:
             raise RuntimeError(f"Skill package has an invalid risk class: {skill_id}")
-        if not isinstance(item["memory_scopes"], list) or not item["memory_scopes"] or not set(item["memory_scopes"]).issubset(VALID_SCOPES):
+        if (not isinstance(item["memory_scopes"], list) or not item["memory_scopes"]
+                or any(not isinstance(scope, str) for scope in item["memory_scopes"])
+                or not set(item["memory_scopes"]).issubset(VALID_SCOPES)
+                or len(set(item["memory_scopes"])) != len(item["memory_scopes"])):
             raise RuntimeError(f"Skill package has invalid memory scopes: {skill_id}")
         if item["executable"] is not False:
             raise RuntimeError("Executable skill packages are disabled by policy.")
@@ -60,17 +63,19 @@ def load_skill_packages() -> dict[str, dict[str, Any]]:
                 raise RuntimeError(f"Skill package field {field} is invalid: {skill_id}")
         for field in ("workflow", "quality_checks", "supported_tasks", "exclusions",
                       "deliverables", "permission_requirements", "references"):
-            if not isinstance(item[field], list) or not item[field]:
-                raise RuntimeError(f"Skill package field {field} must be a non-empty list.")
+            if (not isinstance(item[field], list) or not item[field] or len(item[field]) > 40
+                    or any(not isinstance(value, str) or not value.strip() or len(value) > 5000
+                           for value in item[field])):
+                raise RuntimeError(f"Skill package field {field} must be a bounded non-empty text list.")
         for field in ("prerequisites", "required_tools", "external_sources"):
-            if not isinstance(item[field], list):
-                raise RuntimeError(f"Skill package field {field} must be a list.")
+            if (not isinstance(item[field], list) or len(item[field]) > 40
+                    or any(not isinstance(value, str) or len(value) > 500 for value in item[field])):
+                raise RuntimeError(f"Skill package field {field} must be a bounded text list.")
         for field in ("input_schema", "output_schema"):
             if not isinstance(item[field], dict) or item[field].get("type") != "object":
                 raise RuntimeError(f"Skill package field {field} must declare an object schema: {skill_id}")
         packages[skill_id] = item
     # Preserve every shipped version once, then apply an owner-selected rollback snapshot.
-    from datetime import datetime, timezone
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as connection:
         for package in packages.values():
