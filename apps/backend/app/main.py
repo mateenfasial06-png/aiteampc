@@ -248,11 +248,11 @@ def list_scoped_memory(agent_id: str = "user", limit: int = 200) -> list[dict]:
 @app.post("/api/v1/memory/scoped", status_code=status.HTTP_201_CREATED, tags=["memory"])
 def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
     try:
-        return MemoryStore().create(
-            scope=payload.scope, content=payload.content, actor_agent_id="user",
-            owner_agent_id=payload.owner_agent_id, project_id=payload.project_id,
-            category=payload.category, source_type=payload.source_type, source_ref=payload.source_ref,
-        )
+        return execute_owner_tool("memory", "create_scoped", {
+            "scope": payload.scope, "content": payload.content, "owner_agent_id": payload.owner_agent_id,
+            "project_id": payload.project_id, "category": payload.category,
+            "source_type": payload.source_type, "source_ref": payload.source_ref,
+        })
     except (ValueError, PermissionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -260,7 +260,8 @@ def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
 @app.patch("/api/v1/memory/scoped/{memory_id}", tags=["memory"])
 def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> dict:
     try:
-        return MemoryStore().update(memory_id, payload.content, actor_agent_id="user")
+        return execute_owner_tool("memory", "update_scoped",
+                                  {"memory_id": memory_id, "content": payload.content})
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ValueError, PermissionError) as exc:
@@ -270,7 +271,7 @@ def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> 
 @app.delete("/api/v1/memory/scoped/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["memory"])
 def delete_scoped_memory(memory_id: str) -> Response:
     try:
-        MemoryStore().delete(memory_id, actor_agent_id="user")
+        execute_owner_tool("memory", "delete_scoped", {"memory_id": memory_id})
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except PermissionError as exc:
