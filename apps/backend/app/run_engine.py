@@ -105,6 +105,7 @@ def _snapshot(run_id: str) -> dict:
         ).fetchall()
     return {
         "id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
+        "recovery_state": run["recovery_state"],
         "created_at": run["created_at"], "updated_at": run["updated_at"],
         "started_at": run["started_at"], "finished_at": run["finished_at"],
         "steps": [dict(step) for step in steps],
