@@ -207,3 +207,22 @@ def test_registry_rejects_non_public_or_non_https_navigation_urls() -> None:
             pass
         else:
             raise AssertionError(f"Unsafe URL was accepted: {url}")
+
+
+
+def test_cooperative_tool_deadline_expires_and_scope_resets() -> None:
+    import time
+
+    from core.tools.execution_budget import check_tool_deadline, tool_deadline
+
+    try:
+        with tool_deadline(0.001):
+            time.sleep(0.005)
+            check_tool_deadline()
+    except TimeoutError as exc:
+        assert "deadline" in str(exc)
+    else:
+        raise AssertionError("Expired cooperative deadline must stop the adapter.")
+
+    # A completed/expired scope must not leak its deadline into later work.
+    check_tool_deadline()
