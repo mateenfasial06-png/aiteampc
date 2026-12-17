@@ -121,7 +121,8 @@ Still pending in Phase 1:
 - Action-specific fail-closed schemas now validate exact argument names, required fields, types, bounds, safe keys, URL rules and JSON depth/size before approval tickets are consumed.
 - Registry execution now serializes host/UI/workspace operations, allows Emergency Stop and terminal cancellation to bypass that lock, and caps normalized JSON results at 16 MB. Terminal subprocesses retain their own 120-second timeout and 24 KB output cap.
 - The authenticated Emergency Stop API now delegates to the same registered stop handler instead of duplicating its desktop, terminal and task-run cancellation steps. The remaining direct desktop enable/disable controls are deliberate user-only safety controls; they are not agent-callable tool actions.
-- Still pending: define and enforce cooperative per-adapter deadlines for non-terminal operations; audit remaining human-decision/status endpoints and confirm no alternate action path can bypass the registry.
+- Cooperative per-tool budgets are now enforced at registry entry/exit, with deadline checkpoints in desktop typing/window enumeration, workspace traversal/file operations, PC inventory scans, editor discovery and managed-process inspection. These are cooperative deadlines, not unsafe thread-kill guarantees; terminal subprocesses continue to use their own hard process timeout.
+- Still pending: audit remaining human-decision/status endpoints and confirm no alternate action path can bypass the registry; add final recovery and stress coverage in Phase 10.
 
 These are partial implementation notes, not a Phase 1 exit-gate declaration.
 
