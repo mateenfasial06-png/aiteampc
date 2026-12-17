@@ -79,3 +79,20 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Removed the redundant trailing duplicate route block from `apps/backend/app/main.py`; retained the first definitions and their newer handoff/result-handback behavior.
 - Post-edit static parser result: 87 route declarations, 87 unique method/path pairs, 0 duplicate pairs, 0 duplicate route function names.
 - This is source-level verification only. FastAPI runtime route-table inspection and automated tests remain pending in the consolidated test phase.
+
+## Owner-action dispatcher and first route migration (completed increment)
+
+- Added a distinct `ToolRegistry.execute_owner(...)` dispatch path. It does not fabricate an agent ID or evaluate an owner request against a specialist permission profile.
+- Added `owner_actions` to `config/permissions.yaml` and a corresponding fail-closed `PolicyEngine.authorize_owner_action(tool, action)` check. An owner action must be explicitly listed and must also exist in the executable Tool Registry.
+- The owner dispatcher is called only by API handlers behind the existing per-launch local-session middleware. It requires the route to mark the request as an explicit owner action; Emergency Stop blocks these actions. Agent-originated requests continue to use the separate agent identity/profile policy and ApprovalGate.
+- Migrated the desktop and visible-browser route handlers for window listing/inspection, screenshot capture, focus, mouse movement, click, typing, key press, hotkey, scrolling, browser navigation and browser screenshot analysis to the shared registered handlers.
+- Existing adapter-level safeguards remain in force, including desktop enabled state, Windows-only checks, browser foreground recognition, HTTPS/public-host validation, coordinate/key allowlists, and cancellation checkpoints.
+- Intentionally not included in this first slice: desktop enable/disable and open-website controls; browser visual-target click; provider configuration; workspace, terminal, IDE, workflow, task/plan/run, and memory routes. These require their own narrow registered actions or separately documented owner-control contracts. Browser visual-target click still needs its one-use screenshot-token validation and a dedicated registered dispatch action before it can be marked migrated.
+- The dispatcher is a local owner-control path, not an agent approval ticket. A route call is authenticated by the existing local session; this increment does not add a second modal confirmation for each individual desktop/browser action.
+
+### Source-level verification for this increment
+
+- Static source inspection found zero remaining direct calls in `main.py` to the migrated desktop/browser adapter methods.
+- The shared owner dispatch helper is present; the registry owner method, policy check and YAML owner allowlist are present.
+- The helper is used at 10 desktop call sites and 9 browser call sites (browser screenshot capture is also used by the screenshot-analysis route).
+- This is not a runtime route-table check and not an automated test. Tests remain deferred; Windows behavior remains unverified.
