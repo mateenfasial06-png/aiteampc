@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 
 def _utc_now() -> str:
@@ -343,6 +343,27 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_knowledge_records_updated ON knowledge_records(archived_at, updated_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (17, _utc_now()))
+        if 18 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS projects (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 120),
+                    description TEXT NOT NULL DEFAULT '',
+                    root_path TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS project_agent_assignments (
+                    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                    agent_id TEXT NOT NULL,
+                    assigned_at TEXT NOT NULL,
+                    PRIMARY KEY(project_id, agent_id)
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_project_agent_assignments_agent ON project_agent_assignments(agent_id, project_id)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (18, _utc_now()))
         connection.commit()
 
 
