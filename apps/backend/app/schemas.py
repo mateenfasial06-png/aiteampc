@@ -110,8 +110,10 @@ class AgentPlanDecision(BaseModel):
 
 
 class AgentPlanStep(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
     title: str = Field(min_length=1, max_length=200)
-    agent_id: str = Field(min_length=2, max_length=40)
+    agent_id: str = Field(min_length=2, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
     objective: str = Field(min_length=1, max_length=600)
 
 
