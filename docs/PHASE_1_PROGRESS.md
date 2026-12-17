@@ -128,3 +128,10 @@
 - Kept the existing one-use 120-second token and exact screenshot binding logic intact: token is consumed once, target index is validated, a fresh foreground-browser screenshot is captured, and browser identity/title/dimensions plus SHA-256 image digest must match before the click is issued.
 - This action is available only through the authenticated local-owner route and is blocked by Emergency Stop. It does not grant specialist agents access to visual clicking.
 - Verification performed: source-level confirmation of registration, allowlist and route dispatch. No automated tests, runtime route-table check or Windows PC test was run.
+## 11. Desktop lifecycle and secure website route migration
+
+- Registered desktop.enable, desktop.disable, and desktop.open_secure_website in the shared Windows adapter registry and explicit owner allowlist.
+- Migrated all three corresponding API routes to the owner dispatcher. The existing secure website adapter continues to enforce HTTPS and public-address restrictions.
+- Added a narrow Emergency Stop exception for the exact desktop.disable action only. Both the API helper and ToolRegistry reject use of this exception for any other action. Desktop enable and website opening remain blocked during Emergency Stop.
+- Corrected the pc_operator.allow YAML indentation and ensured click_visual_target is listed under the browser owner actions, not as a malformed sibling of the profile's allow list.
+- Static source review confirms the intended route-to-registry wiring. No automated tests, YAML runtime parse, FastAPI route-table check or Windows verification was performed; consolidated tests remain deferred.
