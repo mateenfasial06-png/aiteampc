@@ -116,6 +116,7 @@ class AgentPlanCreate(BaseModel):
     provider: Literal["groq", "gemini"]
     slot: int = Field(default=1, ge=1, le=4)
     model: str = Field(min_length=2, max_length=100)
+    project_id: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 class AgentPlanDecision(BaseModel):
@@ -134,6 +135,7 @@ class AgentPlanRead(BaseModel):
     request: str
     provider: Literal["groq", "gemini"]
     model: str
+    project_id: str = ""
     plan: list[AgentPlanStep]
     status: Literal["pending", "approved", "rejected"]
     created_at: datetime
