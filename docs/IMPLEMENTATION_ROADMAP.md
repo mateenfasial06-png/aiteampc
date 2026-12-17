@@ -22,7 +22,7 @@
 **Exit gate:** No legacy action route bypasses central policy; existing data migrates safely.
 
 ## Phase 2 — Agent runtime and orchestration
-- Complete MAXIMUS intent handling and FALCON plan/dispatch/handoff/review.\n- Implemented: specialist handoff, owner-approved tool requests, persisted pause/resume and MAXIMUS final run review; remaining: intent routing, structured review evidence and end-to-end orchestration acceptance.
+- Complete MAXIMUS intent handling and FALCON plan/dispatch/handoff/review.\n- Implemented: deterministic MAXIMUS intent hints, specialist handoff, owner-approved tool requests, persisted pause/resume and MAXIMUS final run review. Remaining: end-to-end orchestration acceptance and richer evidence validation.
 - Define structured agent task context and output contracts.
 - Add dependency, retry, concurrency, time and delegation budgets.
 - Preserve explicit start/approval for protected runs.
