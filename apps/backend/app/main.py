@@ -707,9 +707,15 @@ def get_task_run(run_id: str) -> dict:
             raise HTTPException(status_code=404, detail="Task run not found.")
         steps = connection.execute("SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)).fetchall()
         handoff = connection.execute("SELECT * FROM run_handoffs WHERE run_id=?", (run_id,)).fetchone()
+    try:
+        review = json.loads(run["review_json"] or "{}")
+    except (TypeError, ValueError):
+        review = {"error": "Stored review record is malformed."}
     return {"id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
             "created_at": run["created_at"], "updated_at": run["updated_at"],
             "started_at": run["started_at"], "finished_at": run["finished_at"],
+            "review_status": run["review_status"], "review": review,
+            "reviewed_at": run["reviewed_at"],
             "handoff": dict(handoff) if handoff else None,
             "steps": [dict(step) for step in steps]}
 
