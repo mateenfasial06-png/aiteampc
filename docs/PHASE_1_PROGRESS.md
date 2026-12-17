@@ -392,3 +392,5 @@
 - Scoped memory creation now atomically skips exact active duplicates within the same scope/owner/project boundary and records a metadata-only audit event; archived entries do not block a new active record.
 
 - Agent chat and FALCON run steps now select model task budgets by canonical role: FALCON planning, AXEL coding, ARES/TITAN/HUNTER research, specialist review for PC/creative/security roles, and MAXIMUS conversation. Provider choices remain explicit and no automatic fallback is enabled.
+
+- Added optional owner-entered mark prices for open paper positions, with manual-source metadata and unrealized P&L calculations. No market feed or exchange integration is used.
