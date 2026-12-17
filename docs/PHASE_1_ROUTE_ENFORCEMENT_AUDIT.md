@@ -145,3 +145,17 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Added a narrowly scoped Emergency Stop cancellation exception for exactly `orchestration.cancel_run`, alongside the existing `terminal.cancel_command`. Both the API helper and ToolRegistry check exact tool/action pairs; no other orchestration action can use this exception.
 - Run listing remains read-only. Plan creation, plan decision and enqueue routes remain separate pending migration because they include model generation or durable dependency/run creation logic that must retain its existing validation and approval semantics.
 - Source-level checks only; automated tests, YAML runtime parsing, FastAPI route-table verification and Windows execution remain unverified.
+
+
+## Scoped memory mutation owner-dispatch migration (completed increment)
+
+- Migrated scoped memory create, update and delete routes to the registered owner-action dispatcher.
+- Registered exactly three owner actions backed by the existing `MemoryStore`; the scope model, user actor identity, secret rejection, content-size limits, owner-agent/project metadata checks, and version increments remain in the domain service.
+- Memory reads remain read-only and continue using `MemoryStore.list_for_agent` visibility filtering. No broad direct SQL memory mutation was introduced.
+- Memory mutations are blocked during Emergency Stop by the shared owner-action gate. These are owner operations and are not granted to specialist agents.
+- Source-level verification only. Automated tests, runtime YAML parsing, FastAPI route-table verification and Windows execution remain unverified.
+
+## Remaining plan lifecycle work
+
+- FALCON plan generation still calls the configured provider directly after request sanitization and canonical agent validation; persistence is not yet a registered owner action.
+- Plan approve/reject and approved-plan enqueue still mutate plan/run persistence directly. They remain pending because they need a shared handler preserving pending-only decisions, single-enqueue protection, dependency order, and canonical specialist authorization.
