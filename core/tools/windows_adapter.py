@@ -10,10 +10,10 @@ from typing import Any
 
 try:
     # Normal launcher/CI path: backend is imported as the `app` package.
-    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine, orchestration
+    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine, orchestration, voice
 except ModuleNotFoundError:
     # Fallback for tools importing the repository as a namespace package.
-    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine, orchestration
+    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine, orchestration, voice
 
 from core.tools.registry import ToolRegistry
 from core.memory.store import MemoryStore
@@ -443,6 +443,16 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     add("scheduler", "cancel", "orchestration", lambda a: update_schedule_state(a, "cancel"))
     add("scheduler", "process_due", "system_security", process_due_schedules)
     add("scheduler", "run_confirmed", "orchestration", run_scheduled_job)
+
+    # Explicit user-triggered speech operations. Stop remains available during Emergency Stop.
+    add("voice", "transcribe", "pc_operator", lambda a: voice.transcribe_audio(
+        str(a["audio_base64"]), str(a.get("provider", "groq")), int(a.get("slot", 1)),
+        str(a.get("model", "whisper-large-v3-turbo")), a.get("language"),
+    ))
+    add("voice", "speak", "pc_operator", lambda a: voice.speak_text(
+        str(a["text"]), a.get("voice_name"),
+    ))
+    add("voice", "stop", "pc_operator", lambda _: voice.stop_speech())
 
     # Read-only hardware and resource inventory.
     add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
