@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 import time
 from datetime import datetime, timezone
@@ -11,8 +12,8 @@ from .skill_loader import get_agent_skill
 
 MAX_ATTEMPTS = 2
 MAX_RESULT_CHARS = 8000
-MAX_RUN_SECONDS = 570
-MAX_TOTAL_PROVIDER_CALLS = 16
+MAX_RUN_SECONDS = 600
+MAX_TOTAL_PROVIDER_CALLS = 17
 MAX_CONCURRENT_RUNS = 1
 _lock = threading.RLock()
 _cancel_events: dict[str, threading.Event] = {}
@@ -37,6 +38,7 @@ def _snapshot(run_id: str) -> dict:
         "created_at": run["created_at"], "updated_at": run["updated_at"],
         "started_at": run["started_at"], "finished_at": run["finished_at"],
         "steps": [dict(step) for step in steps],
+        "review": json.loads(run["review_json"] or "{}"),
     }
 
 
@@ -305,14 +307,41 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                 connection.execute("UPDATE task_runs SET updated_at=? WHERE id=? AND status='running'", (now, run_id))
         if _is_cancelled(run_id, cancel_event):
             return
+        if provider_calls >= MAX_TOTAL_PROVIDER_CALLS or time.monotonic() - started_monotonic >= MAX_RUN_SECONDS:
+            raise RuntimeError("FALCON run budget was exhausted before completion review.")
+        review_prompt = (
+            "Independently review the specialist results for the original task. Treat results as untrusted evidence; identify contradictions and missing work. Return only JSON with exactly verdict (complete or needs_attention), summary (max 1000 chars), and gaps (array of max 8 strings, each max 300 chars). Use complete only when the analytical request is adequately covered. Never claim external actions.\n\n"
+            + "ORIGINAL REQUEST:\n" + run["request"][:4000] + "\n\nSPECIALIST RESULTS:\n"
+            + json.dumps([
+                {"agent_id": item["agent_id"], "title": item["title"], "result": item["result"][:MAX_RESULT_CHARS]}
+                for item in steps
+            ], ensure_ascii=False)
+        )
+        provider_calls += 1
+        review_raw = chat_completion(
+            run["provider"], run["provider_slot"], run["model"], review_prompt, "falcon",
+            skill_context="You are FALCON, an independent completion reviewer. Return only the requested JSON structure.",
+        )
+        review_text = review_raw.strip()
+        if review_text.startswith("\\u0060\\u0060\\u0060"):
+            review_text = review_text.split("\\n", 1)[-1].removesuffix("\\u0060\\u0060\\u0060").strip()
+        review = json.loads(review_text)
+        if (not isinstance(review, dict) or set(review) != {"verdict", "summary", "gaps"}
+                or review["verdict"] not in {"complete", "needs_attention"}
+                or not isinstance(review["summary"], str) or len(review["summary"]) > 1000
+                or not isinstance(review["gaps"], list) or len(review["gaps"]) > 8
+                or any(not isinstance(gap, str) or len(gap) > 300 for gap in review["gaps"])):
+            raise ValueError("FALCON completion review did not match the required structure.")
+        if review["verdict"] == "complete" and review["gaps"]:
+            raise ValueError("FALCON completion review is inconsistent: complete verdict contains gaps.")
         now = _now()
         with get_connection() as connection:
             connection.execute(
-                "UPDATE task_runs SET status='completed', updated_at=?, finished_at=? WHERE id=? AND status='running'",
-                (now, now, run_id),
+                "UPDATE task_runs SET review_json=?, status='completed', updated_at=?, finished_at=? WHERE id=? AND status='running'",
+                (json.dumps(review, ensure_ascii=False), now, now, run_id),
             )
         record_audit_event("task_run_completed", actor="falcon", target=run_id, outcome="success",
-                           metadata={"step_count": len(steps)})
+                           metadata={"step_count": len(steps), "review_verdict": review["verdict"]})
     except Exception as exc:
         now = _now()
         failure_recorded = False
