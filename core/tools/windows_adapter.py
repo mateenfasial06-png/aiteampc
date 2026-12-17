@@ -4,14 +4,16 @@ These adapters wrap existing backend modules; API routes are migrated to this
 registry incrementally. Never call these functions directly from model output.
 """
 from __future__ import annotations
+from datetime import datetime, timezone
+from uuid import uuid4
 from typing import Any
 
 try:
     # Normal launcher/CI path: backend is imported as the `app` package.
-    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers
+    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database
 except ModuleNotFoundError:
     # Fallback for tools importing the repository as a namespace package.
-    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers
+    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database
 
 from core.tools.registry import ToolRegistry
 from core.tools import process_manager
@@ -81,6 +83,48 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
     add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
     add("terminal", "cancel_command", "developer", lambda _: (terminal_runner.cancel_all() or {"cancelled": True}))
+
+    # Task records are owner-managed control-plane data, not specialist self-authorization.
+    def create_task_record(args: dict[str, Any]) -> dict:
+        now = datetime.now(timezone.utc).isoformat()
+        task = {
+            "id": str(uuid4()), "title": str(args["title"]).strip(),
+            "agent_id": str(args["agent_id"]), "status": "queued",
+            "created_at": now, "updated_at": now,
+        }
+        if not task["title"]:
+            raise ValueError("Task title cannot be blank.")
+        with database.get_connection() as connection:
+            connection.execute(
+                """INSERT INTO tasks
+                   (id, title, agent_id, status, created_at, updated_at)
+                   VALUES (:id, :title, :agent_id, :status, :created_at, :updated_at)""",
+                task,
+            )
+        return task
+
+    def update_task_record(args: dict[str, Any]) -> dict:
+        now = datetime.now(timezone.utc).isoformat()
+        with database.get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?",
+                (str(args["status"]), now, str(args["task_id"])),
+            )
+            if cursor.rowcount == 0:
+                raise LookupError("Task not found.")
+            row = connection.execute("SELECT * FROM tasks WHERE id = ?", (str(args["task_id"]),)).fetchone()
+        return dict(row)
+
+    def delete_task_record(args: dict[str, Any]) -> dict:
+        with database.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (str(args["task_id"]),))
+        if cursor.rowcount == 0:
+            raise LookupError("Task not found.")
+        return {"deleted": True}
+
+    add("tasks", "create", "orchestration", create_task_record)
+    add("tasks", "update_status", "orchestration", update_task_record)
+    add("tasks", "delete", "orchestration", delete_task_record)
 
     # Provider secrets are written only to OS credential storage; never return or log the value.
     add("providers", "save_api_key", "system_security",
