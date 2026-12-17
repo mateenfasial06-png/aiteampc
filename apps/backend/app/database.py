@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 
 def _utc_now() -> str:
@@ -441,6 +441,27 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             if "reviewed_at" not in columns:
                 connection.execute("ALTER TABLE task_runs ADD COLUMN reviewed_at TEXT")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (24, _utc_now()))
+        if 25 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS skill_package_versions (
+                    skill_id TEXT NOT NULL,
+                    version TEXT NOT NULL,
+                    package_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    created_by TEXT NOT NULL DEFAULT 'system',
+                    PRIMARY KEY(skill_id, version)
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS skill_package_version_state (
+                    skill_id TEXT PRIMARY KEY,
+                    active_version TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    updated_by TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_skill_package_versions_created ON skill_package_versions(skill_id, created_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (25, _utc_now()))
         connection.commit()
 
 
