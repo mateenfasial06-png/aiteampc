@@ -99,3 +99,27 @@ approval_required:
 emergency_stop:
   enabled: true
   behavior: stop_queued_automation_and_block_new_tool_actions
+
+# Explicit owner-initiated controls. Reachable only through authenticated local-session
+# API routes and the separate owner dispatcher; these do not grant model agents access.
+owner_actions:
+  desktop:
+    - capture_screen
+    - inspect_visible_window
+    - list_windows
+    - focus_window
+    - move_mouse
+    - click
+    - type_text
+    - press_key
+    - hotkey
+    - scroll
+  browser:
+    - list_browser_windows
+    - focus_browser
+    - capture_browser
+    - navigate_public_https
+    - click
+    - type_text
+    - press_key
+    - scroll
