@@ -9,12 +9,15 @@ from uuid import uuid4
 from .database import get_connection, record_audit_event
 from .providers import chat_completion
 from .skill_loader import get_agent_skill
+from core.orchestration.router import load_routing_policy
 
-MAX_ATTEMPTS = 2
+_ROUTING_POLICY = load_routing_policy()["routing"]
+MAX_PLAN_STEPS = min(_ROUTING_POLICY["max_plan_steps"], _ROUTING_POLICY["max_handoffs_per_task"])
+MAX_ATTEMPTS = 1 + _ROUTING_POLICY["max_retries_per_step"]
 MAX_RESULT_CHARS = 8000
 MAX_RUN_SECONDS = 600
-MAX_TOTAL_PROVIDER_CALLS = 17
-MAX_CONCURRENT_RUNS = 1
+MAX_TOTAL_PROVIDER_CALLS = MAX_PLAN_STEPS * MAX_ATTEMPTS + 1
+MAX_CONCURRENT_RUNS = _ROUTING_POLICY["max_concurrent_model_tasks"]
 _lock = threading.RLock()
 _cancel_events: dict[str, threading.Event] = {}
 _threads: dict[str, threading.Thread] = {}
