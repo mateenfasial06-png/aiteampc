@@ -120,3 +120,11 @@
 - Source-level check: zero direct calls remain in `main.py` to the migrated desktop/browser adapter methods; 10 desktop and 9 browser dispatch call sites use the owner helper.
 - Not yet migrated: desktop enable/disable and secure website opening, browser visual-target click (must retain one-use screenshot digest/token validation), workspace, terminal, IDE, provider/configuration, workflow persistence, task/plan/run, and memory mutations.
 - No automated tests were run. No FastAPI runtime route-table verification or Windows PC verification was performed.
+
+## 10. Browser visual-target click centralization
+
+- Added a registered `browser.click_visual_target` action and an explicit owner-action allowlist entry.
+- Migrated the browser visual-target endpoint to `execute_owner_tool(...)`; no direct browser-operator invocation remains in that route.
+- Kept the existing one-use 120-second token and exact screenshot binding logic intact: token is consumed once, target index is validated, a fresh foreground-browser screenshot is captured, and browser identity/title/dimensions plus SHA-256 image digest must match before the click is issued.
+- This action is available only through the authenticated local-owner route and is blocked by Emergency Stop. It does not grant specialist agents access to visual clicking.
+- Verification performed: source-level confirmation of registration, allowlist and route dispatch. No automated tests, runtime route-table check or Windows PC test was run.
