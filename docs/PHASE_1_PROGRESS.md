@@ -475,3 +475,10 @@
 - Knowledge update requests may include the version the owner last viewed.
 - The store checks that version before mutation and also includes the current version in the atomic SQL update predicate. Concurrent/stale edits fail with a conflict instead of silently overwriting newer content.
 - Revision snapshots are written before the update; API callers can refresh the current record and revision history before retrying.
+
+
+## 51. Scoped-memory optimistic concurrency
+
+- Scoped-memory update API accepts an optional `expected_version` and the store rejects stale versions before mutation.
+- The SQL update also includes the current version in its predicate, preventing silent lost updates if two owner edits race.
+- Existing scope ownership checks, secret rejection, metadata validation and pre-change revision snapshots remain in place.
