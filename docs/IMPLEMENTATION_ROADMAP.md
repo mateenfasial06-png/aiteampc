@@ -136,3 +136,12 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Keep runtime dependencies minimal and justified.
 - Do not begin destructive changes without a recoverable plan.
 - Tests are deliberately deferred until the approved feature set has been implemented, consistent with the user's project instruction; however, safety checks and implementation-time validation remain necessary to avoid accumulating broken code.
+
+
+### API security audit boundary
+
+- All non-health API requests pass through the per-launch local-session middleware; browser preflight is handled separately.
+- Agent-capable desktop, browser, filesystem, terminal and application operations must use the shared Tool Registry.
+- The following direct API operations are intentional user-only controls or human decisions, not agent-callable tool actions: Desktop Enable/Disable, workspace selection, workspace-change approve/reject, terminal-command approve/reject, and plan approve/reject. Keep them behind the local-session middleware and record an audit event for state-changing decisions.
+- Emergency Stop may use its direct safety fallback only before the shared core is initialized; normal operation must use the registered emergency-stop handler and runtime cancellation.
+- FALCON run start/cancel endpoints are user-triggered orchestration controls. They only start an approved, queued, model-only run; cancellation is cooperative and audited by the run engine.
