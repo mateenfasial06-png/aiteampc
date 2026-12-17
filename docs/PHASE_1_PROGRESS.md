@@ -347,3 +347,5 @@
 
 - FALCON plan creation and enqueue now require the selected project workspace to remain the active local workspace.
 - Specialist execution repeats the workspace and assignment checks before loading project-scoped memory or starting the model step. If the owner changes the selected workspace or removes the specialist assignment, the run fails closed rather than operating against a stale project context.
+
+- Added the pinned `tzdata` runtime dependency so IANA timezone scheduling works on Windows installations that do not ship a system timezone database.
