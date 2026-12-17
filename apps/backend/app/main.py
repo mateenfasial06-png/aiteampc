@@ -1745,6 +1745,56 @@ def post_provider_test(provider: str, payload: ProviderTestPayload) -> dict:
         raise HTTPException(status_code=502, detail="Provider test failed. Check key, model and network.") from exc
 
 
+@app.get("/api/v1/conversations", tags=["chat"])
+def list_conversations(agent_id: str | None = None, limit: int = 50) -> list[dict]:
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="Conversation limit must be between 1 and 100.")
+    if agent_id and agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    query = "SELECT id,agent_id,provider,model,created_at,updated_at FROM conversations"
+    params = []
+    if agent_id:
+        query += " WHERE agent_id=?"
+        params.append(agent_id)
+    query += " ORDER BY updated_at DESC LIMIT ?"
+    params.append(limit)
+    with get_connection() as connection:
+        rows = connection.execute(query, tuple(params)).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.get("/api/v1/conversations/{conversation_id}", tags=["chat"])
+def get_conversation(conversation_id: str) -> dict:
+    try:
+        if str(UUID(conversation_id)) != conversation_id:
+            raise ValueError("Invalid conversation ID.")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid conversation ID.") from exc
+    with get_connection() as connection:
+        conversation = connection.execute("SELECT * FROM conversations WHERE id=?", (conversation_id,)).fetchone()
+        if not conversation:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        messages = connection.execute(
+            """SELECT id,role,content,created_at FROM conversation_messages
+               WHERE conversation_id=? ORDER BY created_at,rowid LIMIT 200""",
+            (conversation_id,),
+        ).fetchall()
+    return {"conversation": dict(conversation), "messages": [dict(row) for row in messages]}
+
+
+@app.delete("/api/v1/conversations/{conversation_id}", tags=["chat"])
+def delete_conversation(conversation_id: str) -> dict:
+    try:
+        if str(UUID(conversation_id)) != conversation_id:
+            raise ValueError("Invalid conversation ID.")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid conversation ID.") from exc
+    try:
+        return execute_owner_tool("conversations", "delete", {"conversation_id": conversation_id})
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/chat", tags=["chat"])
 def post_chat(payload: ChatPayload) -> dict:
     if payload.agent_id not in get_agent_ids():
