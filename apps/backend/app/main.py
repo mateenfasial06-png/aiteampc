@@ -1049,7 +1049,7 @@ def _submit_agent_tool_request(
              task_id or "", source_step_id or "", created_at),
         )
     record_audit_event("agent_tool_request_created", actor=agent_id, target=request_id,
-                       metadata={"tool": tool_name, "action": action, "task_id": task_id or ""})
+                       metadata={"tool": tool_name, "action": action, "task_id": task_id or "", "source_step_id": source_step_id or ""})
     return {"id": request_id, "agent_id": agent_id, "tool_name": tool_name, "action": action,
             "summary": clean_summary, "arguments": arguments, "task_id": task_id or "", "source_step_id": source_step_id or "",
             "status": "pending", "execution_status": "pending", "created_at": created_at,
@@ -1087,7 +1087,7 @@ def list_agent_tool_requests(status_filter: str | None = None) -> list[dict]:
         "id": row["id"], "agent_id": row["agent_id"], "tool_name": row["tool_name"],
         "action": row["action"], "summary": row["summary"],
         "arguments": json.loads(row["arguments_json"]), "task_id": row["task_id"],
-        "status": row["status"], "execution_status": row["execution_status"],
+        "source_step_id": row["source_step_id"], "status": row["status"], "execution_status": row["execution_status"],
         "result": json.loads(row["result_json"]), "created_at": row["created_at"],
         "decided_at": row["decided_at"], "executed_at": row["executed_at"],
     } for row in rows]
@@ -1113,7 +1113,7 @@ def decide_agent_tool_request(request_id: str, payload: AgentToolRequestDecision
     return {"id": updated["id"], "agent_id": updated["agent_id"], "tool_name": updated["tool_name"],
             "action": updated["action"], "summary": updated["summary"],
             "arguments": json.loads(updated["arguments_json"]), "task_id": updated["task_id"],
-            "status": updated["status"], "execution_status": updated["execution_status"],
+            "source_step_id": updated["source_step_id"], "status": updated["status"], "execution_status": updated["execution_status"],
             "result": json.loads(updated["result_json"]), "created_at": updated["created_at"],
             "decided_at": updated["decided_at"], "executed_at": updated["executed_at"]}
 
