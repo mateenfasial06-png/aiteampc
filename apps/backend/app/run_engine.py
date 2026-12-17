@@ -114,27 +114,51 @@ def _snapshot(run_id: str) -> dict:
 
 
 def recover_interrupted_runs() -> int:
-    """Fail closed after a process restart; never silently resume model work."""
+    """Mark interrupted runs resumable without discarding completed handoffs."""
     now = _now()
     with get_connection() as connection:
         rows = connection.execute("SELECT id FROM task_runs WHERE status='running'").fetchall()
         for row in rows:
             run_id = row["id"]
             connection.execute(
-                "UPDATE task_runs SET status='failed', updated_at=?, finished_at=? WHERE id=? AND status='running'",
+                """UPDATE task_runs SET status='failed', recovery_state='interrupted',
+                   updated_at=?, finished_at=? WHERE id=? AND status='running'""",
                 (now, now, run_id),
             )
             connection.execute(
-                """UPDATE run_steps SET status='failed', error=?, updated_at=?
-                   WHERE run_id=? AND status='running'""",
-                ("Backend restarted before this step finished. Review and create a new plan.", now, run_id),
-            )
-            connection.execute(
-                """UPDATE run_steps SET status='cancelled', error=?, updated_at=?
-                   WHERE run_id=? AND status IN ('queued','blocked')""",
-                ("Cancelled because the backend restarted.", now, run_id),
+                """UPDATE run_steps SET status='queued',
+                   error='Interrupted by backend restart; awaiting explicit user resume.',
+                   updated_at=? WHERE run_id=? AND status='running'""",
+                (now, run_id),
             )
     return len(rows)
+
+
+def validate_resumable_state(steps: list[dict]) -> None:
+    """Require a completed prefix followed by one queued step and blocked dependants."""
+    if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_PLAN_STEPS:
+        raise RuntimeError("The interrupted run has an invalid number of steps.")
+    previous_id = None
+    pending_seen = False
+    for index, step in enumerate(steps):
+        if step.get("step_index") != index or step.get("depends_on_step_id") != previous_id:
+            raise RuntimeError("The interrupted run dependency chain is inconsistent.")
+        if not step.get("id"):
+            raise RuntimeError("An interrupted run step is missing its identifier.")
+        state = step.get("status")
+        if state == "completed":
+            if pending_seen or not str(step.get("result") or "").strip():
+                raise RuntimeError("Completed handoff results are not a valid resumable prefix.")
+        elif state == "queued":
+            if pending_seen:
+                raise RuntimeError("The interrupted run has multiple queued steps.")
+            pending_seen = True
+        elif state == "blocked":
+            if not pending_seen:
+                raise RuntimeError("A blocked step has no pending predecessor.")
+        else:
+            raise RuntimeError("The interrupted run contains a non-resumable step state.")
+        previous_id = step["id"]
 
 
 def ensure_accepting_runs() -> None:
@@ -186,6 +210,49 @@ def start_run(run_id: str) -> dict:
         _threads[run_id] = worker
         worker.start()
     record_audit_event("task_run_started", actor="local_user", target=run_id, outcome="success",
+                       metadata={"execution_mode": "model_only"})
+    return _snapshot(run_id)
+
+
+def resume_run(run_id: str) -> dict:
+    """Resume a restart-interrupted run only after an explicit local-user request."""
+    with _lock:
+        if _emergency_stop_latched:
+            raise RuntimeError("Emergency Stop is active. Restart AI Army before resuming a run.")
+        now = _now()
+        with get_connection() as connection:
+            run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
+            if not run:
+                raise ValueError("Task run not found.")
+            if run["status"] != "failed" or run["recovery_state"] != "interrupted":
+                raise RuntimeError("Only a run interrupted by backend restart can be resumed.")
+            active = connection.execute(
+                "SELECT COUNT(*) AS total FROM task_runs WHERE status='running'"
+            ).fetchone()["total"]
+            if active >= MAX_CONCURRENT_RUNS:
+                raise RuntimeError("The FALCON concurrency limit is reached. Wait for the active run to finish.")
+            plan = connection.execute("SELECT status FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
+            if not plan or plan["status"] != "approved":
+                raise RuntimeError("The source plan must remain approved.")
+            step_rows = connection.execute(
+                "SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)
+            ).fetchall()
+            validate_resumable_state([dict(step) for step in step_rows])
+            connection.execute(
+                """UPDATE task_runs SET status='running', recovery_state='', started_at=?,
+                   updated_at=?, finished_at=NULL WHERE id=? AND status='failed'
+                   AND recovery_state='interrupted'""",
+                (now, now, run_id),
+            )
+        cancel_event = threading.Event()
+        _cancel_events[run_id] = cancel_event
+        worker = threading.Thread(
+            target=_execute_run, args=(run_id, cancel_event),
+            name=f"ai-army-run-{run_id[:8]}", daemon=True,
+        )
+        _threads[run_id] = worker
+        worker.start()
+    record_audit_event("task_run_resumed", actor="local_user", target=run_id, outcome="success",
                        metadata={"execution_mode": "model_only"})
     return _snapshot(run_id)
 
@@ -256,7 +323,11 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
         if not run or run["plan_status"] != "approved":
             raise RuntimeError("Approved source plan is unavailable.")
         previous_result = ""
+        provider_calls = sum(int(step["attempts"]) for step in steps)
         for step in steps:
+            if step["status"] == "completed":
+                previous_result = step["result"]
+                continue
             if _is_cancelled(run_id, cancel_event):
                 return
             with get_connection() as connection:
@@ -275,7 +346,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                     previous_result = dependency["result"]
                 now = _now()
                 transition = connection.execute(
-                    "UPDATE run_steps SET status='running', attempts=0, updated_at=? WHERE id=? AND status='queued'",
+                    "UPDATE run_steps SET status='running', updated_at=? WHERE id=? AND status='queued'",
                     (now, step["id"]),
                 )
                 if transition.rowcount != 1:
@@ -307,7 +378,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             )
             result_text = ""
             last_error = ""
-            for attempt in range(1, MAX_ATTEMPTS + 1):
+            for attempt in range(int(step["attempts"]) + 1, MAX_ATTEMPTS + 1):
                 if _is_cancelled(run_id, cancel_event):
                     return
                 if time.monotonic() - started_monotonic >= MAX_RUN_SECONDS:
