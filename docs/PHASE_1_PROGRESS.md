@@ -160,3 +160,12 @@
 - Task create, status update and delete now use registered owner actions. Canonical agent ID validation remains in the API before creation; task list remains read-only.
 - Both provider and task mutations are blocked by Emergency Stop and are owner-only, not specialist agent capabilities.
 - Static source review only; automated tests, runtime YAML parsing, FastAPI route-table verification and Windows verification remain pending.
+
+
+## 15. FALCON run lifecycle owner-dispatch migration
+
+- Run start, explicit handoff resume and run cancellation now dispatch through registered owner actions.
+- The run engine's persisted state, approved-plan check, ready-handoff requirement and no-automatic-resume behavior remain unchanged.
+- Emergency Stop blocks start/resume but permits only the exact `orchestration.cancel_run` action for fail-safe cancellation. The registry and API helper both enforce the narrow pair allowlist.
+- Plan creation, plan decision and enqueue remain pending as separate control-plane operations.
+- Static inspection only; no automated tests, runtime YAML parse, FastAPI route-table verification or Windows test was run.
