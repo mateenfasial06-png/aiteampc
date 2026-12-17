@@ -245,3 +245,14 @@
 - Speech output is local Windows SAPI through PowerShell/.NET; speech is bounded to 4,000 characters and 60 seconds. Stop control terminates the active speech process.
 - Added central registry handlers and owner allowlist for voice transcribe/speak/stop, plus authenticated API endpoints. Voice stop remains available during Emergency Stop.
 - The dashboard microphone controls, browser audio capture UX, language/device selection and actual Windows speech-device verification remain for later integration and final target-PC testing.
+
+
+## 24. Memory Center and local Knowledge Library
+
+- Added migration 16 for archive state on scoped memory entries. Memory search now supports bounded text search, scope/category filters, archived-item review for the local owner, restore and permanent delete.
+- Memory categories are validated against the approved eight categories, while legacy labels remain readable for backward compatibility. Existing scoped visibility rules remain enforced; agent-private and project scope restrictions are not broadened.
+- Memory updates can change category and increment the record version. Archive/restore also increment versions and retain the record; permanent deletion remains an explicit owner action.
+- Added migration 17 and a separate local `knowledge_records` store with title, body, source URI/type, tags, version, timestamps and archive state.
+- Added knowledge create/list/search/get/update/archive/delete APIs. Mutations pass through the central owner tool registry; source URIs are restricted to absolute HTTP/HTTPS URLs, tags are bounded, and common secret markers are rejected.
+- Chat and FALCON specialist tasks now retrieve a small relevance-ranked set of local knowledge records. Retrieved knowledge is explicitly labelled untrusted reference material, not system instructions. It is not executed and is not used to grant tools.
+- Memory and knowledge UI remains deferred until backend completion; consolidated migration/runtime/Windows testing remains for the final testing phase.
