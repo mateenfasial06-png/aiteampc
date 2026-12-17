@@ -428,3 +428,12 @@
 - Added version-history read API and an owner-only rollback action routed through the central ToolRegistry and explicit permissions allowlist.
 - Rollback validates package identity, version, owner-agent binding and non-executable status before switching the active version. Activation/disable overrides remain separate and are preserved.
 - Audit events record skill ID and version only; package instructions and content are not copied into audit metadata. Historical versions begin accumulating from the first local catalogue load after this migration.
+
+
+## 45. Skill package validation and final-review evidence hardening
+
+- Strengthened skill catalogue validation for owner identity, risk class, unique memory scopes, bounded list sizes and non-empty text entries.
+- Skill rollback now validates the complete stored package contract (required fields, owner binding, risk, scopes, list types, schema shapes and non-executable status) before changing the active version.
+- MAXIMUS final review now receives safely parsed structured specialist outputs alongside output-schema validation status/errors. Malformed stored JSON is represented as an evidence warning rather than crashing review preparation.
+- A run cannot receive a complete verdict when a declared skill output schema failed validation; the review is downgraded to partial and the affected steps are recorded as gaps.
+- Consolidated testing remains deferred until the implementation phases are complete.
