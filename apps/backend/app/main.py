@@ -37,6 +37,7 @@ async def lifespan(application: FastAPI):
     if persisted_state["emergency_stop"]:
         run_engine.latch_emergency_stop()
     application.state.core = core
+    run_engine.configure_delegation_authorizer(core.authorize_agent_work)
     try:
         yield
     finally:
@@ -191,6 +192,18 @@ def core_status() -> dict:
         "declared_capabilities": sorted(core.declared_tools.keys()),
         "model_routing": core.model_routing,
         "registered_actions": core.tools.describe(),
+        "agent_permission_profiles": {
+            agent_id: core.authorize_agent_work(agent_id)
+            for agent_id in sorted(core.agents)
+        } if not core.policy.emergency_stop else {
+            agent_id: {
+                "agent_id": agent_id,
+                "permission_profile": profile["permissions_profile"],
+                "execution_mode": "blocked_by_emergency_stop",
+                "tool_execution_enabled": False,
+            }
+            for agent_id, profile in core.agents.items()
+        },
         "emergency_stop": core.policy.emergency_stop,
         "runtime_workers": 1,
         "external_app_api_connectors": False,
@@ -281,6 +294,14 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=502, detail="FALCON planning request failed. Check provider, model and network.") from exc
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    try:
+        for step in steps:
+            core.authorize_agent_work(step["agent_id"])
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     now = now_iso()
     plan_id = str(uuid4())
     with get_connection() as connection:
@@ -341,6 +362,16 @@ def enqueue_approved_plan(plan_id: str) -> dict:
         steps = json.loads(plan["plan_json"])
         if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
             raise HTTPException(status_code=422, detail="Saved plan is invalid.")
+        core = getattr(app.state, "core", None)
+        if core is None:
+            raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+        try:
+            for step in steps:
+                if not isinstance(step, dict) or not isinstance(step.get("agent_id"), str):
+                    raise PermissionError("Saved plan contains an invalid agent assignment.")
+                core.authorize_agent_work(step["agent_id"])
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         connection.execute("INSERT INTO task_runs(id, plan_id, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)", (run_id, plan_id, now, now))
         previous_id = None
         for index, step in enumerate(steps):
