@@ -20,6 +20,22 @@ SUPPORTED_TASKS = {
 }
 
 
+def resolve_model_route(task: str, provider: str) -> dict[str, Any]:
+    """Resolve a user-visible provider choice without silent fallback."""
+    policy = load_model_routing()
+    if task not in policy["tasks"]:
+        raise ValueError("Unsupported model task category.")
+    if provider not in policy["tasks"][task]["providers"]:
+        raise ValueError(f"{provider} is not allowed for the {task} task category.")
+    return {
+        "task": task,
+        "provider": provider,
+        "max_output_tokens": policy["tasks"][task]["max_output_tokens"],
+        "timeout_seconds": policy["limits"]["request_timeout_seconds"],
+        "automatic_fallback": False,
+    }
+
+
 def load_model_routing() -> dict[str, Any]:
     if not CONFIG.is_file():
         raise RuntimeError("Model routing configuration is missing.")
