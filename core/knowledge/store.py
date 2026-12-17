@@ -77,6 +77,30 @@ class KnowledgeStore:
                 break
         return results
 
+    def search_relevant(self, query: str, *, limit: int = 5) -> list[dict]:
+        """Return a small relevance-ranked set of non-archived local reference records."""
+        if not 1 <= limit <= 10:
+            raise ValueError("Knowledge relevance limit must be between 1 and 10.")
+        terms = {
+            token for token in "".join(ch.lower() if ch.isalnum() else " " for ch in query).split()
+            if len(token) >= 3
+        }
+        if not terms:
+            return []
+        candidates = self.list(limit=300)
+        ranked = []
+        for item in candidates:
+            title = item["title"].casefold()
+            content = item["content"].casefold()
+            tags = " ".join(item["tags"]).casefold()
+            score = sum(4 for term in terms if term in title)
+            score += sum(2 for term in terms if term in tags)
+            score += sum(1 for term in terms if term in content)
+            if score:
+                ranked.append((score, item))
+        ranked.sort(key=lambda pair: (pair[0], pair[1]["updated_at"]), reverse=True)
+        return [item for _, item in ranked[:limit]]
+
     def get(self, record_id: str) -> dict:
         with get_connection() as connection:
             row = connection.execute("SELECT * FROM knowledge_records WHERE id=?", (record_id,)).fetchone()
