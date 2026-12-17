@@ -327,9 +327,14 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     add("tasks", "delete", "orchestration", delete_task_record)
 
     # Provider secrets are written only to OS credential storage; never return or log the value.
-    add("providers", "save_api_key", "system_security",
-        lambda a: (providers.save_provider_key(str(a["provider"]), int(a["slot"]), str(a["api_key"]))
-                   or {"saved": True, "slot": int(a["slot"])}))
+    def save_provider_credential(args: dict[str, Any]) -> dict:
+        provider_name, slot_number = str(args["provider"]), int(args["slot"])
+        providers.save_provider_key(provider_name, slot_number, str(args["api_key"]))
+        database.record_audit_event("provider_key_saved", actor="local_user", target=provider_name,
+                                    outcome="success", metadata={"slot": slot_number})
+        return {"saved": True, "provider": provider_name, "slot": slot_number}
+
+    add("providers", "save_api_key", "system_security", save_provider_credential)
 
     # Browser workflow persistence is an owner-only local configuration action.
     def save_browser_workflow(args: dict[str, Any]) -> dict:
