@@ -118,9 +118,9 @@ The following Phase 1 work has been committed to `main`:
 - Core policy and approval-gate tests have been added; execution of the full test suite remains deferred to Phase 10 as requested.
 
 Still pending in Phase 1:
-- Add action-specific argument schemas and validation inside the registry/adapters, not only at individual HTTP routes.
-- Standardize bounded execution, timeout handling and result-size limits across every adapter.
-- Audit remaining human-decision/status endpoints and confirm no alternate action path can bypass the registry.
+- Action-specific fail-closed schemas now validate exact argument names, required fields, types, bounds, safe keys, URL rules and JSON depth/size before approval tickets are consumed.
+- Registry execution now serializes host/UI/workspace operations, allows Emergency Stop and terminal cancellation to bypass that lock, and caps normalized JSON results at 16 MB. Terminal subprocesses retain their own 120-second timeout and 24 KB output cap.
+- Still pending: define and enforce cooperative per-adapter deadlines for non-terminal operations; audit remaining human-decision/status endpoints and confirm no alternate action path can bypass the registry.
 
 These are partial implementation notes, not a Phase 1 exit-gate declaration.
 
