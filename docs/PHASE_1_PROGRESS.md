@@ -396,3 +396,12 @@
 - Added optional owner-entered mark prices for open paper positions, with manual-source metadata and unrealized P&L calculations. No market feed or exchange integration is used.
 
 - Added a paper portfolio summary with cash, marked market value, realized/unrealized P&L and simulated equity. Total equity/unrealized P&L remain unavailable until every open position has a manual mark price.
+
+
+## 41. MAXIMUS final run review
+
+- Added migration 24 to persist review status, structured review JSON and review timestamp on each FALCON run.
+- After every specialist step completes, MAXIMUS performs a final bounded review against the original request and each specialist objective/result. The reviewer is model-only and has no tool execution capability.
+- The review contract records complete/partial/blocked verdict, summary, completed step references, gaps, quality-check observations and recommendations. Invalid or failed reviews are explicitly marked failed with a safe diagnostic; the specialist run remains completed but does not claim a successful review.
+- Run detail/list APIs now expose review status and structured review. Audit events record only review status/verdict metadata, not full model output.
+- Final review is skipped if a run is cancelled or a specialist/handoff has not completed. Consolidated tests remain deferred until implementation completion, as requested.
