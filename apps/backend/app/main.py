@@ -370,6 +370,8 @@ def get_task_run(run_id: str) -> dict:
         steps = connection.execute("SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)).fetchall()
     step_items = [dict(step) for step in steps]
     return {"id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
+            "recovery_state": run["recovery_state"],
+            "can_resume": run["status"] == "failed" and run["recovery_state"] == "interrupted" and run["review_attempts"] == 0,
             "created_at": run["created_at"], "updated_at": run["updated_at"],
             "started_at": run["started_at"], "finished_at": run["finished_at"],
             "review": json.loads(run["review_json"] or "{}"),
