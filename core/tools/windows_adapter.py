@@ -89,6 +89,6 @@ def register_windows_tools(registry: ToolRegistry) -> None:
 
     # Read-only hardware and resource inventory.
     add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
-    add("system", "read_resource_usage", "system_security", lambda _: resource_manager.build_resource_status())
+    add("system", "read_resource_usage", "system_security", lambda a: resource_manager.build_resource_status(a.get("saved_scan")))
     add("processes", "list_ai_army_processes", "system_security", lambda _: process_manager.list_ai_army_processes())
     add("processes", "inspect_process", "system_security", lambda a: process_manager.inspect_process(int(a["pid"])))
