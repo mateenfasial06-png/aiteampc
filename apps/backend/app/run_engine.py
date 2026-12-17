@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from urllib.error import HTTPError, URLError
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -22,6 +23,13 @@ _lock = threading.RLock()
 _cancel_events: dict[str, threading.Event] = {}
 _threads: dict[str, threading.Thread] = {}
 _emergency_stop_latched = False
+
+
+def is_retryable_provider_error(error: Exception) -> bool:
+    """Retry only transient transport and provider-server failures."""
+    if isinstance(error, HTTPError):
+        return error.code in {408, 409, 425, 429} or 500 <= error.code <= 599
+    return isinstance(error, (URLError, TimeoutError, ConnectionError))
 
 
 def _now() -> str:
@@ -328,6 +336,14 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                     break
                 except Exception as exc:
                     last_error = f"{type(exc).__name__}: {str(exc)[:400]}"
+                    if not is_retryable_provider_error(exc) or attempt >= MAX_ATTEMPTS:
+                        break
+                    delay = min(2 ** (attempt - 1), 4)
+                    if time.monotonic() - started_monotonic + delay >= MAX_RUN_SECONDS:
+                        last_error = "Run execution budget would be exceeded before retry."
+                        break
+                    if cancel_event.wait(delay):
+                        return
             if _is_cancelled(run_id, cancel_event):
                 return
             if not result_text:
