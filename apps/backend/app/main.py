@@ -604,6 +604,7 @@ class DesktopOpenWebsitePayload(BaseModel):
 
 class DevelopmentToolLaunchPayload(BaseModel):
     tool_id: str = Field(min_length=16, max_length=16, pattern="^[a-f0-9]{16}$")
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 class WorkspaceReadPayload(BaseModel):
     path: str = Field(min_length=1, max_length=500)
@@ -775,9 +776,10 @@ def get_development_tools() -> dict:
 @app.post("/api/v1/development-tools/launch", tags=["development"])
 def launch_development_tool(payload: DevelopmentToolLaunchPayload) -> dict:
     try:
-        selected = workspace.current_workspace()
-        folder = selected["workspace"]["path"] if selected["selected"] else None
-        result = development_tools.launch_development_tool(payload.tool_id, folder)
+        result = execute_registered_tool(
+            "applications", "launch_editor", {"tool_id": payload.tool_id},
+            approval_id=payload.approval_id,
+        )
         if result.get("workspace_opened"):
             record_audit_event("development_workspace_opened", actor="local_user",
                                target=payload.tool_id, outcome="success")
