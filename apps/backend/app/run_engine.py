@@ -507,11 +507,15 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                 "Do only the assigned analytical/reasoning task. State uncertainty and evidence limits clearly. "
                 "Return a concise result with findings and any next-step recommendation. "
                 + (
-                    "Because a declarative skill package is active, return the specialist result as one valid JSON object "
-                    "matching this output contract (no Markdown fences): "
-                    + json.dumps([{"skill_id": item["id"], "output_schema": item["output_schema"]} for item in selected_skills], ensure_ascii=False) + ". "
-                    if selected_skills else ""
-                )
+                    (
+                        "Because one declarative skill package is active, return one JSON object directly matching this output schema (no Markdown fences): "
+                        + json.dumps(selected_skills[0]["output_schema"], ensure_ascii=False) + ". "
+                        if len(selected_skills) == 1 else
+                        "Because multiple declarative skill packages are active, return exactly one JSON object with a single key "
+                        "'skill_outputs', containing one item per selected skill. Each item must contain exactly 'skill_id' and 'output'; "
+                        "output must match that skill's schema. No Markdown fences. Required contracts: "
+                        + json.dumps([{"skill_id": item["id"], "output_schema": item["output_schema"]} for item in selected_skills], ensure_ascii=False) + ". "
+                    )
                 "If an actual registered tool action is needed, append a final block exactly as "
                 "AI_ARMY_TOOL_REQUESTS_JSON: followed by one JSON object: "
                 '{"tool_requests":[{"tool_name":"registered tool name",'
@@ -573,15 +577,39 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                         parsed_result = json.loads(clean_result)
                         if not isinstance(parsed_result, dict):
                             raise ValueError("Skill output must be a JSON object.")
-                        structured_result = parsed_result
-                        for package in selected_skills:
+                        if len(selected_skills) == 1:
+                            structured_result = parsed_result
+                            package = selected_skills[0]
                             output_validation_errors.extend(
                                 f"{package['id']}: {error}"
                                 for error in validate_schema(package["output_schema"], parsed_result)
                             )
+                        else:
+                            if set(parsed_result) != {"skill_outputs"} or not isinstance(parsed_result["skill_outputs"], list):
+                                raise ValueError("Multi-skill output must contain only a skill_outputs array.")
+                            entries = parsed_result["skill_outputs"]
+                            expected_ids = {package["id"] for package in selected_skills}
+                            seen_ids = set()
+                            if len(entries) != len(selected_skills):
+                                raise ValueError("Multi-skill output must contain exactly one entry per selected skill.")
+                            for entry in entries:
+                                if not isinstance(entry, dict) or set(entry) != {"skill_id", "output"}:
+                                    raise ValueError("Each skill_outputs entry must contain exactly skill_id and output.")
+                                skill_id = entry["skill_id"]
+                                if not isinstance(skill_id, str) or skill_id not in expected_ids or skill_id in seen_ids:
+                                    raise ValueError("Multi-skill output contains an unknown or duplicate skill ID.")
+                                seen_ids.add(skill_id)
+                                package = next(item for item in selected_skills if item["id"] == skill_id)
+                                output_validation_errors.extend(
+                                    f"{skill_id}: {error}"
+                                    for error in validate_schema(package["output_schema"], entry["output"])
+                                )
+                            if seen_ids != expected_ids:
+                                raise ValueError("Multi-skill output omitted a selected skill.")
+                            structured_result = parsed_result
                         output_validation_status = "valid" if not output_validation_errors else "invalid"
                     except (TypeError, ValueError) as exc:
-                        output_validation_errors.append(f"Output is not valid JSON matching the declared object contract: {type(exc).__name__}.")
+                        output_validation_errors.append(f"Output is not valid JSON matching the declared skill contract: {type(exc).__name__}.")
                 proposal_notes: list[str] = []
                 if proposals and _tool_request_submitter is None:
                     proposal_notes.append("Tool proposals were not queued because the approval service is unavailable.")
