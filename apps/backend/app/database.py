@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 
 def _utc_now() -> str:
@@ -258,6 +258,9 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
         if 12 not in applied:
             connection.execute("ALTER TABLE task_runs ADD COLUMN recovery_state TEXT NOT NULL DEFAULT '' CHECK(recovery_state IN ('', 'interrupted'))")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (12, _utc_now()))
+        if 13 not in applied:
+            connection.execute("ALTER TABLE task_runs ADD COLUMN review_attempts INTEGER NOT NULL DEFAULT 0 CHECK(review_attempts BETWEEN 0 AND 1)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (13, _utc_now()))
         connection.commit()
 
 
