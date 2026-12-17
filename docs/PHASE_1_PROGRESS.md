@@ -214,3 +214,14 @@
 - Added explicit owner allowlist entries for both browser workflow actions and the PC scan action. These remain owner-only, authenticated local-session operations and are blocked by Emergency Stop.
 - Static source verification: 8/8 targeted checks passed (legacy memory scope routing, browser workflow route/handler/allowlist wiring, PC scan route/handler/allowlist wiring).
 - No Python compilation, YAML runtime parse, automated test suite, FastAPI runtime route-table verification, or Windows PC scan has been run. These checks remain outstanding.
+
+
+## 21. Durable scheduler foundation (implementation increment)
+
+- Added database migration 14 for durable scheduled jobs, including one-time/daily/weekly recurrence metadata, timezone, provider/model selection, state and generated-plan reference.
+- Added timezone-aware ISO-8601 validation and due-time/recurrence calculations in the scheduler engine. Naive timestamps and invalid IANA timezones are rejected.
+- Added owner-only create, approve/reject, pause, resume, cancel and run-confirmed actions. Scheduled task text rejects common credential/OTP markers.
+- Added a 15-second backend polling loop. When an approved job becomes due, it only transitions to awaiting_confirmation and writes an audit event; it never executes a plan or external action automatically.
+- The explicit owner run action creates a normal pending FALCON plan. That plan still requires its own separate approval and enqueue action. Recurring schedules advance only after the owner confirms the due occurrence.
+- Added authenticated local API routes for schedule listing, creation, decision and controls. Scheduler actions are explicitly owner-allowlisted and blocked by Emergency Stop.
+- Implementation has not yet entered consolidated testing, per project instruction. Python compilation, migration execution, scheduler timing, API runtime and Windows verification remain pending.
