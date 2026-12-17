@@ -39,6 +39,7 @@ def generate_plan(provider: str, slot: int, model: str, request: str) -> list[di
         + "\n\nREQUEST:\n" + request,
         "falcon",
         skill_context=SYSTEM_PROMPT,
+        task_type="planning",
     )
     text = raw.strip()
     if text.startswith("```"):
