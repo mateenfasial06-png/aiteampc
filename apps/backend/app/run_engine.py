@@ -344,13 +344,19 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             run["provider"], run["provider_slot"], run["model"], review_prompt, "falcon",
             skill_context="You are FALCON, an independent completion reviewer. Return only the requested JSON structure.",
         )
+        if _is_cancelled(run_id, cancel_event):
+            return
+        if time.monotonic() - started_monotonic > MAX_RUN_SECONDS:
+            raise RuntimeError("FALCON run exceeded its execution budget during completion review.")
         review = _parse_completion_review(review_raw)
         now = _now()
         with get_connection() as connection:
-            connection.execute(
+            cursor = connection.execute(
                 "UPDATE task_runs SET review_json=?, status='completed', updated_at=?, finished_at=? WHERE id=? AND status='running'",
                 (json.dumps(review, ensure_ascii=False), now, now, run_id),
             )
+            if cursor.rowcount != 1:
+                return
         record_audit_event("task_run_completed", actor="falcon", target=run_id, outcome="success",
                            metadata={"step_count": len(steps), "review_verdict": review["verdict"]})
     except Exception as exc:
