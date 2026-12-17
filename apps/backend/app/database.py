@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 
 def _utc_now() -> str:
@@ -315,6 +315,11 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_due ON scheduled_jobs(status, run_at)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (14, _utc_now()))
+        if 15 not in applied:
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(run_steps)").fetchall()}
+            if "skill_ids_json" not in columns:
+                connection.execute("ALTER TABLE run_steps ADD COLUMN skill_ids_json TEXT NOT NULL DEFAULT '[]'")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (15, _utc_now()))
         connection.commit()
 
 
