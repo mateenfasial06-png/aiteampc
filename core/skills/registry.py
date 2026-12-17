@@ -7,6 +7,11 @@ from typing import Any
 
 import yaml
 
+try:
+    from app.database import get_connection, record_audit_event
+except ModuleNotFoundError:
+    from apps.backend.app.database import get_connection, record_audit_event
+
 CATALOG_PATH = Path(__file__).resolve().parents[2] / "skills" / "packages" / "catalog.yaml"
 VALID_AGENTS = {"maximus", "falcon", "blaze", "ares", "titan", "axel", "hunter", "nolan", "orion"}
 VALID_SCOPES = {"user", "agent_private", "team_shared", "project", "knowledge"}
@@ -62,6 +67,11 @@ def load_skill_packages() -> dict[str, dict[str, Any]]:
             if not isinstance(item[field], dict) or item[field].get("type") != "object":
                 raise RuntimeError(f"Skill package field {field} must declare an object schema: {skill_id}")
         packages[skill_id] = item
+    with get_connection() as connection:
+        states = connection.execute("SELECT skill_id, enabled FROM skill_package_state").fetchall()
+    for state in states:
+        if state["skill_id"] in packages:
+            packages[state["skill_id"]]["enabled"] = bool(state["enabled"])
     return packages
 
 
@@ -77,6 +87,28 @@ def list_skill_packages(*, agent_id: str | None = None, department: str | None =
             continue
         result.append(item)
     return sorted(result, key=lambda item: (item["department"], item["name"]))
+
+
+def set_skill_package_enabled(skill_id: str, enabled: bool, *, actor: str = "local_user") -> dict[str, Any]:
+    if not isinstance(enabled, bool):
+        raise ValueError("Skill enabled state must be true or false.")
+    packages = load_skill_packages()
+    if skill_id not in packages:
+        raise KeyError("Skill package not found.")
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO skill_package_state(skill_id,enabled,updated_at,updated_by)
+               VALUES(?,?,?,?)
+               ON CONFLICT(skill_id) DO UPDATE SET enabled=excluded.enabled,
+               updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
+            (skill_id, 1 if enabled else 0, now, actor),
+        )
+    record_audit_event("skill_package_state_changed", actor=actor, target=skill_id,
+                       outcome="success", metadata={"enabled": enabled})
+    load_skill_packages.cache_clear()
+    return {"id": skill_id, "enabled": enabled, "updated_at": now}
 
 
 def suggest_skill_packages(query: str, *, limit: int = 40) -> list[dict[str, Any]]:
