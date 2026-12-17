@@ -256,3 +256,12 @@
 - Added knowledge create/list/search/get/update/archive/delete APIs. Mutations pass through the central owner tool registry; source URIs are restricted to absolute HTTP/HTTPS URLs, tags are bounded, and common secret markers are rejected.
 - Chat and FALCON specialist tasks now retrieve a small relevance-ranked set of local knowledge records. Retrieved knowledge is explicitly labelled untrusted reference material, not system instructions. It is not executed and is not used to grant tools.
 - Memory and knowledge UI remains deferred until backend completion; consolidated migration/runtime/Windows testing remains for the final testing phase.
+
+
+## 25. Local project registry and scoped project memory
+
+- Added migration 18 for local projects and explicit project-to-agent assignments.
+- Added `ProjectStore` with project creation bound to the currently selected local workspace, canonical agent validation, assignment replacement and assigned-project lookup.
+- Added owner-only project APIs for listing, creating, retrieving and assigning agents. Project creation is refused until the user selects a workspace; project roots are not accepted as arbitrary paths from the API.
+- Chat memory retrieval now supplies the requesting agent's assigned project IDs, so project-scoped memory is visible only to assigned agents. Project-scoped memory creation requires an existing project.
+- No project UI or automated tests were added in this increment; dashboard work and consolidated final testing remain deferred.
