@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 
 def _utc_now() -> str:
@@ -326,6 +326,23 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 connection.execute("ALTER TABLE memory_entries ADD COLUMN archived_at TEXT")
             connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_entries_archived ON memory_entries(archived_at, updated_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (16, _utc_now()))
+        if 17 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS knowledge_records (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 240),
+                    content TEXT NOT NULL CHECK(length(content) BETWEEN 1 AND 100000),
+                    source_uri TEXT NOT NULL DEFAULT '',
+                    source_type TEXT NOT NULL DEFAULT 'user',
+                    tags_json TEXT NOT NULL DEFAULT '[]',
+                    version INTEGER NOT NULL DEFAULT 1 CHECK(version >= 1),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    archived_at TEXT
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_knowledge_records_updated ON knowledge_records(archived_at, updated_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (17, _utc_now()))
         connection.commit()
 
 
