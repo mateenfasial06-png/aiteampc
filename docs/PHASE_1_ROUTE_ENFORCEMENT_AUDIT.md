@@ -136,3 +136,12 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Migrated task create, status update and delete to registered owner actions. Agent identity is still validated against the canonical agent catalog before task creation. Task reads remain read-only direct database queries.
 - Task and provider mutations are blocked while Emergency Stop is active through the shared owner dispatch gate. These actions are owner-only; they are not added to specialist agent capability allowlists.
 - Source-level checks confirm route dispatch, registrations and explicit owner allowlists. Automated tests, YAML runtime parsing, FastAPI route-table verification and Windows runtime behavior remain unverified.
+
+
+## FALCON run lifecycle owner-dispatch migration (completed increment)
+
+- Migrated FALCON run start, explicit handoff resume and cancellation routes to registered owner actions.
+- Start and resume remain blocked by Emergency Stop and retain the run engine's own queued/approved-plan and ready-handoff checks.
+- Added a narrowly scoped Emergency Stop cancellation exception for exactly `orchestration.cancel_run`, alongside the existing `terminal.cancel_command`. Both the API helper and ToolRegistry check exact tool/action pairs; no other orchestration action can use this exception.
+- Run listing remains read-only. Plan creation, plan decision and enqueue routes remain separate pending migration because they include model generation or durable dependency/run creation logic that must retain its existing validation and approval semantics.
+- Source-level checks only; automated tests, YAML runtime parsing, FastAPI route-table verification and Windows execution remain unverified.
