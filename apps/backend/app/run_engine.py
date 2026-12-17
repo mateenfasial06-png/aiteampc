@@ -13,6 +13,7 @@ MAX_ATTEMPTS = 2
 MAX_RESULT_CHARS = 8000
 MAX_RUN_SECONDS = 570
 MAX_TOTAL_PROVIDER_CALLS = 16
+MAX_CONCURRENT_RUNS = 1
 _lock = threading.RLock()
 _cancel_events: dict[str, threading.Event] = {}
 _threads: dict[str, threading.Thread] = {}
@@ -87,6 +88,11 @@ def start_run(run_id: str) -> dict:
                 raise ValueError("Task run not found.")
             if run["status"] != "queued":
                 raise RuntimeError("Only a queued run can be started.")
+            active = connection.execute(
+                "SELECT COUNT(*) AS total FROM task_runs WHERE status='running'"
+            ).fetchone()["total"]
+            if active >= MAX_CONCURRENT_RUNS:
+                raise RuntimeError("The FALCON concurrency limit is reached. Wait for the active run to finish.")
             plan = connection.execute("SELECT status FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
             if not plan or plan["status"] != "approved":
                 raise RuntimeError("The source plan must remain approved.")
