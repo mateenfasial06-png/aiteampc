@@ -1,4 +1,4 @@
-"""SQLite-backed scoped memory store with explicit role visibility."""
+"""SQLite-backed scoped memory with search, versioning, archive and scope checks."""
 from __future__ import annotations
 from uuid import uuid4
 
@@ -10,6 +10,14 @@ except ModuleNotFoundError:
     from apps.backend.app.database import get_connection
 
 
+VALID_CATEGORIES = {
+    "user_preference", "agent_working", "team_decision", "project_requirement",
+    "knowledge_reference", "task_activity", "finance_trading", "user_feedback",
+    # Backward-compatible labels already present in older local databases.
+    "preference", "project", "goal", "fact",
+}
+
+
 class MemoryStore:
     def create(self, *, scope: str, content: str, actor_agent_id: str,
                owner_agent_id: str = "", project_id: str = "", category: str = "fact",
@@ -19,32 +27,49 @@ class MemoryStore:
         self._validate_write(selected, actor_agent_id, owner_agent_id, project_id, assigned_project_ids or set())
         value = content.strip()
         self._reject_secrets(value)
+        self._validate_category(category)
         if not value or len(value) > 12000:
             raise ValueError("Memory content must contain 1-12000 characters.")
         if selected == MemoryScope.AGENT_PRIVATE and not owner_agent_id:
             raise ValueError("Agent-private memory requires an owner agent.")
         if selected == MemoryScope.PROJECT and not project_id:
             raise ValueError("Project memory requires a project ID.")
-        if len(source_ref) > 1000 or len(category) > 80 or len(source_type) > 80:
+        if len(source_ref) > 1000 or len(source_type) > 80:
             raise ValueError("Memory metadata exceeds its size limit.")
         memory_id = str(uuid4())
         with get_connection() as connection:
             connection.execute(
                 """INSERT INTO memory_entries
-                   (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref, version, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))""",
+                   (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref,
+                    version, created_at, updated_at, archived_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'), NULL)""",
                 (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref),
             )
         return self.get(memory_id)
 
     def list_for_agent(self, agent_id: str, *, assigned_project_ids: set[str] | None = None,
-                       limit: int = 200) -> list[dict]:
+                       limit: int = 200, search: str = "", scope_filter: str | None = None,
+                       category: str | None = None, include_archived: bool = False) -> list[dict]:
         if not 1 <= limit <= 500:
             raise ValueError("Memory limit must be between 1 and 500.")
+        if agent_id != "user" and agent_id not in {
+            "maximus", "falcon", "blaze", "ares", "titan", "axel", "hunter", "nolan", "orion"
+        }:
+            raise ValueError("Unknown memory reader identity.")
+        if scope_filter is not None:
+            MemoryScope(scope_filter)
+        if category is not None:
+            self._validate_category(category)
+        query = search.strip().casefold()
+        if len(query) > 200:
+            raise ValueError("Memory search text is limited to 200 characters.")
         projects = assigned_project_ids or set()
         with get_connection() as connection:
             rows = connection.execute(
-                "SELECT * FROM memory_entries ORDER BY updated_at DESC LIMIT ?", (limit,)
+                """SELECT * FROM memory_entries
+                   WHERE (? = 1 OR archived_at IS NULL)
+                   ORDER BY updated_at DESC LIMIT 1000""",
+                (1 if include_archived and agent_id == "user" else 0,),
             ).fetchall()
         visible = []
         for row in rows:
@@ -57,8 +82,17 @@ class MemoryStore:
                 or (scope == MemoryScope.PROJECT and row["project_id"] in projects)
                 or scope == MemoryScope.KNOWLEDGE
             )
-            if allowed:
-                visible.append(dict(row))
+            if not allowed:
+                continue
+            if scope_filter and scope.value != scope_filter:
+                continue
+            if category and row["category"] != category:
+                continue
+            if query and query not in (row["content"] + " " + row["category"] + " " + row["source_ref"]).casefold():
+                continue
+            visible.append(dict(row))
+            if len(visible) >= limit:
+                break
         return visible
 
     def get(self, memory_id: str) -> dict:
@@ -69,7 +103,7 @@ class MemoryStore:
         return dict(row)
 
     def update(self, memory_id: str, content: str, *, actor_agent_id: str,
-               assigned_project_ids: set[str] | None = None) -> dict:
+               category: str | None = None, assigned_project_ids: set[str] | None = None) -> dict:
         value = content.strip()
         self._reject_secrets(value)
         if not value or len(value) > 12000:
@@ -77,10 +111,40 @@ class MemoryStore:
         current = self.get(memory_id)
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
                              current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
+        selected_category = category or current["category"]
+        self._validate_category(selected_category)
         with get_connection() as connection:
             connection.execute(
-                "UPDATE memory_entries SET content=?, version=version+1, updated_at=datetime('now') WHERE id=?",
-                (value, memory_id),
+                "UPDATE memory_entries SET content=?, category=?, version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NULL",
+                (value, selected_category, memory_id),
+            )
+        return self.get(memory_id)
+
+    def archive(self, memory_id: str, *, actor_agent_id: str,
+                assigned_project_ids: set[str] | None = None) -> dict:
+        current = self.get(memory_id)
+        self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
+                             current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
+        if current.get("archived_at"):
+            raise RuntimeError("Memory entry is already archived.")
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE memory_entries SET archived_at=datetime('now'), version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NULL",
+                (memory_id,),
+            )
+        return self.get(memory_id)
+
+    def restore(self, memory_id: str, *, actor_agent_id: str,
+                assigned_project_ids: set[str] | None = None) -> dict:
+        current = self.get(memory_id)
+        self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
+                             current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
+        if not current.get("archived_at"):
+            raise RuntimeError("Memory entry is not archived.")
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE memory_entries SET archived_at=NULL, version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NOT NULL",
+                (memory_id,),
             )
         return self.get(memory_id)
 
@@ -94,10 +158,15 @@ class MemoryStore:
         return True
 
     @staticmethod
+    def _validate_category(category: str) -> None:
+        if category not in VALID_CATEGORIES:
+            raise ValueError("Unsupported memory category.")
+
+    @staticmethod
     def _reject_secrets(content: str) -> None:
-        lowered = content.lower()
-        markers = ("api_key", "password:", "secret:", "-----begin private key-----",
-                   "access_token", "refresh_token", "otp:")
+        lowered = content.casefold()
+        markers = ("api_key", "password:", "password=", "secret:", "secret=",
+                   "-----begin private key-----", "access_token", "refresh_token", "otp:")
         if any(marker in lowered for marker in markers):
             raise ValueError("Credentials, tokens and secrets must never be saved as memory.")
 
