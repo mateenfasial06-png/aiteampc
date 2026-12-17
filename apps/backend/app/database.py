@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 
 def _utc_now() -> str:
@@ -420,6 +420,18 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 connection.execute("ALTER TABLE memory_entries ADD COLUMN expires_at TEXT")
             connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_entries_expiry ON memory_entries(expires_at)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (22, _utc_now()))
+        if 23 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS paper_marks (
+                    portfolio_id TEXT NOT NULL REFERENCES paper_portfolios(id) ON DELETE CASCADE,
+                    symbol TEXT NOT NULL,
+                    mark_price TEXT NOT NULL,
+                    trade_currency TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(portfolio_id, symbol)
+                )"""
+            )
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (23, _utc_now()))
         connection.commit()
 
 
