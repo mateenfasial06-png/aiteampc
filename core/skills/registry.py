@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import json
 from pathlib import Path
 from typing import Any
 
@@ -67,8 +68,39 @@ def load_skill_packages() -> dict[str, dict[str, Any]]:
             if not isinstance(item[field], dict) or item[field].get("type") != "object":
                 raise RuntimeError(f"Skill package field {field} must declare an object schema: {skill_id}")
         packages[skill_id] = item
+    # Preserve every shipped version once, then apply an owner-selected rollback snapshot.
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
     with get_connection() as connection:
-        states = connection.execute("SELECT skill_id, enabled FROM skill_package_state").fetchall()
+        for package in packages.values():
+            connection.execute(
+                """INSERT OR IGNORE INTO skill_package_versions
+                   (skill_id,version,package_json,created_at,created_by)
+                   VALUES(?,?,?,?,?)""",
+                (package["id"], package["version"],
+                 json.dumps(package, ensure_ascii=False, sort_keys=True), now, "built_in_catalog"),
+            )
+        version_states = connection.execute(
+            "SELECT skill_id,active_version FROM skill_package_version_state"
+        ).fetchall()
+        version_rows = connection.execute(
+            "SELECT skill_id,version,package_json FROM skill_package_versions"
+        ).fetchall()
+        states = connection.execute("SELECT skill_id,enabled FROM skill_package_state").fetchall()
+    snapshots = {(row["skill_id"], row["version"]): row["package_json"] for row in version_rows}
+    for state in version_states:
+        key = (state["skill_id"], state["active_version"])
+        raw = snapshots.get(key)
+        if state["skill_id"] not in packages or raw is None:
+            continue
+        try:
+            snapshot = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if (isinstance(snapshot, dict) and snapshot.get("id") == state["skill_id"]
+                and snapshot.get("version") == state["active_version"]
+                and snapshot.get("executable") is False):
+            packages[state["skill_id"]] = snapshot
     for state in states:
         if state["skill_id"] in packages:
             packages[state["skill_id"]]["enabled"] = bool(state["enabled"])
@@ -109,6 +141,62 @@ def set_skill_package_enabled(skill_id: str, enabled: bool, *, actor: str = "loc
                        outcome="success", metadata={"enabled": enabled})
     load_skill_packages.cache_clear()
     return {"id": skill_id, "enabled": enabled, "updated_at": now}
+
+
+def list_skill_package_versions(skill_id: str) -> list[dict[str, Any]]:
+    packages = load_skill_packages()
+    if skill_id not in packages:
+        raise KeyError("Skill package not found.")
+    with get_connection() as connection:
+        active = connection.execute(
+            "SELECT active_version FROM skill_package_version_state WHERE skill_id=?", (skill_id,)
+        ).fetchone()
+        rows = connection.execute(
+            """SELECT version,created_at,created_by FROM skill_package_versions
+               WHERE skill_id=? ORDER BY created_at DESC,version DESC""",
+            (skill_id,),
+        ).fetchall()
+    active_version = active["active_version"] if active else packages[skill_id]["version"]
+    return [
+        {"skill_id": skill_id, "version": row["version"], "created_at": row["created_at"],
+         "created_by": row["created_by"], "active": row["version"] == active_version}
+        for row in rows
+    ]
+
+
+def rollback_skill_package_version(skill_id: str, version: str, *, actor: str = "local_user") -> dict[str, Any]:
+    if not isinstance(version, str) or not version.strip() or len(version) > 40:
+        raise ValueError("A valid skill package version is required.")
+    packages = load_skill_packages()
+    if skill_id not in packages:
+        raise KeyError("Skill package not found.")
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT package_json FROM skill_package_versions WHERE skill_id=? AND version=?",
+            (skill_id, version),
+        ).fetchone()
+        if row is None:
+            raise KeyError("Requested skill package version is not available.")
+        try:
+            snapshot = json.loads(row["package_json"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Stored skill package version is malformed.") from exc
+        if (not isinstance(snapshot, dict) or snapshot.get("id") != skill_id
+                or snapshot.get("version") != version or snapshot.get("executable") is not False
+                or snapshot.get("owner_agent") != packages[skill_id]["owner_agent"]):
+            raise ValueError("Stored skill package version failed identity or safety validation.")
+        now = datetime.now(timezone.utc).isoformat()
+        connection.execute(
+            """INSERT INTO skill_package_version_state(skill_id,active_version,updated_at,updated_by)
+               VALUES(?,?,?,?) ON CONFLICT(skill_id) DO UPDATE SET
+               active_version=excluded.active_version,updated_at=excluded.updated_at,
+               updated_by=excluded.updated_by""",
+            (skill_id, version, now, actor),
+        )
+    load_skill_packages.cache_clear()
+    record_audit_event("skill_package_version_rolled_back", actor=actor, target=skill_id,
+                       outcome="success", metadata={"version": version})
+    return {"skill_id": skill_id, "active_version": version, "updated_at": now}
 
 
 def suggest_skill_packages(query: str, *, limit: int = 40) -> list[dict[str, Any]]:
