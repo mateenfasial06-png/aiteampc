@@ -530,6 +530,7 @@ def reset_emergency_stop(payload: EmergencyStopResetPayload) -> dict:
     except RuntimeError as exc:
         # Any partial reset failure restores the persistent and in-memory stop gates.
         state = activate_emergency_stop()
+        terminal_runner.cancel_all()
         run_engine.latch_emergency_stop()
         core = getattr(app.state, "core", None)
         if core is not None:
