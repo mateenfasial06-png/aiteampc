@@ -388,3 +388,5 @@
 - Memory create/update APIs validate confidence in the 0–1 range, sensitivity as normal/sensitive/restricted and expiry as timezone-aware ISO-8601.
 - Expired memory is excluded from retrieval. Restricted memory is visible only to the local owner; sensitive memory is visible only to the owner and MAXIMUS; normal memory follows the existing scope/assignment policy.
 - Source type and source reference remain stored with each memory record. These metadata fields are included in the owner memory review API; secret rejection and versioned edits remain in force.
+
+- Scoped memory creation now atomically skips exact active duplicates within the same scope/owner/project boundary and records a metadata-only audit event; archived entries do not block a new active record.
