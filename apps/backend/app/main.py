@@ -1659,7 +1659,7 @@ def execute_approved_agent_tool_request(request_id: str) -> dict:
         raise HTTPException(status_code=403, detail=failure["error"]) from exc
 
 
-@app.get("/api/v1/approvals", response_model=list[ToolApprovalRead], tags=["approvals"])
+@app.get("/api/v1/approvals", response_model=list[ToolApprovalRead], tags=["approvals"], deprecated=True)
 def list_tool_approvals(status_filter: str | None = None) -> list[ToolApprovalRead]:
     if status_filter and status_filter not in {"pending", "approved", "rejected"}:
         raise HTTPException(status_code=422, detail="Invalid approval status.")
@@ -1681,7 +1681,7 @@ def list_tool_approvals(status_filter: str | None = None) -> list[ToolApprovalRe
     ]
 
 
-@app.post("/api/v1/approvals", response_model=ToolApprovalRead, status_code=status.HTTP_201_CREATED, tags=["approvals"])
+@app.post("/api/v1/approvals", response_model=ToolApprovalRead, status_code=status.HTTP_201_CREATED, tags=["approvals"], deprecated=True)
 def create_tool_approval(payload: ToolProposalCreate) -> ToolApprovalRead:
     if payload.agent_id not in get_agent_ids():
         raise HTTPException(status_code=422, detail="Unknown agent_id.")
@@ -1711,7 +1711,7 @@ def create_tool_approval(payload: ToolProposalCreate) -> ToolApprovalRead:
     )
 
 
-@app.post("/api/v1/approvals/{approval_id}/decision", response_model=ToolApprovalRead, tags=["approvals"])
+@app.post("/api/v1/approvals/{approval_id}/decision", response_model=ToolApprovalRead, tags=["approvals"], deprecated=True)
 def decide_tool_approval(approval_id: str, payload: ToolApprovalDecision) -> ToolApprovalRead:
     decided_at = now_iso()
     with get_connection() as connection:
