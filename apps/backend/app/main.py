@@ -369,9 +369,11 @@ def get_task_run(run_id: str) -> dict:
             raise HTTPException(status_code=404, detail="Task run not found.")
         steps = connection.execute("SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)).fetchall()
     step_items = [dict(step) for step in steps]
+    pending_step = next((step for step in step_items if step["status"] == "queued"), None)
+    retry_budget_available = pending_step is None or pending_step["attempts"] < run_engine.MAX_ATTEMPTS
     return {"id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
             "recovery_state": run["recovery_state"],
-            "can_resume": run["status"] == "failed" and run["recovery_state"] == "interrupted" and run["review_attempts"] == 0,
+            "can_resume": run["status"] == "failed" and run["recovery_state"] == "interrupted" and run["review_attempts"] == 0 and retry_budget_available,
             "created_at": run["created_at"], "updated_at": run["updated_at"],
             "started_at": run["started_at"], "finished_at": run["finished_at"],
             "review": json.loads(run["review_json"] or "{}"),
