@@ -13,7 +13,7 @@ try:
     from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine
 except ModuleNotFoundError:
     # Fallback for tools importing the repository as a namespace package.
-    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database
+    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine
 
 from core.tools.registry import ToolRegistry
 from core.memory.store import MemoryStore
