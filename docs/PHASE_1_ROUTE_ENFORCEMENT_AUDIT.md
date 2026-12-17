@@ -179,3 +179,13 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Existing analysis constraints remain in the provider adapter: Gemini-only, prompt length bound, PNG/base64 validation, screenshot size limits, and no inferred credentials or automatic actions. Target clicks still require the existing short-lived, single-use token and fresh screenshot identity/digest match.
 - Analysis remains suggestion-only; the registered action does not click or otherwise interact with the page.
 - Source-level verification only. No automated tests, runtime YAML parsing, FastAPI route-table check, provider call, or Windows browser verification was performed.
+
+
+## Follow-up correction: FALCON plan lifecycle and scoped memory routes
+
+The later Phase 1 implementation supersedes earlier pending statements in the initial inventory above:
+- FALCON plan generation/persistence, approve/reject, and approved-plan enqueue are now registered owner actions with canonical agent authorization, pending-only decisions, one-run-per-plan protection and sequential dependencies.
+- Scoped memory create/update/delete use the registered owner dispatcher.
+- Legacy `/api/v1/memories` routes were subsequently hardened: reads use scoped visibility; writes dispatch through scoped-memory owner actions; chat context now reads only scope-filtered MemoryStore entries. Legacy table contents are not automatically migrated.
+- Browser screenshot analysis is also a registered, owner-allowlisted action; analysis is suggestion-only and target clicking retains single-use screenshot-bound validation.
+- Remaining browser workflow persistence/event writes and several read-only or owner-control routes still require a final route-by-route classification. The initial inventory is historical and must not be read as current status.
