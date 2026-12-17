@@ -63,12 +63,9 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("applications", "discover_installed_editors", "pc_operator", lambda _: development_tools.scan_development_tools())
     add("applications", "launch_editor", "pc_operator", lambda a: development_tools.launch_development_tool(str(a["tool_id"]), a.get("workspace_path")))
 
-    # Workspace selection and file changes are owner actions; applying edits still requires a saved approval.
+    # Workspace selection and proposal decisions are owner actions.
     add("workspace", "select_workspace", "pc_operator", lambda _: workspace.select_workspace_dialog())
-    add("filesystem", "propose_file_edit", "developer", lambda a: file_editor.propose_edit(str(a["relative_path"]), str(a["new_content"])))
     add("filesystem", "decide_file_change", "developer", lambda a: file_editor.decide_change(str(a["change_id"]), str(a["decision"])))
-    add("filesystem", "apply_approved_edit", "developer", lambda a: file_editor.apply_change(str(a["change_id"])))
-    add("filesystem", "propose_restore", "developer", lambda a: file_editor.propose_restore(str(a["change_id"])))
 
     # Workspace-scoped file operations. Edits and restores remain proposal-based.
     add("filesystem", "list_workspace", "pc_operator", lambda _: workspace.list_workspace_files())
