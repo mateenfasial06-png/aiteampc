@@ -490,3 +490,10 @@
 - Every package output contract now binds the `skill` field to that exact skill name, defines department-appropriate required fields and bounded arrays/text, restricts status values and rejects undeclared extra properties.
 - Input contracts now support a bounded task, optional context and bounded constraints. Existing runtime JSON parsing and schema validation now have meaningful department-specific fields to enforce.
 - Package outputs remain model-generated analysis/drafts; a valid schema is not proof that an external action occurred. MAXIMUS review separately evaluates evidence and schema validation status.
+
+
+## 53. Multi-skill output contract handling
+
+- FALCON now handles one active skill with that skill's direct output object, and multiple active skills with a strict `skill_outputs` wrapper containing one independently validated result per selected skill.
+- Runtime rejects missing, duplicate, unknown or extra skill output entries and validates each result against its own package-specific schema.
+- This avoids the previous impossible condition where one JSON object was incorrectly checked against multiple schemas whose skill identity fields differ.
