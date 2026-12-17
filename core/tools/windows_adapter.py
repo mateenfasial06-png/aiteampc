@@ -52,6 +52,7 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("browser", "type_text", "pc_operator", lambda a: browser_operator.type_text(str(a["text"])))
     add("browser", "press_key", "pc_operator", lambda a: browser_operator.press(str(a["key"])))
     add("browser", "scroll", "pc_operator", lambda a: browser_operator.scroll(int(a["amount"])))
+    add("browser", "click_visual_target", "pc_operator", lambda a: browser_operator.click_vision_target(str(a["vision_token"]), a["target_index"]))
 
     # Universal IDE discovery and launch.
     add("applications", "discover_installed_editors", "pc_operator", lambda _: development_tools.scan_development_tools())
