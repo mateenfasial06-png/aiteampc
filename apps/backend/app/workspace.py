@@ -90,8 +90,8 @@ def list_workspace_files(max_entries: int = 500, max_depth: int = 4) -> dict[str
     truncated = False
 
     def walk(folder: Path, depth: int) -> None:
-        check_tool_deadline()
         nonlocal truncated
+        check_tool_deadline()
         if depth > max_depth or len(entries) >= max_entries:
             truncated = True
             return
