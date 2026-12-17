@@ -35,6 +35,11 @@ async function apiRequest(path,options={}){
  if(!response.ok){const detail=await response.text();throw new Error(detail||"Local API request failed.");}
  return response.status===204?null:response.json();
 }
+async function executeApprovedCoreTool(toolName,action,argumentsObject,agentId){
+ const request={tool_name:toolName,action,arguments:argumentsObject||{},agent_id:agentId};
+ const approval=await apiRequest("/core/approvals",{method:"POST",body:JSON.stringify(request)});
+ return apiRequest("/core/execute",{method:"POST",body:JSON.stringify({...request,approval_id:approval.approval_id})});
+}
 function normalizeTask(t){return{id:t.id,title:t.title,agent:t.agent_id||t.agent,done:t.status==="completed"||t.done,created:t.created_at||t.created}}
 function agentCard(a){return `<article class="agent-card" style="--agent:${a.color||a.accent}"><div class="agent-head"><div class="agent-avatar">${a.initials||a.name.slice(0,2)}</div><div><div class="agent-name">${a.name}</div><div class="agent-role">${a.role}</div></div><span class="agent-state">PROFILE</span></div><p class="agent-desc">${a.desc||"Specialist agent profile. Live AI execution is not enabled yet."}</p></article>`}
 
@@ -398,7 +403,7 @@ $("#focusBrowserWindow")?.addEventListener("click",async()=>{
 });
 $("#browserNavigateButton")?.addEventListener("click",async()=>{
  const url=$("#browserNavigateUrl").value.trim();if(!url){$("#browserOperatorFeedback").textContent="Enter a public HTTPS URL.";return}
- try{const r=await apiRequest("/browser/navigate",{method:"POST",body:JSON.stringify({url})});$("#browserOperatorFeedback").textContent=r.last_action}
+ try{const r=await executeApprovedCoreTool("browser","navigate_public_https",{url},"blaze");if(!r.ok)throw new Error(r.error||"Navigation denied.");$("#browserOperatorFeedback").textContent=r.output?.last_action||"Navigation request completed."}
  catch(error){$("#browserOperatorFeedback").textContent="Navigation blocked. Focus a recognized browser and use a public HTTPS URL."}
 });
 $("#browserCaptureButton")?.addEventListener("click",async()=>{
