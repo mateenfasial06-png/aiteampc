@@ -151,3 +151,7 @@ owner_actions:
     - start_run
     - resume_run
     - cancel_run
+  memory:
+    - create_scoped
+    - update_scoped
+    - delete_scoped
