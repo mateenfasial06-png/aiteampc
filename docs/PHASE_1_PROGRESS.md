@@ -135,3 +135,12 @@
 - Added a narrow Emergency Stop exception for the exact desktop.disable action only. Both the API helper and ToolRegistry reject use of this exception for any other action. Desktop enable and website opening remain blocked during Emergency Stop.
 - Corrected the pc_operator.allow YAML indentation and ensured click_visual_target is listed under the browser owner actions, not as a malformed sibling of the profile's allow list.
 - Static source review confirms the intended route-to-registry wiring. No automated tests, YAML runtime parse, FastAPI route-table check or Windows verification was performed; consolidated tests remain deferred.
+
+## 12. Workspace selection and file-change owner-dispatch migration
+
+- Registered owner actions for workspace folder selection and filesystem proposal, decision, apply and restore operations.
+- Migrated the five corresponding API routes to the shared ToolRegistry owner dispatcher.
+- Preserved the existing file editor safeguards: workspace-relative path validation, secret/hidden/generated-file restrictions, UTF-8 and size limits, proposal diff, explicit approval decision, stale-content hash check, backup and atomic replacement. Applying a change still requires that exact proposal to be approved.
+- The authenticated local-session boundary remains in place; owner dispatch blocks these mutating/configuration actions during Emergency Stop.
+- Read-only workspace status/list/read and change-list routes remain direct read-only calls. Terminal and IDE migration is still pending.
+- Source inspection confirms route-to-registry registration and allowlisting. No automated tests, runtime YAML parse, FastAPI route-table verification or Windows PC test was performed.
