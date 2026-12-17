@@ -320,3 +320,10 @@
 - Added a shared bounded semaphore using the approved model-routing concurrency and timeout policy.
 - Chat, FALCON planning, specialist execution, screenshot vision and push-to-talk transcription now share the same hosted-model request gate, preventing concurrent requests from exceeding the configured baseline.
 - Queue acquisition is bounded by the configured timeout; when busy, the request fails visibly rather than silently creating unbounded background work.
+
+
+## 33. Local conversation history management
+
+- Added authenticated local APIs to list conversations, retrieve bounded message history and explicitly delete a conversation.
+- Conversation deletion uses a registered owner action and SQLite foreign-key cascade for associated messages; it does not delete scoped memory or knowledge records.
+- Conversation lists return metadata only; message content is returned only from the selected conversation detail endpoint.
