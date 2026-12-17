@@ -230,6 +230,8 @@ def resume_run(run_id: str) -> dict:
                 raise ValueError("Task run not found.")
             if run["status"] != "failed" or run["recovery_state"] != "interrupted":
                 raise RuntimeError("Only a run interrupted by backend restart can be resumed.")
+            if run["review_attempts"] >= 1:
+                raise RuntimeError("FALCON already attempted its completion review before restart; create a new plan.")
             active = connection.execute(
                 "SELECT COUNT(*) AS total FROM task_runs WHERE status='running'"
             ).fetchone()["total"]
