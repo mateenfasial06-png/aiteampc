@@ -192,7 +192,7 @@ class KnowledgeStore:
     def list_versions(self, record_id: str, *, limit: int = 50) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Knowledge revision limit must be between 1 and 100.")
-        self.get(record_id)
+        # Owner-only API may inspect preserved snapshots even after the live record was deleted.
         with get_connection() as connection:
             rows = connection.execute(
                 """SELECT version,snapshot_json,created_at,change_type
