@@ -169,3 +169,13 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Approved-plan enqueue now uses `orchestration.enqueue_plan`. It rechecks approved state, single-enqueue protection, step count/shape, canonical agent authorization and sequential dependency links before creating the durable run. It only queues; it does not start execution.
 - All three actions are owner-only, explicitly allowlisted, and blocked during Emergency Stop. Run start/resume/cancel remain separate actions with their existing controls.
 - Source-level checks only. No automated tests, runtime YAML parsing, FastAPI route-table check or Windows PC verification was performed.
+
+
+## Browser screenshot analysis owner-dispatch migration (completed increment)
+
+- Registered `browser.analyze_visible_page` as a pc_operator-profile action and explicitly added it to the authenticated owner-action allowlist.
+- Migrated the screenshot-analysis API route to the shared owner dispatcher. The route no longer directly calls the browser screenshot adapter, Gemini image-analysis provider, or vision-target token registration function.
+- The registered handler captures a fresh screenshot from the recognized foreground browser, invokes the existing Gemini-only image analyzer, and registers suggested targets against that exact capture. Client-supplied screenshots are not accepted.
+- Existing analysis constraints remain in the provider adapter: Gemini-only, prompt length bound, PNG/base64 validation, screenshot size limits, and no inferred credentials or automatic actions. Target clicks still require the existing short-lived, single-use token and fresh screenshot identity/digest match.
+- Analysis remains suggestion-only; the registered action does not click or otherwise interact with the page.
+- Source-level verification only. No automated tests, runtime YAML parsing, FastAPI route-table check, provider call, or Windows browser verification was performed.
