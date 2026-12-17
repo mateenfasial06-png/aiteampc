@@ -173,3 +173,12 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Added focused regression tests for incomplete specialist skill packs and unexpected plan fields. These tests have been added but deliberately not executed before the final verification phase.
 
 - FALCON's maximum attempts per specialist step, total provider-call budget and concurrent-run limit are now derived from the validated shared router configuration rather than duplicated constants. With the current configuration this remains two attempts per step, 17 total calls including final review, and one active run.
+
+
+### Phase 2 — persisted handoff review and live progress update
+
+- Fixed the completion-review input to reload persisted specialist step results after execution; the reviewer no longer relies on the initial pre-execution SQLite snapshot.
+- FALCON now refuses to begin its final review if any expected specialist result is missing or blank.
+- Each successful specialist handoff records an audit event with step index/title, agent, attempt count and result length (not the full potentially sensitive result).
+- Run snapshots and the runs API now expose progress totals, percentage, active specialist step and next queued/blocked step for dashboard polling.
+- Added unit tests for progress summaries and empty-run handling. No tests or runtime checks have been executed; consolidated verification remains deferred.
