@@ -104,3 +104,10 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - The registered handler calls the existing `browser_operator.click_vision_target` unchanged. It therefore preserves the short-lived, single-use token; token consumption before action; target-index validation; fresh foreground-browser screenshot; exact window/title/dimensions and SHA-256 screenshot digest comparison; and one click only after a successful match.
 - No model-generated coordinates or client-provided screenshot are accepted by this route. The route still requires the authenticated local session and Emergency Stop remains enforced.
 - Source inspection confirms the route no longer calls `browser_operator.click_vision_target` directly. Automated tests and Windows verification remain deferred.
+## Desktop lifecycle and secure website route migration (completed increment)
+
+- Registered owner-only desktop.enable, desktop.disable, and desktop.open_secure_website handlers in the shared Windows adapter registry.
+- Migrated all three API routes to execute_owner_tool(...); enable no longer calls the adapter directly, and website opening retains the existing HTTPS-only/public-host validation in desktop_control.open_secure_website.
+- Added a narrowly scoped Emergency Stop exception for desktop.disable only. The API helper rejects any other action attempting to use this exception, and the registry independently enforces the exact (desktop, disable) pair. This preserves fail-safe shutdown while preventing disable from becoming a general Emergency Stop bypass.
+- Repaired the pc_operator.allow YAML list indentation so click_visual_target is no longer an invalid stray list item, and placed that capability under the browser owner allowlist (not the specialist profile).
+- Source-level verification: route handlers use owner dispatch; lifecycle handlers are registered and allowlisted; only desktop disable may execute during Emergency Stop. YAML parsing and automated/runtime tests remain deferred, and Windows behavior is unverified.
