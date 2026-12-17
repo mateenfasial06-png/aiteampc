@@ -84,6 +84,9 @@ class PaperTradingStore:
             raise ValueError("Paper trades support buy or sell only.")
         if len(clean_notes) > 1000:
             raise ValueError("Trade notes are limited to 1000 characters.")
+        lowered_notes = clean_notes.casefold()
+        if any(marker in lowered_notes for marker in ("api_key", "password:", "password=", "secret:", "token:", "otp:")):
+            raise ValueError("Do not store credentials or one-time codes in paper trade notes.")
         trade_id = str(uuid4())
         now = datetime.now(timezone.utc).isoformat()
         with get_connection() as connection:
