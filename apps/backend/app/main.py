@@ -34,6 +34,27 @@ from core.models.routing import task_type_for_agent
 from core.trading.paper import PaperTradingStore
 from core.orchestration.intent import classify_intent
 
+def _recover_interrupted_schedules() -> int:
+    """Mark in-flight confirmation calls interrupted after restart; never replay them."""
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT id FROM scheduled_jobs WHERE status='processing'"
+        ).fetchall()
+        for row in rows:
+            connection.execute(
+                """UPDATE scheduled_jobs SET status='interrupted', updated_at=?
+                   WHERE id=? AND status='processing'""",
+                (now, row["id"]),
+            )
+    for row in rows:
+        record_audit_event(
+            "scheduled_occurrence_interrupted", actor="scheduler", target=row["id"],
+            outcome="warning", metadata={"automatic_replay": False},
+        )
+    return len(rows)
+
+
 async def _scheduler_loop(core: CoreApplication) -> None:
     """Poll due jobs; the scheduler only requests confirmation and never runs plans."""
     last_error_type = None
@@ -58,6 +79,7 @@ async def _scheduler_loop(core: CoreApplication) -> None:
 async def lifespan(application: FastAPI):
     initialize_database()
     run_engine.recover_interrupted_runs()
+    _recover_interrupted_schedules()
     core = CoreApplication.create(max_workers=1)
     persisted_state = get_system_state()
     core.policy.set_emergency_stop(persisted_state["emergency_stop"])
