@@ -164,3 +164,11 @@ owner_actions:
     - record_event
   system:
     - run_pc_scan
+  scheduler:
+    - create
+    - decide
+    - pause
+    - resume
+    - cancel
+    - process_due
+    - run_confirmed
