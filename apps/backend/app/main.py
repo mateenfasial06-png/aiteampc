@@ -30,6 +30,7 @@ from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
 from core.knowledge.store import KnowledgeStore
 from core.projects.store import ProjectStore
+from core.trading.paper import PaperTradingStore
 
 async def _scheduler_loop(core: CoreApplication) -> None:
     """Poll due jobs; the scheduler only requests confirmation and never runs plans."""
@@ -465,6 +466,49 @@ def delete_knowledge(record_id: str) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@app.get("/api/v1/paper-trading/portfolios", tags=["paper-trading"])
+def list_paper_portfolios() -> list[dict]:
+    return PaperTradingStore().list_portfolios()
+
+
+@app.post("/api/v1/paper-trading/portfolios", status_code=status.HTTP_201_CREATED, tags=["paper-trading"])
+def create_paper_portfolio(payload: PaperPortfolioCreatePayload) -> dict:
+    try:
+        return execute_owner_tool("paper_trading", "create_portfolio", payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/paper-trading/portfolios/{portfolio_id}/positions", tags=["paper-trading"])
+def list_paper_positions(portfolio_id: str) -> list[dict]:
+    try:
+        return PaperTradingStore().positions(portfolio_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/paper-trading/portfolios/{portfolio_id}/trades", tags=["paper-trading"])
+def list_paper_trades(portfolio_id: str, limit: int = 100) -> list[dict]:
+    try:
+        return PaperTradingStore().list_trades(portfolio_id, limit=limit)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/paper-trading/portfolios/{portfolio_id}/trades", status_code=status.HTTP_201_CREATED, tags=["paper-trading"])
+def record_paper_trade(portfolio_id: str, payload: PaperTradeCreatePayload) -> dict:
+    try:
+        return execute_owner_tool("paper_trading", "record_trade", {
+            "portfolio_id": portfolio_id, **payload.model_dump(),
+        })
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/v1/voice/voices", tags=["voice"])
 def list_voice_options() -> dict:
     try:
@@ -860,6 +904,22 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class PaperPortfolioCreatePayload(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    base_currency: str = Field(min_length=3, max_length=3)
+    initial_cash: str = Field(min_length=1, max_length=40)
+
+
+class PaperTradeCreatePayload(BaseModel):
+    symbol: str = Field(min_length=1, max_length=32)
+    side: str = Field(pattern="^(buy|sell)$")
+    quantity: str = Field(min_length=1, max_length=40)
+    price: str = Field(min_length=1, max_length=40)
+    fee: str = Field(default="0", min_length=1, max_length=40)
+    trade_currency: str = Field(min_length=3, max_length=3)
+    notes: str = Field(default="", max_length=1000)
 
 
 class SkillPackageStatePayload(BaseModel):
