@@ -1,0 +1,74 @@
+# Phase 1 — Central Tool Registry / API Route Enforcement Audit
+
+**Status:** Audit complete; enforcement migration not yet complete  
+**Branch:** `phase-1/core-foundation`  
+**Audit source:** Current `apps/backend/app/main.py`, `core/tools/windows_adapter.py`, `core/tools/registry.py`, `core/permissions/policy.py`, and `config/permissions.yaml`.
+
+## Executive findings
+
+- `main.py` contains **116 route decorator declarations representing 87 unique method/path pairs**.
+- **29 method/path pairs are declared twice** in the same module. The duplicate block covers agent tool requests, approvals, memories, provider endpoints, chat, and browser endpoints. Python/FastAPI registration order makes this ambiguous and the later Python function definitions shadow module globals; remove the duplicate declarations before relying on a complete route inventory.
+- The central `ToolRegistry` is the only current execution boundary that combines registration, canonical agent/profile matching, allow/deny policy, Emergency Stop, and single-use approval tickets.
+- `POST /api/v1/core/execute` and the approved agent-tool-request execution endpoint use that registry.
+- Most legacy desktop/browser/workspace/terminal/IDE endpoints still invoke adapter modules directly. Their Emergency Stop guard is a useful backstop, but it does **not** enforce registered-action coverage, agent profile policy, or central approval semantics.
+- Several mutating control-plane endpoints (workspace selection, provider-key updates, task CRUD, browser workflow persistence, memory writes) are not registered as executable tools. Some have their own validation or approval lifecycle; those controls must be preserved rather than replaced with a generic bypass.
+- This audit makes no claim that the legacy routes are secured by the registry. The next implementation increment must migrate them in small, verified groups.
+
+## Registry coverage map
+
+| API area | Existing registered actions | Direct-route gap / required treatment |
+|---|---|---|
+| Core tool execution | `POST /core/execute`; approval ticket issuance via core gate | Already uses ToolRegistry. Keep ORION Emergency Stop as the sole explicit exception and keep the durable stop coordinator. |
+| Desktop operator | `desktop.capture_screen`, `inspect_visible_window`, `list_windows`, `focus_window`, `switch_application`, `move_mouse`, `click`, `type_text`, `press_key`, `hotkey`, `scroll` | Direct API routes call `desktop_control` themselves. Enable/disable and secure website opening also need explicit registered action definitions or documented owner-control exceptions. |
+| Browser operator | `browser.list_browser_windows`, `focus_browser`, `capture_browser`, `navigate_public_https`, `click`, `type_text`, `press_key`, `scroll` | Direct API routes bypass the registry. Screenshot analysis and vision-target click have no corresponding executable registrations yet. Preserve fresh foreground-window and vision-token validation. |
+| Workspace/files | `filesystem.list_workspace`, `read_workspace_file`, `propose_file_edit`, `apply_approved_edit`, `propose_restore` | Direct routes bypass registry. Workspace selection is not registered. Preserve path validation, proposal/decision lifecycle, stale-file checks, and backups. |
+| Terminal | `terminal.propose_command`, `run_approved_command`, `cancel_command` | Direct routes bypass registry. Preserve exact allowlisted command, saved workspace, owner decision, timeout, output limit, and process cancellation checks. |
+| Development applications | `applications.discover_installed_editors`, `launch_editor` | Discovery is read-only; launch route directly invokes adapter despite registry entry. Preserve fresh scan and workspace validation. |
+| System/process inventory | `system.read_hardware_inventory`, `read_resource_usage`, `processes.list_ai_army_processes`, `inspect_process`, `system.emergency_stop` | PC scan currently also writes a local report; emergency-stop API uses the durable coordinator. Distinguish read-only inventory from state-changing actions. |
+| Provider configuration | No provider-key action registration | Key update is a sensitive configuration mutation. Keep OS secure credential storage and add a narrowly scoped owner-only registered control action; never expose key material in status/audit responses. |
+| Tasks / plans / runs | No matching task CRUD or plan-control registrations | These are orchestration/control-plane mutations. Define explicit actions and owner approval semantics; preserve plan approval, run start/resume, and cancellation behavior. |
+| Memory | Scoped memory service and legacy memory CRUD | Memory service has its own scope checks; legacy CRUD writes directly to SQLite. Consolidate behind the scoped store or register equivalent constrained actions. |
+| Browser workflow persistence | No matching workflow-save/event registrations | These mutate local workflow configuration/history. Add bounded schema validation and explicit local-owner actions; do not confuse workflow recording with live browser execution. |
+
+## Current direct-action API inventory
+
+The following API families have route-level direct adapter calls and must be routed through the central enforcement boundary or explicitly designated owner-control paths:
+
+- Desktop: `/desktop/enable`, `/desktop/disable`, `/desktop/open-website`, `/desktop/focus`, `/desktop/screenshot`, `/desktop/move`, `/desktop/click`, `/desktop/type`, `/desktop/press`, `/desktop/hotkey`, `/desktop/scroll`.
+- Browser: `/browser/focus`, `/browser/screenshot`, `/browser/navigate`, `/browser/click`, `/browser/type`, `/browser/press`, `/browser/scroll`, `/browser/analyze`, `/browser/click-target`.
+- Workspace: `/workspace/select`, `/workspace/changes/{change_id}/apply`; read/proposal routes still need consistent registry auditing even when their side effects are limited.
+- Terminal: `/terminal/propose`, `/terminal/commands/{command_id}/run`, `/terminal/cancel`; exact command approval remains an additional safety gate.
+- Development: `/development-tools/launch`.
+- System: `/system/pc-scan`, `/system/emergency-stop`, `/system/emergency-stop/reset`.
+- Provider/configuration, tasks, memories, and browser-workflow write routes also need explicit control-plane classification, not silent exemption.
+
+The route inventory intentionally distinguishes *registered* from *actually enforced*: a matching action in `windows_adapter.py` does not protect a legacy API route that calls its module directly.
+
+## Required migration order
+
+1. Remove the 29 duplicate route declarations and re-audit the final FastAPI route table.
+2. Add a central owner-action authorization/dispatch path that checks the registered action, current Emergency Stop, and approval policy. Owner-initiated API actions must not be misrepresented as model-originated agent actions.
+3. Migrate desktop and browser live actions first. Keep owner confirmation, foreground-window checks, fresh screenshots, and vision-token checks.
+4. Migrate workspace apply, terminal run, and IDE launch while retaining their existing domain-specific approvals and validation.
+5. Add explicit narrow registrations for missing owner-control actions (workspace selection, desktop enable/disable, provider key configuration, workflow persistence, and control-plane mutations) or keep them in a separately documented owner-only control service.
+6. Consolidate memory writes through the scoped memory service; audit task/plan/run mutation semantics.
+7. Add route-table coverage checks so a new action-capable route cannot be added without an enforcement classification.
+
+## Safety invariants
+
+- Emergency Stop, cancellation, read-only health/status, and safe inventory remain available as designed.
+- No route may silently bypass Emergency Stop.
+- Agent-originated actions must always use the canonical agent identity/profile and central policy.
+- Owner-originated actions must be identified as owner actions, not forged as an agent.
+- Approval-required actions need a server-validated, single-use approval or an explicitly documented owner-confirmation contract.
+- Existing exact-command approval, workspace scoping, path checks, file backups, and fresh visual-target validation remain mandatory.
+- Never retry a side effect after an ambiguous crash state.
+- No credentials, API keys, cookies, or tokens are returned in route inventory, status, or audit metadata.
+
+## Verification status
+
+- Static source inventory: complete.
+- Duplicate method/path declarations: identified (29).
+- Central enforcement migration: not yet performed.
+- Automated tests: not run; consolidated testing remains deferred by the approved workflow.
+- Windows PC verification: not performed.
