@@ -350,10 +350,15 @@ def _review_completed_run(run_id: str, run: dict, steps: list[dict]) -> tuple[st
         for field in ("completed_steps", "gaps", "quality_checks", "recommendations"):
             if not isinstance(review[field], list) or len(review[field]) > 30:
                 raise ValueError(f"Review field {field} must be a bounded array.")
-        if any(not isinstance(value, int) or value < 1 or value > len(steps) for value in review["completed_steps"]):
+        if (any(not isinstance(value, int) or value < 1 or value > len(steps) for value in review["completed_steps"])
+                or len(set(review["completed_steps"])) != len(review["completed_steps"])):
             raise ValueError("Review completed step references are invalid.")
         if any(not isinstance(value, str) or len(value) > 1000 for value in review["gaps"] + review["recommendations"]):
             raise ValueError("Review gaps or recommendations are invalid.")
+        if review["status"] == "complete" and (
+            set(review["completed_steps"]) != set(range(1, len(steps) + 1)) or review["gaps"]
+        ):
+            review["status"] = "partial"
         if any(not isinstance(item, dict) or set(item) != {"check", "result"}
                or not isinstance(item["check"], str) or not isinstance(item["result"], str)
                or len(item["check"]) > 500 or len(item["result"]) > 1000
