@@ -133,6 +133,10 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     add("paper_trading", "create_portfolio", "finance_analysis_only", lambda a: PaperTradingStore().create_portfolio(
         name=str(a["name"]), base_currency=str(a["base_currency"]), initial_cash=a["initial_cash"],
     ))
+    add("paper_trading", "set_mark_price", "finance_analysis_only", lambda a: PaperTradingStore().set_mark_price(
+        portfolio_id=str(a["portfolio_id"]), symbol=str(a["symbol"]),
+        mark_price=a["mark_price"], trade_currency=str(a["trade_currency"]),
+    ))
     add("paper_trading", "record_trade", "finance_analysis_only", lambda a: {
         **PaperTradingStore().record_trade(
             portfolio_id=str(a["portfolio_id"]), symbol=str(a["symbol"]), side=str(a["side"]),
