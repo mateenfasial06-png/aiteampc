@@ -478,7 +478,7 @@ def resource_status() -> dict:
             saved_scan = json.loads(report_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             saved_scan = None
-    return build_resource_status(saved_scan)
+    return execute_registered_tool("system", "read_resource_usage", {"saved_scan": saved_scan}, agent_id="orion")
 
 
 @app.post("/api/v1/system/pc-scan", tags=["system"])
