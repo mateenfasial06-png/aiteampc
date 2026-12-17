@@ -23,7 +23,7 @@ def test_database_migrations_are_versioned_and_repeatable(tmp_path):
             )
         }
 
-    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,), (9,), (10,)]
+    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,), (9,), (10,), (11,), (12,), (13,)]
     assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events", "workspace_changes", "terminal_commands", "agent_plans", "conversations", "conversation_messages", "task_runs", "run_steps", "browser_workflows", "browser_workflow_events", "memory_entries"} <= tables
 
 
@@ -87,3 +87,11 @@ def test_browser_workflow_storage_is_initialized_and_persistent(tmp_path):
         assert connection.execute(
             "SELECT steps_json FROM browser_workflows WHERE id='default'"
         ).fetchone() == saved
+
+
+def test_task_run_recovery_and_review_budgets_are_migrated(tmp_path):
+    database = tmp_path / "army.sqlite3"
+    initialize_database(database)
+    with sqlite3.connect(database) as connection:
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(task_runs)")}
+    assert {"review_json", "recovery_state", "review_attempts"} <= columns
