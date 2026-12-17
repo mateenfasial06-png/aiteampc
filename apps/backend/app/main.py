@@ -719,7 +719,7 @@ def get_workspace() -> dict:
 @app.post("/api/v1/workspace/select", tags=["workspace"])
 def select_workspace() -> dict:
     try:
-        return workspace.select_workspace_dialog()
+        return execute_owner_tool("workspace", "select_workspace", {})
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
@@ -747,7 +747,8 @@ def read_workspace_file(payload: WorkspaceReadPayload) -> dict:
 @app.post("/api/v1/workspace/propose-edit", tags=["workspace"])
 def propose_workspace_edit(payload: WorkspaceEditPayload) -> dict:
     try:
-        return file_editor.propose_edit(payload.path, payload.content)
+        return execute_owner_tool("filesystem", "propose_file_edit",
+                                  {"relative_path": payload.path, "new_content": payload.content})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -765,7 +766,8 @@ def list_workspace_changes(status_filter: str | None = None) -> list[dict]:
 @app.post("/api/v1/workspace/changes/{change_id}/decision", tags=["workspace"])
 def decide_workspace_change(change_id: str, payload: WorkspaceChangeDecisionPayload) -> dict:
     try:
-        result = file_editor.decide_change(change_id, payload.decision)
+        result = execute_owner_tool("filesystem", "decide_file_change",
+                                    {"change_id": change_id, "decision": payload.decision})
         record_audit_event("workspace_change_decided", actor="local_user", target=change_id,
                            outcome="success", metadata={"decision": payload.decision, "new_hash": result["new_hash"]})
         return result
@@ -779,9 +781,8 @@ def decide_workspace_change(change_id: str, payload: WorkspaceChangeDecisionPayl
 
 @app.post("/api/v1/workspace/changes/{change_id}/apply", tags=["workspace"])
 def apply_workspace_change(change_id: str) -> dict:
-    require_actions_unlocked("Applying a workspace edit")
     try:
-        result = file_editor.apply_change(change_id)
+        result = execute_owner_tool("filesystem", "apply_approved_edit", {"change_id": change_id})
         record_audit_event("workspace_file_applied", actor="local_user", target=change_id,
                            outcome="success", metadata={"path": result["path"], "backup_id": result["backup_id"]})
         return result
@@ -796,7 +797,7 @@ def apply_workspace_change(change_id: str) -> dict:
 @app.post("/api/v1/workspace/changes/{change_id}/propose-restore", tags=["workspace"])
 def propose_workspace_restore(change_id: str) -> dict:
     try:
-        return file_editor.propose_restore(change_id)
+        return execute_owner_tool("filesystem", "propose_restore", {"change_id": change_id})
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (RuntimeError, ValueError) as exc:
