@@ -23,7 +23,7 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, clear_emergency_stop, get_system_state, require_emergency_stop_inactive
 from .skill_loader import get_agent_skill, list_agent_skills, list_skill_packages_for_agent, get_skill_package_detail
-from core.skills.registry import build_skill_context, resolve_agent_skills
+from core.skills.registry import build_skill_context, resolve_agent_skills, list_skill_packages
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, AgentToolRequestCreate, AgentToolRequestDecision
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
@@ -341,9 +341,7 @@ def list_skill_packages(agent_id: str | None = None, department: str | None = No
     if agent_id and agent_id not in get_agent_ids():
         raise HTTPException(status_code=422, detail="Unknown agent_id.")
     try:
-        return list_skill_packages_for_agent(agent_id) if not department else __import__(
-            "core.skills.registry", fromlist=["list_skill_packages"]
-        ).list_skill_packages(agent_id=agent_id, department=department)
+        return list_skill_packages(agent_id=agent_id, department=department)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
