@@ -144,11 +144,14 @@ class MemoryStore:
                       assigned_project_ids: set[str] | None = None, limit: int = 50) -> list[dict]:
         if not 1 <= limit <= 100:
             raise ValueError("Memory revision limit must be between 1 and 100.")
-        current = self.get(memory_id)
-        if expected_version is not None and expected_version != current["version"]:
-            raise RuntimeError("Memory entry changed since it was opened; refresh before editing.")
-        self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
-                             current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
+        try:
+            current = self.get(memory_id)
+        except KeyError:
+            if actor_agent_id != "user":
+                raise PermissionError("Only the local owner may review revisions of a deleted memory entry.")
+        else:
+            self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
+                                 current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         with get_connection() as connection:
             rows = connection.execute(
                 """SELECT version,snapshot_json,created_at,created_by,change_type
@@ -180,6 +183,8 @@ class MemoryStore:
         if not value or len(value) > 12000:
             raise ValueError("Memory content must contain 1-12000 characters.")
         current = self.get(memory_id)
+        if expected_version is not None and expected_version != current["version"]:
+            raise RuntimeError("Memory entry changed since it was opened; refresh before editing.")
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
                              current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         selected_category = category or current["category"]
