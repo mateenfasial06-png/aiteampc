@@ -32,9 +32,9 @@
 
 ## Phase 3 — Skill engine and all departments
 - Implement skill schema, registry, loader and validator.
-- Add the approved department packages from the Full Skill Catalogue.
+- Added: all 213 approved packages across 12 departments, with skill-specific workflows, instructions, quality checks and deliverables.\n- Added: local package activation overrides, immutable version snapshots and owner-controlled rollback.
 - Map skill ownership, memory access and tool requirements.
-- Add versioning, disable/rollback and quality checks.
+- Implemented: version snapshots, disable/rollback controls and package metadata validation. Remaining: end-to-end execution evidence and package-specific quality evaluation.
 - Keep untrusted executable extensions disabled by default.
 
 **Exit gate:** Each enabled skill loads, executes a real bounded workflow and passes its declared checks.
