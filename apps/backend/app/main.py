@@ -688,9 +688,12 @@ def decide_workspace_change(change_id: str, payload: WorkspaceChangeDecisionPayl
 
 
 @app.post("/api/v1/workspace/changes/{change_id}/apply", tags=["workspace"])
-def apply_workspace_change(change_id: str) -> dict:
+def apply_workspace_change(change_id: str, approval_id: str | None = None) -> dict:
     try:
-        result = file_editor.apply_change(change_id)
+        result = execute_registered_tool(
+            "filesystem", "apply_approved_edit", {"change_id": change_id},
+            agent_id="axel", approval_id=approval_id,
+        )
         record_audit_event("workspace_file_applied", actor="local_user", target=change_id,
                            outcome="success", metadata={"path": result["path"], "backup_id": result["backup_id"]})
         return result
@@ -741,9 +744,12 @@ def decide_terminal_command(command_id: str, payload: TerminalCommandDecisionPay
 
 
 @app.post("/api/v1/terminal/commands/{command_id}/run", tags=["terminal"])
-def run_terminal_command(command_id: str) -> dict:
+def run_terminal_command(command_id: str, approval_id: str | None = None) -> dict:
     try:
-        result = terminal_runner.run_command(command_id)
+        result = execute_registered_tool(
+            "terminal", "run_approved_command", {"command_id": command_id},
+            agent_id="axel", approval_id=approval_id,
+        )
         record_audit_event("terminal_command_finished", actor="local_user", target=command_id,
                            outcome="success" if result["status"] == "completed" else "failure",
                            metadata={"status": result["status"], "exit_code": result["exit_code"]})
