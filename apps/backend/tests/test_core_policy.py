@@ -118,3 +118,15 @@ def test_approval_cannot_be_reused_or_retargeted() -> None:
     assert not changed_target.ok
     assert not replay.ok
     assert calls == []
+
+
+
+def test_emergency_stop_allows_only_allowlisted_read_only_inspection() -> None:
+    policy = PolicyEngine()
+
+    safe = policy.evaluate("blaze", "pc_operator", "capture_screen")
+    unsafe = policy.evaluate("blaze", "pc_operator", "click")
+
+    assert safe.allowed
+    assert not unsafe.allowed
+    assert "Emergency Stop" in unsafe.reason
