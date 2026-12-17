@@ -25,6 +25,20 @@ class ToolRegistry:
         return [{"tool": tool, "action": action, "permission_profile": profile}
                 for (tool, action), (profile, _) in sorted(self._handlers.items())]
 
+    def execute_owner(self, tool_name: str, action: str, arguments: dict[str, Any], *, confirmed: bool) -> Any:
+        """Dispatch an authenticated local-owner action without impersonating an agent."""
+        if confirmed is not True:
+            raise PermissionError("An explicit local-owner action is required.")
+        if self.policy.emergency_stop and action != "cancel_command":
+            raise PermissionError("Emergency Stop is active.")
+        if not self.policy.authorize_owner_action(tool_name, action):
+            raise PermissionError("This owner action is not allowlisted.")
+        entry = self._handlers.get((tool_name, action))
+        if entry is None:
+            raise LookupError(f"Tool action is not registered: {tool_name}.{action}")
+        _profile, handler = entry
+        return handler(arguments)
+
     def execute(self, request: ToolRequest) -> ToolResult:
         key = (request.tool_name, request.action)
         entry = self._handlers.get(key)
