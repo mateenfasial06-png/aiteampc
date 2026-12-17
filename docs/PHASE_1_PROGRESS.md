@@ -380,3 +380,11 @@
 - Market prices are user-entered for trades; live market data and mark-to-market valuation are not connected. No real money or live orders can be placed through this module.
 
 - Scheduler polling exceptions are now recorded as bounded audit events (error type only) instead of being silently swallowed; repeated identical failures are de-duplicated until a successful poll occurs.
+
+
+## 40. Memory provenance, confidence, sensitivity and expiry
+
+- Added migration 22 for confidence score, sensitivity level and optional expiry timestamp on scoped memory records.
+- Memory create/update APIs validate confidence in the 0–1 range, sensitivity as normal/sensitive/restricted and expiry as timezone-aware ISO-8601.
+- Expired memory is excluded from retrieval. Restricted memory is visible only to the local owner; sensitive memory is visible only to the owner and MAXIMUS; normal memory follows the existing scope/assignment policy.
+- Source type and source reference remain stored with each memory record. These metadata fields are included in the owner memory review API; secret rejection and versioned edits remain in force.
