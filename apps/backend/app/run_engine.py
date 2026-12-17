@@ -618,7 +618,12 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
             return
         if _is_cancelled(run_id, cancel_event):
             return
-        review_status, review = _review_completed_run(run_id, run, steps)
+        # Re-read persisted statuses: the initial worker snapshot is intentionally immutable.
+        with get_connection() as connection:
+            final_steps = connection.execute(
+                "SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)
+            ).fetchall()
+        review_status, review = _review_completed_run(run_id, run, final_steps)
         now = _now()
         with get_connection() as connection:
             connection.execute(
