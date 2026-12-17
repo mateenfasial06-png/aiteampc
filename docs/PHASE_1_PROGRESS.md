@@ -361,3 +361,11 @@
 - Skill registry startup validation now checks required text metadata, non-empty workflow/quality/deliverable/permission/reference lists, object input/output schemas, valid scopes and risk classes, and forbids executable packages. Optional prerequisites/tool/source lists may be empty.
 
 - Scoped memory create/update/archive/restore/delete now write audit events containing only record IDs, scopes and categories; memory body text is never copied into the audit log.
+
+
+## 38. Skill package activation controls
+
+- Added migration 20 for owner-controlled per-package enable/disable overrides, stored locally without modifying the shipped catalogue.
+- The registry applies local activation overrides when loading packages. Disabled packages remain visible when requested by the owner but are excluded from chat activation, FALCON suggestions and run execution.
+- Added a registered owner action and authenticated API to enable or disable a skill package. Each change is audited without logging package instructions or private data.
+- Package version metadata remains part of each package; a full previous-version rollback UI/workflow is still a later release item.
