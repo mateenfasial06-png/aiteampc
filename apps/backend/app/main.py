@@ -368,11 +368,13 @@ def get_task_run(run_id: str) -> dict:
         if not run:
             raise HTTPException(status_code=404, detail="Task run not found.")
         steps = connection.execute("SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)).fetchall()
+    step_items = [dict(step) for step in steps]
     return {"id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
             "created_at": run["created_at"], "updated_at": run["updated_at"],
             "started_at": run["started_at"], "finished_at": run["finished_at"],
             "review": json.loads(run["review_json"] or "{}"),
-            "steps": [dict(step) for step in steps]}
+            "progress": run_engine.summarize_progress(step_items),
+            "steps": step_items}
 
 
 @app.get("/api/v1/runs", tags=["orchestration"])
