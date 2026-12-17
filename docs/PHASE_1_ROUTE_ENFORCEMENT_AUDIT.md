@@ -119,3 +119,11 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - File application remains a separate action and the adapter still refuses to apply anything unless that exact change record is approved. The owner dispatcher also requires the authenticated local session and blocks these actions during Emergency Stop.
 - Read-only workspace status/list/read and change-list routes remain direct read-only calls; no file mutation occurs through those routes. Terminal and IDE routes are not part of this increment.
 - Source inspection confirms the five mutation/configuration routes now dispatch through registered and owner-allowlisted actions. Automated tests, runtime YAML parsing, FastAPI route-table verification and Windows behavior remain unverified.
+
+## Terminal and IDE owner-dispatch migration (completed increment)
+
+- Migrated terminal proposal, explicit approve/reject decision, approved-command execution, and cancellation API routes to the shared owner dispatcher.
+- Registered the terminal decision handler and explicitly owner-allowlisted all four terminal actions. Existing command IDs remain an internal allowlist; execution still requires a persisted approved proposal, unchanged selected workspace, exact argv revalidation, bounded timeout/output, shell=False, and cancellation latch.
+- Emergency Stop continues to block proposal, decision and execution. The narrowly permitted terminal cancellation action remains callable during Emergency Stop so active child processes can be terminated.
+- Migrated IDE launch to the registered applications.launch_editor owner action. The route still supplies only the selected workspace path; the adapter re-discovers the known IDE by opaque tool ID and validates workspace directories before launch. IDE discovery remains read-only.
+- Source inspection confirms route dispatch and owner allowlists. Automated tests, YAML runtime parsing, FastAPI route-table verification and Windows execution remain unverified.
