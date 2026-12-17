@@ -34,13 +34,21 @@ from core.trading.paper import PaperTradingStore
 
 async def _scheduler_loop(core: CoreApplication) -> None:
     """Poll due jobs; the scheduler only requests confirmation and never runs plans."""
+    last_error_type = None
     while True:
         try:
             if not core.policy.emergency_stop:
                 core.tools.execute_owner("scheduler", "process_due", {}, confirmed=True)
-        except Exception:
-            # A scheduler polling failure must not crash the API process.
-            pass
+            last_error_type = None
+        except Exception as exc:
+            # Keep the API alive, but make a new scheduler failure visible in the audit log.
+            error_type = type(exc).__name__
+            if error_type != last_error_type:
+                record_audit_event(
+                    "scheduler_poll_failed", actor="scheduler", outcome="failure",
+                    metadata={"error_type": error_type},
+                )
+                last_error_type = error_type
         await asyncio.sleep(15)
 
 
