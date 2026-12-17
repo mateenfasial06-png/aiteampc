@@ -50,6 +50,25 @@ def _parse_completion_review(raw: str) -> dict:
             "gaps": [gap.strip() for gap in review["gaps"]]}
 
 
+def summarize_progress(steps: list[dict]) -> dict:
+    """Return a stable progress summary for dashboard polling and run snapshots."""
+    total = len(steps)
+    completed = sum(1 for step in steps if step.get("status") == "completed")
+    active = next((step for step in steps if step.get("status") == "running"), None)
+    upcoming = next((step for step in steps if step.get("status") in {"queued", "blocked"}), None)
+    return {
+        "completed_steps": completed,
+        "total_steps": total,
+        "progress_percent": int((completed / total) * 100) if total else 0,
+        "active_step": ({"id": active.get("id"), "title": active.get("title"),
+                         "agent_id": active.get("agent_id"), "step_index": active.get("step_index")}
+                        if active else None),
+        "next_step": ({"id": upcoming.get("id"), "title": upcoming.get("title"),
+                       "agent_id": upcoming.get("agent_id"), "step_index": upcoming.get("step_index")}
+                      if upcoming else None),
+    }
+
+
 def _snapshot(run_id: str) -> dict:
     with get_connection() as connection:
         run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
@@ -63,6 +82,7 @@ def _snapshot(run_id: str) -> dict:
         "created_at": run["created_at"], "updated_at": run["updated_at"],
         "started_at": run["started_at"], "finished_at": run["finished_at"],
         "steps": [dict(step) for step in steps],
+        "progress": summarize_progress([dict(step) for step in steps]),
         "review": json.loads(run["review_json"] or "{}"),
     }
 
@@ -330,6 +350,12 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                         (now, next_step["id"]),
                     )
                 connection.execute("UPDATE task_runs SET updated_at=? WHERE id=? AND status='running'", (now, run_id))
+            record_audit_event(
+                "task_run_handoff_completed", actor=step["agent_id"], target=run_id,
+                outcome="success",
+                metadata={"step_index": step["step_index"], "step_title": step["title"],
+                          "attempts": attempt, "result_chars": len(result_text.strip()[:MAX_RESULT_CHARS])},
+            )
         if _is_cancelled(run_id, cancel_event):
             return
         if provider_calls >= MAX_TOTAL_PROVIDER_CALLS or time.monotonic() - started_monotonic >= MAX_RUN_SECONDS:
