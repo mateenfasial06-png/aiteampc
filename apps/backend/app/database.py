@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 
 def _utc_now() -> str:
@@ -293,6 +293,28 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_run_handoffs_status ON run_handoffs(status, updated_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (13, _utc_now()))
+        if 14 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS scheduled_jobs (
+                    id TEXT PRIMARY KEY,
+                    task_text TEXT NOT NULL CHECK(length(task_text) BETWEEN 1 AND 4000),
+                    run_at TEXT NOT NULL,
+                    timezone_name TEXT NOT NULL,
+                    recurrence TEXT NOT NULL DEFAULT 'once'
+                        CHECK(recurrence IN ('once','daily','weekly')),
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK(status IN ('pending','approved','paused','awaiting_confirmation','plan_created','cancelled','completed')),
+                    provider TEXT NOT NULL CHECK(provider IN ('groq','gemini')),
+                    provider_slot INTEGER NOT NULL DEFAULT 1 CHECK(provider_slot BETWEEN 1 AND 4),
+                    model TEXT NOT NULL,
+                    plan_id TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    last_triggered_at TEXT
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_due ON scheduled_jobs(status, run_at)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (14, _utc_now()))
         connection.commit()
 
 
