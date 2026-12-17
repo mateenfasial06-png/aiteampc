@@ -203,3 +203,4 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - The completion-review call has a persisted single-use budget. If the process stops during that review, the review is not blindly repeated after restart; the user must create a new plan instead.
 - Run snapshots expose recovery_state so the dashboard can distinguish restart-interrupted runs from ordinary failures.
 - Added migration and resumable-state regression tests. Tests remain unexecuted until the final consolidated verification phase.
+- Dashboard run cards now display persisted step progress and show a Resume interrupted run control only when the backend confirms that the recovery marker and review budget permit it. The control calls the explicit authenticated resume endpoint; ordinary failures never expose it.
