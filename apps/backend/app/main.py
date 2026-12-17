@@ -176,7 +176,7 @@ def core_status() -> dict:
 
 
 def execute_registered_tool(tool_name: str, action: str, arguments: dict | None = None,
-                            *, agent_id: str = "blaze") -> dict:
+                            *, agent_id: str = "blaze", approval_id: str | None = None) -> dict:
     """Run a read/action request through the single shared policy boundary."""
     core = getattr(app.state, "core", None)
     if core is None:
@@ -187,6 +187,7 @@ def execute_registered_tool(tool_name: str, action: str, arguments: dict | None 
         action=action,
         arguments=arguments or {},
         agent_id=agent_id,
+        approval_id=approval_id,
     )
     result = core.tools.execute(request)
     record_audit_event(
@@ -593,6 +594,7 @@ class DesktopWindowFocusPayload(BaseModel):
 
 class DesktopOpenWebsitePayload(BaseModel):
     url: str = Field(min_length=8, max_length=2048)
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 class DevelopmentToolLaunchPayload(BaseModel):
     tool_id: str = Field(min_length=16, max_length=16, pattern="^[a-f0-9]{16}$")
@@ -804,9 +806,10 @@ def desktop_disable() -> dict:
 @app.post("/api/v1/desktop/open-website", tags=["desktop"])
 def desktop_open_website(payload: DesktopOpenWebsitePayload) -> dict:
     try:
-        result = desktop_control.open_secure_website(payload.url)
-        record_audit_event("desktop_website_opened", actor="local_user", target=result["host"],
-                           outcome="success")
+        result = execute_registered_tool(
+            "desktop", "navigate_public_https", {"url": payload.url},
+            approval_id=payload.approval_id,
+        )
         return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1270,9 +1273,10 @@ def browser_screenshot() -> dict:
 @app.post("/api/v1/browser/navigate", tags=["browser"])
 def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
     try:
-        result = browser_operator.navigate(payload.url)
-        record_audit_event("browser_navigation", actor="local_user", target=result["host"], outcome="success")
-        return result
+        return execute_registered_tool(
+            "browser", "navigate_public_https", {"url": payload.url},
+            approval_id=payload.approval_id,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
