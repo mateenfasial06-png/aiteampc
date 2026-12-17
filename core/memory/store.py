@@ -145,6 +145,8 @@ class MemoryStore:
         if not 1 <= limit <= 100:
             raise ValueError("Memory revision limit must be between 1 and 100.")
         current = self.get(memory_id)
+        if expected_version is not None and expected_version != current["version"]:
+            raise RuntimeError("Memory entry changed since it was opened; refresh before editing.")
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
                              current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         with get_connection() as connection:
@@ -171,7 +173,8 @@ class MemoryStore:
     def update(self, memory_id: str, content: str, *, actor_agent_id: str,
                category: str | None = None, confidence: float | None = None,
                sensitivity: str | None = None, expires_at: str | None = None,
-               assigned_project_ids: set[str] | None = None) -> dict:
+               assigned_project_ids: set[str] | None = None,
+               expected_version: int | None = None) -> dict:
         value = content.strip()
         self._reject_secrets(value)
         if not value or len(value) > 12000:
@@ -198,8 +201,9 @@ class MemoryStore:
             cursor = connection.execute(
                 """UPDATE memory_entries SET content=?, category=?, confidence=?, sensitivity=?,
                    expires_at=?, version=version+1, updated_at=datetime('now')
-                   WHERE id=? AND archived_at IS NULL""",
-                (value, selected_category, confidence_value, sensitivity_value, expiry_value, memory_id),
+                   WHERE id=? AND archived_at IS NULL AND version=?""",
+                (value, selected_category, confidence_value, sensitivity_value, expiry_value,
+                 memory_id, current["version"]),
             )
         if cursor.rowcount != 1:
             raise RuntimeError("Archived memory must be restored before editing.")
