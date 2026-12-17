@@ -1007,11 +1007,17 @@ class ScopedMemoryCreatePayload(BaseModel):
     category: str = Field(default="fact", max_length=80)
     source_type: str = Field(default="user", max_length=80)
     source_ref: str = Field(default="", max_length=1000)
+    confidence: float = Field(default=1.0, ge=0, le=1)
+    sensitivity: str = Field(default="normal", pattern="^(normal|sensitive|restricted)$")
+    expires_at: str | None = Field(default=None, max_length=80)
 
 
 class ScopedMemoryUpdatePayload(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
     category: str | None = Field(default=None, max_length=80)
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    sensitivity: str | None = Field(default=None, pattern="^(normal|sensitive|restricted)$")
+    expires_at: str | None = Field(default=None, max_length=80)
 
 
 class DesktopClickPayload(BaseModel):
