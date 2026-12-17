@@ -327,3 +327,10 @@
 - Added authenticated local APIs to list conversations, retrieve bounded message history and explicitly delete a conversation.
 - Conversation deletion uses a registered owner action and SQLite foreign-key cascade for associated messages; it does not delete scoped memory or knowledge records.
 - Conversation lists return metadata only; message content is returned only from the selected conversation detail endpoint.
+
+
+## 34. FALCON execution and queue budgets
+
+- Aligned FALCON specialist execution with the approved zero-retry policy: a failed provider call is reported instead of silently retried.
+- Limited the system to one active FALCON run at a time, including resumed handoffs. Waiting approval handoffs remain persisted and prevent another run from starting until resolved/cancelled.
+- Bounded the queued run count to ten and each active execution segment to a 15-minute wall-clock budget. Provider request timeouts and shared model concurrency remain separately enforced.
