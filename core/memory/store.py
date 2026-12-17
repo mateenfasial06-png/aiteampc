@@ -5,9 +5,9 @@ from uuid import uuid4
 from core.memory.scopes import MemoryScope
 
 try:
-    from app.database import get_connection
+    from app.database import get_connection, record_audit_event
 except ModuleNotFoundError:
-    from apps.backend.app.database import get_connection
+    from apps.backend.app.database import get_connection, record_audit_event
 
 
 VALID_CATEGORIES = {
@@ -45,6 +45,8 @@ class MemoryStore:
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'), NULL)""",
                 (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref),
             )
+        record_audit_event("memory_created", actor=actor_agent_id, target=memory_id,
+                           outcome="success", metadata={"scope": selected.value, "category": category})
         return self.get(memory_id)
 
     def list_for_agent(self, agent_id: str, *, assigned_project_ids: set[str] | None = None,
@@ -120,6 +122,8 @@ class MemoryStore:
             )
         if cursor.rowcount != 1:
             raise RuntimeError("Archived memory must be restored before editing.")
+        record_audit_event("memory_updated", actor=actor_agent_id, target=memory_id,
+                           outcome="success", metadata={"category": selected_category})
         return self.get(memory_id)
 
     def archive(self, memory_id: str, *, actor_agent_id: str,
@@ -134,6 +138,7 @@ class MemoryStore:
                 "UPDATE memory_entries SET archived_at=datetime('now'), version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NULL",
                 (memory_id,),
             )
+        record_audit_event("memory_archived", actor=actor_agent_id, target=memory_id, outcome="success")
         return self.get(memory_id)
 
     def restore(self, memory_id: str, *, actor_agent_id: str,
@@ -148,6 +153,7 @@ class MemoryStore:
                 "UPDATE memory_entries SET archived_at=NULL, version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NOT NULL",
                 (memory_id,),
             )
+        record_audit_event("memory_restored", actor=actor_agent_id, target=memory_id, outcome="success")
         return self.get(memory_id)
 
     def delete(self, memory_id: str, *, actor_agent_id: str,
@@ -157,6 +163,7 @@ class MemoryStore:
                              current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         with get_connection() as connection:
             connection.execute("DELETE FROM memory_entries WHERE id=?", (memory_id,))
+        record_audit_event("memory_deleted", actor=actor_agent_id, target=memory_id, outcome="success")
         return True
 
     @staticmethod
