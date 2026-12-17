@@ -10,17 +10,17 @@ from typing import Any
 
 try:
     # Normal launcher/CI path: backend is imported as the `app` package.
-    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine
+    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine, orchestration
 except ModuleNotFoundError:
     # Fallback for tools importing the repository as a namespace package.
-    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine
+    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine, orchestration
 
 from core.tools.registry import ToolRegistry
 from core.memory.store import MemoryStore
 from core.tools import process_manager
 
 
-def register_windows_tools(registry: ToolRegistry) -> None:
+def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> None:
     def add(tool: str, action: str, profile: str, handler) -> None:
         registry.register(tool, action, profile, handler)
 
@@ -99,6 +99,95 @@ def register_windows_tools(registry: ToolRegistry) -> None:
         lambda a: MemoryStore().update(str(a["memory_id"]), str(a["content"]), actor_agent_id="user"))
     add("memory", "delete_scoped", "memory_manager",
         lambda a: (MemoryStore().delete(str(a["memory_id"]), actor_agent_id="user") and {"deleted": True}))
+
+    # FALCON plan lifecycle. Draft generation never approves or executes a plan.
+    def create_agent_plan(args: dict[str, Any]) -> dict:
+        request_text = str(args["request"]).strip()
+        steps = orchestration.generate_plan(str(args["provider"]), int(args["slot"]), str(args["model"]), request_text)
+        if not callable(agent_authorizer):
+            raise PermissionError("Canonical agent authorization is unavailable.")
+        for step in steps:
+            agent_authorizer(step["agent_id"])
+        now = datetime.now(timezone.utc).isoformat()
+        plan_id = str(uuid4())
+        with database.get_connection() as connection:
+            connection.execute(
+                """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at, provider_slot)
+                   VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (plan_id, request_text, str(args["provider"]), str(args["model"]),
+                 __import__("json").dumps(steps, ensure_ascii=False), now, int(args["slot"])),
+            )
+        database.record_audit_event("agent_plan_created", actor="falcon", target=plan_id,
+                                    outcome="success", metadata={"step_count": len(steps), "provider": str(args["provider"])})
+        return {"id": plan_id, "request": request_text, "provider": str(args["provider"]),
+                "model": str(args["model"]), "plan": steps, "status": "pending",
+                "created_at": now, "decided_at": None}
+
+    def decide_agent_plan(args: dict[str, Any]) -> dict:
+        now = datetime.now(timezone.utc).isoformat()
+        with database.get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE agent_plans SET status=?, decided_at=? WHERE id=? AND status='pending'",
+                (str(args["decision"]), now, str(args["plan_id"])),
+            )
+            if cursor.rowcount == 0:
+                exists = connection.execute("SELECT 1 FROM agent_plans WHERE id=?", (str(args["plan_id"]),)).fetchone()
+                if not exists:
+                    raise LookupError("Plan not found.")
+                raise RuntimeError("This plan has already been decided.")
+            row = connection.execute("SELECT * FROM agent_plans WHERE id=?", (str(args["plan_id"]),)).fetchone()
+        database.record_audit_event("agent_plan_decided", actor="local_user", target=str(args["plan_id"]),
+                                    outcome="success", metadata={"decision": str(args["decision"])})
+        result = dict(row)
+        result["plan"] = __import__("json").loads(result.pop("plan_json"))
+        return result
+
+    def enqueue_agent_plan(args: dict[str, Any]) -> dict:
+        run_engine.ensure_accepting_runs()
+        if not callable(agent_authorizer):
+            raise PermissionError("Canonical agent authorization is unavailable.")
+        now = datetime.now(timezone.utc).isoformat()
+        run_id = str(uuid4())
+        plan_id = str(args["plan_id"])
+        with database.get_connection() as connection:
+            plan = connection.execute("SELECT * FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
+            if not plan:
+                raise LookupError("Plan not found.")
+            if plan["status"] != "approved":
+                raise RuntimeError("Only an approved plan can be queued.")
+            if connection.execute("SELECT 1 FROM task_runs WHERE plan_id=?", (plan_id,)).fetchone():
+                raise RuntimeError("This plan already has a task run.")
+            steps = __import__("json").loads(plan["plan_json"])
+            if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
+                raise ValueError("Saved plan is invalid.")
+            for step in steps:
+                if not isinstance(step, dict) or not isinstance(step.get("agent_id"), str):
+                    raise PermissionError("Saved plan contains an invalid agent assignment.")
+                agent_authorizer(step["agent_id"])
+                if not isinstance(step.get("title"), str) or not step["title"].strip() or not isinstance(step.get("objective"), str) or not step["objective"].strip():
+                    raise ValueError("Saved plan contains an invalid step.")
+            connection.execute(
+                "INSERT INTO task_runs(id, plan_id, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)",
+                (run_id, plan_id, now, now),
+            )
+            previous_id = None
+            for index, step in enumerate(steps):
+                step_id = str(uuid4())
+                connection.execute(
+                    """INSERT INTO run_steps
+                       (id, run_id, step_index, title, agent_id, objective, status, depends_on_step_id, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (step_id, run_id, index, step["title"].strip(), step["agent_id"], step["objective"].strip(),
+                     "queued" if index == 0 else "blocked", previous_id, now, now),
+                )
+                previous_id = step_id
+        database.record_audit_event("agent_plan_enqueued", actor="local_user", target=run_id,
+                                    outcome="success", metadata={"plan_id": plan_id, "step_count": len(steps)})
+        return {"run_id": run_id}
+
+    add("orchestration", "create_plan", "orchestration", create_agent_plan)
+    add("orchestration", "decide_plan", "orchestration", decide_agent_plan)
+    add("orchestration", "enqueue_plan", "orchestration", enqueue_agent_plan)
 
     # FALCON run controls are explicit owner actions; cancellation remains fail-safe.
     add("orchestration", "start_run", "orchestration", lambda a: run_engine.start_run(str(a["run_id"])))
