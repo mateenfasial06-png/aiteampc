@@ -96,3 +96,11 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - The shared owner dispatch helper is present; the registry owner method, policy check and YAML owner allowlist are present.
 - The helper is used at 10 desktop call sites and 9 browser call sites (browser screenshot capture is also used by the screenshot-analysis route).
 - This is not a runtime route-table check and not an automated test. Tests remain deferred; Windows behavior remains unverified.
+
+## Browser visual-target click migration (completed increment)
+
+- Registered `browser.click_visual_target` in the shared Windows tool adapter and added it to the owner-only browser action allowlist.
+- Migrated `POST /api/v1/browser/click-target` to the same owner dispatcher used by the other browser actions.
+- The registered handler calls the existing `browser_operator.click_vision_target` unchanged. It therefore preserves the short-lived, single-use token; token consumption before action; target-index validation; fresh foreground-browser screenshot; exact window/title/dimensions and SHA-256 screenshot digest comparison; and one click only after a successful match.
+- No model-generated coordinates or client-provided screenshot are accepted by this route. The route still requires the authenticated local session and Emergency Stop remains enforced.
+- Source inspection confirms the route no longer calls `browser_operator.click_vision_target` directly. Automated tests and Windows verification remain deferred.
