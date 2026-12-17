@@ -18,7 +18,7 @@ _threads: dict[str, threading.Thread] = {}
 _emergency_stop_latched = False
 
 _delegation_authorizer: Callable[[str], dict] | None = None
-_tool_request_submitter: Callable[[str, str, str, str, dict, str], dict] | None = None
+_tool_request_submitter: Callable[[str, str, str, str, dict, str, str], dict] | None = None
 
 
 def configure_delegation_authorizer(authorizer: Callable[[str], dict]) -> None:
@@ -31,7 +31,7 @@ def configure_delegation_authorizer(authorizer: Callable[[str], dict]) -> None:
 
 
 def configure_tool_request_submitter(
-    submitter: Callable[[str, str, str, str, dict, str], dict],
+    submitter: Callable[[str, str, str, str, dict, str, str], dict],
 ) -> None:
     """Install the durable owner-approval queue adapter before task workers start."""
     global _tool_request_submitter
@@ -250,12 +250,19 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                     return
                 if step["depends_on_step_id"]:
                     dependency = connection.execute(
-                        "SELECT status, result FROM run_steps WHERE id=?",
+                        "SELECT status, result, tool_results_json FROM run_steps WHERE id=?",
                         (step["depends_on_step_id"],),
                     ).fetchone()
                     if not dependency or dependency["status"] != "completed":
                         raise RuntimeError("A dependency did not complete successfully.")
                     previous_result = dependency["result"]
+                    try:
+                        returned_tools = json.loads(dependency["tool_results_json"] or "[]")
+                    except (TypeError, ValueError):
+                        returned_tools = []
+                    if returned_tools:
+                        previous_result += "\n\nAPPROVED TOOL RESULTS FROM PREVIOUS SPECIALIST:\n"
+                        previous_result += json.dumps(returned_tools[-5:], ensure_ascii=False, default=str)[:3000]
                 now = _now()
                 transition = connection.execute(
                     "UPDATE run_steps SET status='running', attempts=0, updated_at=? WHERE id=? AND status='queued'",
@@ -353,7 +360,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                                     or not isinstance(summary, str) or not isinstance(arguments, dict)):
                                 raise ValueError("Proposal fields have invalid types.")
                             created = _tool_request_submitter(
-                                step["agent_id"], tool_name, action, summary, arguments, run_id
+                                step["agent_id"], tool_name, action, summary, arguments, run_id, step["id"]
                             )
                             proposal_notes.append(
                                 f"Approval request created: {created['id']} for {tool_name}.{action} (pending owner approval)."
