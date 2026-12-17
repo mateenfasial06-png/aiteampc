@@ -30,6 +30,7 @@ from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
 from core.knowledge.store import KnowledgeStore
 from core.projects.store import ProjectStore
+from core.models.routing import task_type_for_agent
 from core.trading.paper import PaperTradingStore
 
 async def _scheduler_loop(core: CoreApplication) -> None:
@@ -1978,7 +1979,8 @@ def post_chat(payload: ChatPayload) -> dict:
         )
         reply = chat_completion(
             payload.provider, payload.slot, payload.model, payload.message,
-            payload.agent_id, skill_context=skill_context, history=history
+            payload.agent_id, skill_context=skill_context, history=history,
+            task_type=task_type_for_agent(payload.agent_id),
         )
     except HTTPException:
         raise
