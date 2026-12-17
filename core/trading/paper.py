@@ -201,6 +201,32 @@ class PaperTradingStore:
                 "currency": currency, "updated_at": now, "simulation_only": True,
                 "price_source": "manual_user_entry"}
 
+    def summary(self, portfolio_id: str) -> dict:
+        portfolio = self.get_portfolio(portfolio_id)
+        positions = self.positions(portfolio_id)
+        open_positions = [item for item in positions if Decimal(item["quantity"]) > 0]
+        all_marked = all(item["mark_price"] is not None for item in open_positions)
+        realized = sum((Decimal(item["realized_pnl"]) for item in positions), _ZERO)
+        market_value = sum(
+            (Decimal(item["market_value"]) for item in open_positions if item["market_value"] is not None), _ZERO
+        )
+        unrealized = sum(
+            (Decimal(item["unrealized_pnl"]) for item in open_positions if item["unrealized_pnl"] is not None), _ZERO
+        )
+        cash = Decimal(portfolio["cash_balance"])
+        return {
+            "portfolio_id": portfolio_id,
+            "currency": portfolio["base_currency"],
+            "cash_balance": _money(cash),
+            "total_market_value": _money(market_value) if all_marked else None,
+            "realized_pnl": _money(realized),
+            "unrealized_pnl": _money(unrealized) if all_marked else None,
+            "equity": _money(cash + market_value) if all_marked else None,
+            "all_open_positions_marked": all_marked,
+            "simulation_only": True,
+            "price_source": "manual_user_entry_only",
+        }
+
     def positions(self, portfolio_id: str) -> list[dict]:
         portfolio = self.get_portfolio(portfolio_id)
         with get_connection() as connection:
