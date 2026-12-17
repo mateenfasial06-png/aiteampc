@@ -14,7 +14,7 @@ from core.knowledge.store import KnowledgeStore
 from core.memory.store import MemoryStore
 from core.projects.store import ProjectStore
 
-MAX_ATTEMPTS = 2
+MAX_ATTEMPTS = 1  # Approved policy: no automatic model retries.
 MAX_RESULT_CHARS = 8000
 _lock = threading.RLock()
 _cancel_events: dict[str, threading.Event] = {}
@@ -157,6 +157,12 @@ def start_run(run_id: str) -> dict:
                 raise ValueError("Task run not found.")
             if run["status"] != "queued":
                 raise RuntimeError("Only a queued run can be started.")
+            active = connection.execute(
+                "SELECT COUNT(*) AS total FROM task_runs WHERE status='running' AND id<>?",
+                (run_id,),
+            ).fetchone()
+            if active and active["total"]:
+                raise RuntimeError("Only one FALCON run may be active at a time.")
             plan = connection.execute("SELECT status FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
             if not plan or plan["status"] != "approved":
                 raise RuntimeError("The source plan must remain approved.")
@@ -286,6 +292,9 @@ def resume_run(run_id: str) -> dict:
 
 
 def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: int = 0) -> None:
+    import time
+    run_started_monotonic = time.monotonic()
+    max_run_seconds = 900
     try:
         with get_connection() as connection:
             run = connection.execute(
@@ -302,6 +311,8 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
         for step in steps:
             if step["step_index"] < start_step_index:
                 continue
+            if time.monotonic() - run_started_monotonic > max_run_seconds:
+                raise TimeoutError("FALCON run exceeded its 15-minute execution budget.")
             if _is_cancelled(run_id, cancel_event):
                 return
             with get_connection() as connection:
