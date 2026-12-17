@@ -11,6 +11,7 @@ from core.runtime.manager import RuntimeManager
 from core.tools.catalog import load_tool_catalog
 from core.tools.registry import ToolRegistry
 from core.tools.windows_adapter import register_windows_tools
+from core.skills.registry import load_skill_packages
 
 
 @dataclass(slots=True)
@@ -18,6 +19,7 @@ class CoreApplication:
     agents: dict
     routing: dict
     model_routing: dict
+    skill_packages: dict
     declared_tools: dict
     policy: PolicyEngine
     events: EventBus
@@ -40,6 +42,7 @@ class CoreApplication:
             agents=agents,
             routing=load_routing_policy(),
             model_routing=load_model_routing(),
+            skill_packages=load_skill_packages(),
             declared_tools=load_tool_catalog(),
             policy=policy,
             events=events,
