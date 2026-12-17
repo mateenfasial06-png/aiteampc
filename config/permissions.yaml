@@ -143,3 +143,7 @@ owner_actions:
     - launch_editor
   providers:
     - save_api_key
+  tasks:
+    - create
+    - update_status
+    - delete
