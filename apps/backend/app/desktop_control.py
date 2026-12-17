@@ -6,6 +6,8 @@ import os
 import threading
 from typing import Literal
 
+from core.tools.execution_budget import check_tool_deadline
+
 _lock = threading.RLock()
 _stop_event = threading.Event()
 _stop_event.set()
@@ -63,6 +65,7 @@ def disable() -> dict:
 
 
 def _require_enabled():
+    check_tool_deadline()
     with _lock:
         enabled = _enabled and not _stop_event.is_set()
     if not enabled:
@@ -71,6 +74,7 @@ def _require_enabled():
 
 
 def _ensure_active() -> None:
+    check_tool_deadline()
     with _lock:
         if not _enabled or _stop_event.is_set():
             raise RuntimeError("Desktop action cancelled by Emergency Stop or operator disable.")
@@ -225,6 +229,7 @@ def _visible_windows() -> list[dict[str, str]]:
     found: list[dict[str, str]] = []
 
     def collect(handle, _parameter):
+        check_tool_deadline()
         if not user32.IsWindowVisible(handle):
             return True
         length = min(user32.GetWindowTextLengthW(handle), 512)
