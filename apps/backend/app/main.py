@@ -318,6 +318,8 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
         result = execute_owner_tool("orchestration", "create_plan", {
             "request": request_text, "provider": payload.provider, "slot": payload.slot, "model": payload.model,
         })
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except PermissionError as exc:
