@@ -60,14 +60,14 @@ class PaperTradingStore:
             rows = connection.execute(
                 "SELECT * FROM paper_portfolios ORDER BY created_at DESC"
             ).fetchall()
-        return [dict(row) for row in rows]
+        return [{**dict(row), "simulation_only": True} for row in rows]
 
     def get_portfolio(self, portfolio_id: str) -> dict:
         with get_connection() as connection:
             row = connection.execute("SELECT * FROM paper_portfolios WHERE id=?", (portfolio_id,)).fetchone()
         if row is None:
             raise KeyError("Paper portfolio not found.")
-        return dict(row)
+        return {**dict(row), "simulation_only": True}
 
     def record_trade(self, *, portfolio_id: str, symbol: str, side: str,
                      quantity, price, fee=0, trade_currency: str = "", notes: str = "") -> dict:
@@ -153,7 +153,7 @@ class PaperTradingStore:
             row = connection.execute("SELECT * FROM paper_trades WHERE id=?", (trade_id,)).fetchone()
         if row is None:
             raise KeyError("Paper trade not found.")
-        return dict(row)
+        return {**dict(row), "simulation_only": True}
 
     def list_trades(self, portfolio_id: str, *, limit: int = 100) -> list[dict]:
         if not 1 <= limit <= 500:
@@ -164,7 +164,7 @@ class PaperTradingStore:
                 "SELECT * FROM paper_trades WHERE portfolio_id=? ORDER BY created_at DESC LIMIT ?",
                 (portfolio_id, limit),
             ).fetchall()
-        return [dict(row) for row in rows]
+        return [{**dict(row), "simulation_only": True} for row in rows]
 
     def positions(self, portfolio_id: str) -> list[dict]:
         portfolio = self.get_portfolio(portfolio_id)
@@ -199,7 +199,7 @@ class PaperTradingStore:
                 "cost_basis": _money(item["cost_basis"]),
                 "realized_pnl": _money(item["realized_pnl"]),
                 "currency": portfolio["base_currency"],
-                "market_value": None, "unrealized_pnl": None,
+                "market_value": None, "unrealized_pnl": None, "simulation_only": True,
                 "note": "Enter a current mark price separately; live market data is not connected.",
             })
         return results
