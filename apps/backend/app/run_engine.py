@@ -177,7 +177,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
     try:
         with get_connection() as connection:
             run = connection.execute(
-                """SELECT r.*, p.provider, p.provider_slot, p.model, p.status AS plan_status
+                """SELECT r.*, p.provider, p.provider_slot, p.model, p.request, p.status AS plan_status
                    FROM task_runs r JOIN agent_plans p ON p.id=r.plan_id WHERE r.id=?""",
                 (run_id,),
             ).fetchone()
@@ -323,8 +323,8 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             skill_context="You are FALCON, an independent completion reviewer. Return only the requested JSON structure.",
         )
         review_text = review_raw.strip()
-        if review_text.startswith("\\u0060\\u0060\\u0060"):
-            review_text = review_text.split("\\n", 1)[-1].removesuffix("\\u0060\\u0060\\u0060").strip()
+        if review_text.startswith("\\x60\\x60\\x60"):
+            review_text = review_text.split("\\n", 1)[-1].removesuffix("\\x60\\x60\\x60").strip()
         review = json.loads(review_text)
         if (not isinstance(review, dict) or set(review) != {"verdict", "summary", "gaps"}
                 or review["verdict"] not in {"complete", "needs_attention"}
