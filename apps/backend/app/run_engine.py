@@ -198,6 +198,10 @@ def cancel_run(run_id: str) -> dict:
                    WHERE run_id=? AND status IN ('queued','blocked','running')""",
                 ("Cancelled by the user.", now, run_id),
             )
+            connection.execute(
+                "UPDATE run_handoffs SET status='cancelled', updated_at=? WHERE run_id=? AND status IN ('waiting','ready')",
+                (now, run_id),
+            )
         event = _cancel_events.get(run_id)
         if event:
             event.set()
@@ -234,8 +238,9 @@ def resume_run(run_id: str) -> dict:
     with _lock:
         if _emergency_stop_latched:
             raise RuntimeError("Emergency Stop is active; this run cannot resume.")
-        if any(thread.is_alive() for thread in _threads.values()):
-            raise RuntimeError("Another FALCON worker is active. Wait for it to finish.")
+        existing_worker = _threads.get(run_id)
+        if existing_worker and existing_worker.is_alive():
+            raise RuntimeError("This FALCON run is still active.")
         with get_connection() as connection:
             run = connection.execute("SELECT status FROM task_runs WHERE id=?", (run_id,)).fetchone()
             handoff = connection.execute("SELECT status, source_step_id FROM run_handoffs WHERE run_id=?", (run_id,)).fetchone()
