@@ -67,8 +67,13 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("browser", "scroll", "pc_operator", lambda a: browser_operator.scroll(int(a["amount"])))
 
     # Universal IDE discovery and launch.
+    def launch_editor(arguments: dict[str, Any]) -> dict:
+        selected = workspace.current_workspace()
+        folder = selected["workspace"]["path"] if selected.get("selected") else arguments.get("workspace_path")
+        return development_tools.launch_development_tool(str(arguments["tool_id"]), folder)
+
     add("applications", "discover_installed_editors", "pc_operator", lambda _: development_tools.scan_development_tools())
-    add("applications", "launch_editor", "pc_operator", lambda a: development_tools.launch_development_tool(str(a["tool_id"]), a.get("workspace_path")))
+    add("applications", "launch_editor", "pc_operator", launch_editor)
 
     # Workspace-scoped file operations. Edits and restores remain proposal-based.
     add("filesystem", "list_workspace", "pc_operator", lambda _: workspace.list_workspace_files())
