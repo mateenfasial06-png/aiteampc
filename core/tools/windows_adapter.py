@@ -17,6 +17,7 @@ except ModuleNotFoundError:
 
 from core.tools.registry import ToolRegistry
 from core.memory.store import MemoryStore
+from core.knowledge.store import KnowledgeStore
 from core.tools import process_manager
 from core.skills.registry import resolve_agent_skills
 
@@ -122,6 +123,19 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         lambda a: MemoryStore().archive(str(a["memory_id"]), actor_agent_id="user"))
     add("memory", "restore_scoped", "memory_manager",
         lambda a: MemoryStore().restore(str(a["memory_id"]), actor_agent_id="user"))
+
+    # Owner-managed knowledge library. Agents receive read-only knowledge context.
+    add("knowledge", "create", "system_security", lambda a: KnowledgeStore().create(
+        title=str(a["title"]), content=str(a["content"]), source_uri=str(a.get("source_uri", "")),
+        source_type=str(a.get("source_type", "user")), tags=a.get("tags", []),
+    ))
+    add("knowledge", "update", "system_security", lambda a: KnowledgeStore().update(
+        str(a["record_id"]), title=str(a["title"]), content=str(a["content"]),
+        source_uri=str(a.get("source_uri", "")), source_type=str(a.get("source_type", "user")),
+        tags=a.get("tags", []),
+    ))
+    add("knowledge", "archive", "system_security", lambda a: KnowledgeStore().archive(str(a["record_id"])))
+    add("knowledge", "delete", "system_security", lambda a: (KnowledgeStore().delete(str(a["record_id"])) or {"deleted": True}))
 
     # FALCON plan lifecycle. Draft generation never approves or executes a plan.
     def create_agent_plan(args: dict[str, Any]) -> dict:
