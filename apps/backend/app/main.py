@@ -1666,33 +1666,21 @@ def save_browser_workflow(payload: BrowserWorkflowPayload) -> dict:
     ids = [step["id"] for step in steps]
     if len(ids) != len(set(ids)):
         raise HTTPException(status_code=422, detail="Workflow step IDs must be unique.")
-    now = now_iso()
-    encoded = json.dumps(steps, ensure_ascii=False, separators=(",", ":"))
-    with get_connection() as connection:
-        connection.execute(
-            """INSERT INTO browser_workflows(id, steps_json, updated_at)
-               VALUES ('default', ?, ?)
-               ON CONFLICT(id) DO UPDATE SET steps_json=excluded.steps_json, updated_at=excluded.updated_at""",
-            (encoded, now),
-        )
-    record_audit_event("browser_workflow_saved", actor="local_user", target="default",
-                       outcome="success", metadata={"step_count": len(steps)})
-    return {"steps": steps, "updated_at": now}
+    try:
+        return execute_owner_tool("browser_workflow", "save", {"steps": steps})
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/browser/workflow/events", tags=["browser"])
 def record_browser_workflow_event(payload: BrowserWorkflowEventPayload) -> dict:
-    event_id = str(uuid4())
-    now = now_iso()
-    with get_connection() as connection:
-        connection.execute(
-            """INSERT INTO browser_workflow_events
-               (id, step_id, label, event_type, detail, created_at)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (event_id, payload.step_id, payload.label, payload.event_type, payload.detail, now),
-        )
-    return {"id": event_id, "step_id": payload.step_id, "label": payload.label,
-            "event_type": payload.event_type, "detail": payload.detail, "created_at": now}
+    try:
+        return execute_owner_tool("browser_workflow", "record_event", {
+            "step_id": payload.step_id, "label": payload.label,
+            "event_type": payload.event_type, "detail": payload.detail,
+        })
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/browser/workflow/events", tags=["browser"])
