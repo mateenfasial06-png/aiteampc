@@ -186,3 +186,5 @@ owner_actions:
   projects:
     - create
     - assign_agents
+  conversations:
+    - delete
