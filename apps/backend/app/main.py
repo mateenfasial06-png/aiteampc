@@ -296,6 +296,8 @@ def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> 
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ValueError, PermissionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.delete("/api/v1/memory/scoped/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["memory"])
