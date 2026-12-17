@@ -124,7 +124,12 @@ class PaperTradingStore:
             else:
                 if qty > held_qty:
                     raise ValueError("Paper sell quantity exceeds the available long position; shorting is disabled.")
-                cash += gross - commission
+                net_proceeds = gross - commission
+                if cash + net_proceeds < 0:
+                    raise ValueError("This simulated sale would make paper cash negative.")
+                cash += net_proceeds
+                if qty == held_qty:
+                    cost_basis = _ZERO
             connection.execute(
                 """INSERT INTO paper_trades
                    (id,portfolio_id,symbol,side,quantity,price,fee,trade_currency,notes,created_at)
@@ -181,6 +186,8 @@ class PaperTradingStore:
                 item["realized_pnl"] += qty * (price - average_cost) - fee
                 item["cost_basis"] -= average_cost * qty
                 item["quantity"] -= qty
+                if item["quantity"] == 0:
+                    item["cost_basis"] = _ZERO
         results = []
         for symbol, item in sorted(ledger.items()):
             qty = item["quantity"]
