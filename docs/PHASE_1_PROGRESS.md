@@ -54,13 +54,21 @@
 - The ORION Emergency Stop tool action is the only deliberate exception and is hard-bound to agent ID `orion`; it invokes the persistent coordinator.
 - This closes cross-specialist profile substitution at the central tool boundary. Legacy direct user routes are separately covered by the Emergency Stop backstop; their full registry migration remains pending.
 
+### 5. FALCON delegated-agent authorization
+- The shared core exposes a fail-closed delegation context derived from the canonical agent registry and permissions policy.
+- FALCON plan creation and queueing validate every assigned agent against that context. Unknown identities, missing profiles, malformed assignments, or an active Emergency Stop reject the operation.
+- Immediately before each specialist model step, the run worker re-checks authorization. If the shared authorization callback is missing, the step fails closed.
+- The specialist receives its own permission profile and allow/deny action names as context. Delegation is recorded in the audit log with agent ID, profile and execution mode.
+- The core status endpoint exposes each agent's permission profile and whether the global Emergency Stop is blocking work.
+- **Important limitation:** FALCON's current worker remains model-only. This increment does not execute tools from agent output. The system explicitly tells agents that tool execution is disabled and requires exact proposed tool/action/arguments to go through a separate user-approved workflow. A durable pending tool-request and user-approval lifecycle is still required before enabling agent tool handoffs.
+
 ## Explicitly not complete yet
 
 - Provider calls still use the existing API-selected provider/model. This increment does not silently change the chat experience or claim that model routing is fully operational.
 - No automatic fallback, retries, model download or local model execution.
-- Central tool-registry migration across all action-capable API routes is not complete. The new durable stop guard is a safety backstop, not a replacement for per-agent policy/approval enforcement.
+- Central tool-registry migration across all action-capable API routes is not complete. The durable stop guard is a safety backstop, not a replacement for per-agent policy/approval enforcement.
 - Emergency Stop persistence and cross-runtime reset coordination have been implemented in this increment; a full central policy/approval migration for every legacy route remains incomplete.
-- Agent tool handoffs and skill package runtime are not implemented in this increment.
+- Agent-originated tool handoffs are not yet enabled; a durable pending tool-request and user-approval lifecycle is still required.
 - No tests were run, in accordance with the user's instruction to defer the consolidated test phase. This is not a claim that the changes pass tests.
 
 ## Next Phase 1 work
