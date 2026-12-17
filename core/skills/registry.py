@@ -182,10 +182,38 @@ def rollback_skill_package_version(skill_id: str, version: str, *, actor: str = 
             snapshot = json.loads(row["package_json"])
         except (TypeError, ValueError) as exc:
             raise ValueError("Stored skill package version is malformed.") from exc
-        if (not isinstance(snapshot, dict) or snapshot.get("id") != skill_id
-                or snapshot.get("version") != version or snapshot.get("executable") is not False
-                or snapshot.get("owner_agent") != packages[skill_id]["owner_agent"]):
+        required = {
+            "id", "name", "version", "department", "owner_agent", "purpose",
+            "supported_tasks", "exclusions", "prerequisites", "workflow",
+            "required_tools", "external_sources", "memory_scopes", "risk_class",
+            "permission_requirements", "input_schema", "output_schema",
+            "quality_checks", "references", "last_reviewed", "enabled",
+            "executable", "instructions", "deliverables",
+        }
+        if (not isinstance(snapshot, dict) or set(snapshot) != required
+                or snapshot.get("id") != skill_id or snapshot.get("version") != version
+                or snapshot.get("executable") is not False
+                or snapshot.get("owner_agent") != packages[skill_id]["owner_agent"]
+                or snapshot.get("owner_agent") not in VALID_AGENTS
+                or snapshot.get("risk_class") not in VALID_RISKS
+                or not isinstance(snapshot.get("memory_scopes"), list)
+                or not snapshot["memory_scopes"]
+                or not set(snapshot["memory_scopes"]).issubset(VALID_SCOPES)
+                or not isinstance(snapshot.get("enabled"), bool)):
             raise ValueError("Stored skill package version failed identity or safety validation.")
+        for field in ("name", "version", "department", "purpose", "instructions", "last_reviewed"):
+            if not isinstance(snapshot.get(field), str) or not snapshot[field].strip() or len(snapshot[field]) > 5000:
+                raise ValueError(f"Stored skill package has invalid {field}.")
+        for field in ("workflow", "quality_checks", "supported_tasks", "exclusions",
+                      "deliverables", "permission_requirements", "references"):
+            if not isinstance(snapshot.get(field), list) or not snapshot[field]:
+                raise ValueError(f"Stored skill package has invalid {field}.")
+        for field in ("prerequisites", "required_tools", "external_sources"):
+            if not isinstance(snapshot.get(field), list):
+                raise ValueError(f"Stored skill package has invalid {field}.")
+        for field in ("input_schema", "output_schema"):
+            if not isinstance(snapshot.get(field), dict) or snapshot[field].get("type") != "object":
+                raise ValueError(f"Stored skill package has invalid {field}.")
         now = datetime.now(timezone.utc).isoformat()
         connection.execute(
             """INSERT INTO skill_package_version_state(skill_id,active_version,updated_at,updated_by)
