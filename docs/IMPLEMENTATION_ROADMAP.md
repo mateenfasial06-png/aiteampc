@@ -162,3 +162,12 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - A run is marked completed only after the review is successfully parsed and validated. A needs_attention verdict remains visible in the run response with its gaps; it is not represented as a fully successful review.
 - Run limits are 600 seconds and 17 provider calls (up to 16 specialist calls plus one completion review). Review failure fails the run rather than silently marking it complete.
 - Added focused tests for plan validation and completion-review parsing; tests remain unexecuted until the final consolidated verification phase.
+
+
+### Phase 2 — routing and capability validation update
+
+- The shared task-router loader now fails closed on missing/invalid routing maps, unknown agent IDs, unsafe plan/handoff/retry/concurrency limits, or disabled review/explicit-start/stop-on-dependency-failure safeguards.
+- FALCON receives the configured specialist routing map with canonical agent roles and declared capabilities before drafting a plan.
+- Every proposed assignment is checked against both the canonical agent registry and the built-in skill pack; missing or empty capability definitions are rejected before the plan can be saved.
+- Plan payloads now reject unexpected top-level fields as well as unexpected step fields.
+- Added focused regression tests for incomplete specialist skill packs and unexpected plan fields. These tests have been added but deliberately not executed before the final verification phase.
