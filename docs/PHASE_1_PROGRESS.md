@@ -225,3 +225,23 @@
 - The explicit owner run action creates a normal pending FALCON plan. That plan still requires its own separate approval and enqueue action. Recurring schedules advance only after the owner confirms the due occurrence.
 - Added authenticated local API routes for schedule listing, creation, decision and controls. Scheduler actions are explicitly owner-allowlisted and blocked by Emergency Stop.
 - Implementation has not yet entered consolidated testing, per project instruction. Python compilation, migration execution, scheduler timing, API runtime and Windows verification remain pending.
+
+
+## 22. Versioned skill packages and activation
+
+- Added a declarative package catalogue under `skills/packages/catalog.yaml`, based on the approved full department/skill catalogue. Packages carry version, owner agent, purpose, supported tasks, exclusions, workflow, required tools, memory scopes, risk class, permission requirements, input/output schema, quality checks, references and review date.
+- The package registry validates catalogue version, unique IDs, canonical agent ownership, allowed memory scopes/risk classes, required metadata and the rule that executable skill code remains disabled.
+- Added agent-scoped skill resolution and bounded prompt-context generation. Cross-agent private package activation is rejected; no more than five packages may be activated for one chat turn or plan step.
+- Chat requests may explicitly activate up to five package IDs; their declarative workflow and quality checks are inserted into the specialist context. The existing agent permission profile and central tool registry remain authoritative.
+- FALCON plan generation now receives the available skill package catalogue and can assign exact package IDs to each specialist step. Assignments are checked against the specialist's canonical ownership before the plan is stored and checked again before enqueue.
+- Added migration 15 to persist selected skill IDs on each run step. FALCON workers load only those validated packages into the specialist context; malformed or cross-agent assignments fail closed.
+- Skill package APIs expose filtered lists and package details. Package scripts remain non-executable; no untrusted package can gain tool permission by declaring a tool name.
+- Consolidated runtime and Windows testing is still deferred until the final testing phase.
+
+## 23. Voice foundation
+
+- Added `apps/backend/app/voice.py` for short push-to-talk WAV transcription through a configured Groq Whisper key and local Windows SAPI text-to-speech.
+- Transcription accepts bounded base64 WAV audio (max 8 MB), validates RIFF/WAVE headers, uses an allowlisted Whisper model, sends the audio to the explicitly selected Groq endpoint, and does not persist the recording. The returned transcript is marked for user review.
+- Speech output is local Windows SAPI through PowerShell/.NET; speech is bounded to 4,000 characters and 60 seconds. Stop control terminates the active speech process.
+- Added central registry handlers and owner allowlist for voice transcribe/speak/stop, plus authenticated API endpoints. Voice stop remains available during Emergency Stop.
+- The dashboard microphone controls, browser audio capture UX, language/device selection and actual Windows speech-device verification remain for later integration and final target-PC testing.
