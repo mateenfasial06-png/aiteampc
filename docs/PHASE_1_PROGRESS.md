@@ -280,3 +280,11 @@
 - Project-scoped memory is visible to a specialist only when its agent ID is assigned to that project. The chat memory loader now passes the actual assignment set instead of silently omitting all project memories.
 - Added relevance-ranked local knowledge retrieval for chat and FALCON specialist steps. Only a small number of records are included, with source metadata; retrieved content is clearly marked as untrusted reference material.
 - Archived memory cannot be edited until restored. Archive, restore and permanent delete remain distinct owner operations.
+
+
+## 28. Complete skill package content pass
+
+- Expanded all 213 approved catalogue entries across 12 departments with department-specific operating instructions, six-step workflows, quality checks, deliverables and exclusions.
+- Skill context now includes the package instructions, workflow, checks, deliverables, risk class and exclusions. The registry requires the full instruction/deliverable metadata rather than accepting only a name and generic prompt.
+- FALCON now receives a bounded, relevance-ranked selection of up to 50 candidate packages rather than the entire catalogue on every planning request. It still may select only exact IDs and the assigned agent's own packages.
+- All 213 packages remain declarative and non-executable. Tool permissions continue to come exclusively from the central permission policy and registry.
