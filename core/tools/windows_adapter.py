@@ -16,6 +16,11 @@ except ModuleNotFoundError:
 from core.tools.registry import ToolRegistry
 from core.tools import process_manager
 
+try:
+    from app import run_engine
+except ModuleNotFoundError:
+    from apps.backend.app import run_engine
+
 
 def register_windows_tools(registry: ToolRegistry) -> None:
     def add(tool: str, action: str, profile: str, handler) -> None:
@@ -25,8 +30,14 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     def stop(_: dict[str, Any]) -> dict:
         desktop_control.disable()
         terminal_runner.cancel_all()
+        run_engine.latch_emergency_stop()
+        cancelled_runs = run_engine.cancel_all_runs()
         registry.policy.set_emergency_stop(True)
-        return {"stopped": True, "desktop": desktop_control.status()}
+        return {
+            "stopped": True,
+            "desktop": desktop_control.status(),
+            "cancelled_task_runs": cancelled_runs,
+        }
 
     add("system", "emergency_stop", "system_security", stop)
 
