@@ -141,3 +141,5 @@ owner_actions:
     - cancel_command
   applications:
     - launch_editor
+  providers:
+    - save_api_key
