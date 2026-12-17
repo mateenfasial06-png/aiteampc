@@ -205,3 +205,12 @@
 - Chat context no longer reads the legacy unscoped `memories` table. It now uses `MemoryStore.list_for_agent`, preventing older global-memory records from bypassing the approved five-scope visibility model.
 - Existing old-table rows are not automatically migrated or deleted. They remain in the legacy table and are no longer injected into agent prompts through chat.
 - Static source inspection only. Automated tests, YAML parsing, FastAPI runtime route-table verification and Windows PC testing remain pending.
+
+
+## 20. Browser workflow and PC-scan owner-dispatch migration
+
+- Browser workflow save and event-record routes now dispatch through registered owner actions. Existing unique step-ID validation remains at the API boundary; workflow persistence and event insertion remain in the adapter.
+- User-triggered PC inventory scan now dispatches through a registered owner action. The adapter preserves local JSON report persistence using an atomic temporary-file replacement.
+- Added explicit owner allowlist entries for both browser workflow actions and the PC scan action. These remain owner-only, authenticated local-session operations and are blocked by Emergency Stop.
+- Static source verification: 8/8 targeted checks passed (legacy memory scope routing, browser workflow route/handler/allowlist wiring, PC scan route/handler/allowlist wiring).
+- No Python compilation, YAML runtime parse, automated test suite, FastAPI runtime route-table verification, or Windows PC scan has been run. These checks remain outstanding.
