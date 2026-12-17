@@ -79,8 +79,8 @@ def transcribe_audio(audio_base64: str, provider: str = "groq", slot: int = 1,
         headers={"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST",
     )
-    with model_request_slot(45):
-        with urlopen(request, timeout=45) as response:
+    with model_request_slot(35):
+        with urlopen(request, timeout=35) as response:
             import json
             result = json.loads(response.read().decode("utf-8"))
     transcript = result.get("text")
