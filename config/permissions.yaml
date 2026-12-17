@@ -31,7 +31,6 @@ profiles:
       - press_key
       - hotkey
       - scroll
-    - click_visual_target
       - list_browser_windows
       - focus_browser
       - capture_browser
@@ -105,6 +104,9 @@ emergency_stop:
 # API routes and the separate owner dispatcher; these do not grant model agents access.
 owner_actions:
   desktop:
+    - enable
+    - disable
+    - open_secure_website
     - capture_screen
     - inspect_visible_window
     - list_windows
@@ -121,6 +123,7 @@ owner_actions:
     - capture_browser
     - navigate_public_https
     - click
+    - click_visual_target
     - type_text
     - press_key
     - scroll
