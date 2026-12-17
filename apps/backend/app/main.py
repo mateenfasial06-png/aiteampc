@@ -534,7 +534,7 @@ def list_agent_plans() -> list[AgentPlanRead]:
     return [
         AgentPlanRead(
             id=row["id"], request=row["request"], provider=row["provider"], model=row["model"],
-            plan=json.loads(row["plan_json"]), status=row["status"],
+            project_id=row["project_id"], plan=json.loads(row["plan_json"]), status=row["status"],
             created_at=row["created_at"], decided_at=row["decided_at"],
         )
         for row in rows
@@ -553,6 +553,7 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
     try:
         result = execute_owner_tool("orchestration", "create_plan", {
             "request": request_text, "provider": payload.provider, "slot": payload.slot, "model": payload.model,
+            "project_id": payload.project_id or "",
         })
     except HTTPException:
         raise
@@ -577,7 +578,7 @@ def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return AgentPlanRead(
         id=result["id"], request=result["request"], provider=result["provider"], model=result["model"],
-        plan=result["plan"], status=result["status"], created_at=result["created_at"],
+        project_id=result.get("project_id", ""), plan=result["plan"], status=result["status"], created_at=result["created_at"],
         decided_at=result["decided_at"],
     )
 
