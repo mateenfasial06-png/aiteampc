@@ -165,7 +165,10 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     def create_agent_plan(args: dict[str, Any]) -> dict:
         request_text = str(args["request"]).strip()
         project_id = str(args.get("project_id") or "")
-        assigned_agents = set(ProjectStore().get(project_id)["agent_ids"]) if project_id else None
+        project = ProjectStore().get(project_id) if project_id else None
+        if project and not project["workspace_available"]:
+            raise RuntimeError("The selected project workspace is no longer active; select it again before planning.")
+        assigned_agents = set(project["agent_ids"]) if project else None
         steps = orchestration.generate_plan(str(args["provider"]), int(args["slot"]), str(args["model"]), request_text)
         if not callable(agent_authorizer):
             raise PermissionError("Canonical agent authorization is unavailable.")
@@ -222,7 +225,10 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
             if plan["status"] != "approved":
                 raise RuntimeError("Only an approved plan can be queued.")
             project_id = str(plan["project_id"] or "")
-            assigned_agents = set(ProjectStore().get(project_id)["agent_ids"]) if project_id else None
+            project = ProjectStore().get(project_id) if project_id else None
+            if project and not project["workspace_available"]:
+                raise RuntimeError("The selected project workspace changed after planning.")
+            assigned_agents = set(project["agent_ids"]) if project else None
             queued_count = connection.execute(
                 "SELECT COUNT(*) AS total FROM task_runs WHERE status='queued'"
             ).fetchone()
