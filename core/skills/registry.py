@@ -74,3 +74,39 @@ def get_skill_package(skill_id: str) -> dict[str, Any]:
     if not item or not item["enabled"]:
         raise KeyError("Skill package not found or disabled.")
     return item
+
+
+def resolve_agent_skills(agent_id: str, skill_ids: list[str] | None = None) -> list[dict[str, Any]]:
+    """Resolve only enabled packages owned by this agent; reject cross-agent skill injection."""
+    if agent_id not in VALID_AGENTS:
+        raise ValueError("Unknown agent identity.")
+    requested = list(dict.fromkeys(skill_ids or []))
+    if len(requested) > 5:
+        raise ValueError("A chat turn may activate at most five skill packages.")
+    packages = load_skill_packages()
+    selected = []
+    for skill_id in requested:
+        item = packages.get(skill_id)
+        if item is None or not item.get("enabled"):
+            raise KeyError(f"Skill package is unavailable: {skill_id}")
+        if item.get("owner_agent") != agent_id:
+            raise PermissionError("An agent cannot activate another agent's private skill package.")
+        selected.append(item)
+    return selected
+
+
+def build_skill_context(agent_id: str, skill_ids: list[str] | None = None) -> str:
+    """Create bounded, declarative instructions for selected skill packages."""
+    selected = resolve_agent_skills(agent_id, skill_ids)
+    blocks = []
+    for item in selected:
+        workflow = "\\n".join(f"- {str(step)[:500]}" for step in item["workflow"][:12])
+        checks = "\\n".join(f"- {str(check)[:500]}" for check in item["quality_checks"][:12])
+        blocks.append(
+            f"SKILL: {item['name']} (ID: {item['id']}, version {item['version']})\\n"
+            f"Purpose: {str(item['purpose'])[:1200]}\\n"
+            f"Supported tasks: {', '.join(str(x)[:120] for x in item['supported_tasks'][:12])}\\n"
+            f"Workflow:\\n{workflow}\\nQuality checks:\\n{checks}\\n"
+            "This package is declarative guidance, not additional tool permission."
+        )
+    return "\\n\\n".join(blocks)
