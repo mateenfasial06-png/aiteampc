@@ -42,7 +42,7 @@
 ## Phase 4 — Memory and knowledge
 - Reconcile current memories table and scoped memory_entries.
 - Implement eight categories and five scopes without duplicating permission systems.
-- Add provenance, confidence, sensitivity, expiry and versioning.
+- Add provenance, confidence, sensitivity, expiry and versioning.\n- Implemented: provenance/metadata, expiry filtering, deduplication, version increments and durable pre-change revision snapshots with owner-readable history.
 - Add retrieval, deduplication, conflict handling and user Memory Center controls.
 - Preserve old records with conservative migration.
 
