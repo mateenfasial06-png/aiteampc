@@ -305,3 +305,11 @@
 - Plan creation can now target a local project. FALCON may only assign specialists already assigned to that project; plan enqueue repeats the assignment check to prevent stale or altered assignments from bypassing project scope.
 - Run workers recheck the specialist's current project assignment before execution and load only that project's scoped memory alongside the agent's other visible memory scopes.
 - Plans without a project remain supported for general tasks and scheduled jobs. Project IDs are optional and no arbitrary filesystem root is accepted from the plan API.
+
+
+## 31. ORION audit visibility and metadata redaction
+
+- Audit writes now recursively redact sensitive metadata keys (API keys, passwords, secrets, tokens, OTPs, cookies, private keys and authorization values) and common inline credential patterns before persistence.
+- Added a local-session-protected, read-only audit API with event type, actor and outcome filters and a bounded result count.
+- Historic audit metadata is also redacted when returned, so the read API does not expose legacy sensitive fields even if an older event predates the write-side sanitizer.
+- This is a local audit/visibility foundation; a polished Security Center UI and final privacy review remain part of later integration/testing.
