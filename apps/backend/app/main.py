@@ -28,6 +28,7 @@ from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, Me
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
+from core.knowledge.store import KnowledgeStore
 
 async def _scheduler_loop(core: CoreApplication) -> None:
     """Poll due jobs; the scheduler only requests confirmation and never runs plans."""
@@ -352,6 +353,64 @@ def get_skill_package(skill_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/knowledge", tags=["knowledge"])
+def list_knowledge(search: str = "", tag: str | None = None,
+                   include_archived: bool = False, limit: int = 100) -> list[dict]:
+    try:
+        return KnowledgeStore().list(search=search, tag=tag, include_archived=include_archived, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/knowledge", status_code=status.HTTP_201_CREATED, tags=["knowledge"])
+def create_knowledge(payload: KnowledgeCreatePayload) -> dict:
+    try:
+        return execute_owner_tool("knowledge", "create", payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/knowledge/{record_id}", tags=["knowledge"])
+def get_knowledge(record_id: str) -> dict:
+    try:
+        return KnowledgeStore().get(record_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.patch("/api/v1/knowledge/{record_id}", tags=["knowledge"])
+def update_knowledge(record_id: str, payload: KnowledgeUpdatePayload) -> dict:
+    try:
+        return execute_owner_tool("knowledge", "update", {
+            "record_id": record_id, **payload.model_dump(),
+        })
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/knowledge/{record_id}/archive", tags=["knowledge"])
+def archive_knowledge(record_id: str) -> dict:
+    try:
+        return execute_owner_tool("knowledge", "archive", {"record_id": record_id})
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.delete("/api/v1/knowledge/{record_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["knowledge"])
+def delete_knowledge(record_id: str) -> Response:
+    try:
+        execute_owner_tool("knowledge", "delete", {"record_id": record_id})
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.post("/api/v1/voice/transcribe", tags=["voice"])
@@ -699,6 +758,18 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class KnowledgeCreatePayload(BaseModel):
+    title: str = Field(min_length=1, max_length=240)
+    content: str = Field(min_length=1, max_length=100000)
+    source_uri: str = Field(default="", max_length=2000)
+    source_type: str = Field(default="user", max_length=80)
+    tags: list[str] = Field(default_factory=list, max_length=30)
+
+
+class KnowledgeUpdatePayload(KnowledgeCreatePayload):
+    pass
 
 
 class VoiceTranscribePayload(BaseModel):
