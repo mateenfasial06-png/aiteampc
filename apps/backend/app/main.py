@@ -1495,12 +1495,14 @@ def put_provider_key(provider: str, slot: int, payload: ProviderKeyPayload) -> d
     if slot not in range(1, 5):
         raise HTTPException(status_code=422, detail="Key slot must be 1-4.")
     try:
-        save_provider_key(provider, slot, payload.api_key)
+        return execute_owner_tool("providers", "save_api_key",
+                                  {"provider": provider, "slot": slot, "api_key": payload.api_key})
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail="OS secure credential storage is unavailable.") from exc
-    return {"saved": True, "slot": slot}
 
 @app.post("/api/v1/providers/{provider}/test", tags=["providers"])
 def post_provider_test(provider: str, payload: ProviderTestPayload) -> dict:
