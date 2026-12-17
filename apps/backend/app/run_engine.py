@@ -271,17 +271,12 @@ def resume_run(run_id: str) -> dict:
                 (run_id,),
             ).fetchone()
             if next_step is None:
-                # No remaining specialist steps; the prior step is the final step.
-                now = _now()
-                connection.execute(
-                    "UPDATE task_runs SET status='completed', updated_at=?, finished_at=? WHERE id=? AND status='running'",
-                    (now, now, run_id),
-                )
-                connection.execute(
-                    "UPDATE run_handoffs SET status='resumed', resumed_at=?, updated_at=? WHERE run_id=? AND status='ready'",
-                    (now, now, run_id),
-                )
-                return _snapshot(run_id)
+                # A final-step handoff still needs MAXIMUS review after owner execution.
+                resume_index = connection.execute(
+                    "SELECT COUNT(*) AS total FROM run_steps WHERE run_id=?", (run_id,)
+                ).fetchone()["total"]
+            else:
+                resume_index = next_step["step_index"]
             connection.execute(
                 "UPDATE run_handoffs SET status='resumed', resumed_at=?, updated_at=? WHERE run_id=? AND status='ready'",
                 (_now(), _now(), run_id),
@@ -289,13 +284,13 @@ def resume_run(run_id: str) -> dict:
         cancel_event = threading.Event()
         _cancel_events[run_id] = cancel_event
         worker = threading.Thread(
-            target=_execute_run, args=(run_id, cancel_event, next_step["step_index"]),
+            target=_execute_run, args=(run_id, cancel_event, resume_index),
             name=f"ai-army-run-{run_id[:8]}", daemon=True,
         )
         _threads[run_id] = worker
         worker.start()
     record_audit_event("task_run_resumed", actor="local_user", target=run_id, outcome="success",
-                       metadata={"from_step_index": next_step["step_index"]})
+                       metadata={"from_step_index": resume_index})
     return _snapshot(run_id)
 
 
