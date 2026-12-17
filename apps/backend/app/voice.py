@@ -9,6 +9,7 @@ import threading
 from urllib.request import Request, urlopen
 
 from .providers import _get_key
+from core.models.execution import model_request_slot
 
 _MAX_AUDIO_BYTES = 8_000_000
 _speech_lock = threading.RLock()
@@ -63,9 +64,10 @@ def transcribe_audio(audio_base64: str, provider: str = "groq", slot: int = 1,
         headers={"Authorization": f"Bearer {key}", "Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST",
     )
-    with urlopen(request, timeout=45) as response:
-        import json
-        result = json.loads(response.read().decode("utf-8"))
+    with model_request_slot(45):
+        with urlopen(request, timeout=45) as response:
+            import json
+            result = json.loads(response.read().decode("utf-8"))
     transcript = result.get("text")
     if not isinstance(transcript, str) or not transcript.strip():
         raise RuntimeError("Speech provider returned no transcript.")
