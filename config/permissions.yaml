@@ -191,6 +191,7 @@ owner_actions:
     - delete
   skills:
     - set_enabled
+    - rollback_version
   paper_trading:
     - create_portfolio
     - record_trade
