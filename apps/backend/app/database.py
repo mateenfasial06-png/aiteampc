@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 
 def _utc_now() -> str:
@@ -410,6 +410,16 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_paper_trades_portfolio ON paper_trades(portfolio_id, created_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (21, _utc_now()))
+        if 22 not in applied:
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(memory_entries)").fetchall()}
+            if "confidence" not in columns:
+                connection.execute("ALTER TABLE memory_entries ADD COLUMN confidence REAL NOT NULL DEFAULT 1.0")
+            if "sensitivity" not in columns:
+                connection.execute("ALTER TABLE memory_entries ADD COLUMN sensitivity TEXT NOT NULL DEFAULT 'normal'")
+            if "expires_at" not in columns:
+                connection.execute("ALTER TABLE memory_entries ADD COLUMN expires_at TEXT")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_entries_expiry ON memory_entries(expires_at)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (22, _utc_now()))
         connection.commit()
 
 
