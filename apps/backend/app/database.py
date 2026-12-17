@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 
 def _utc_now() -> str:
@@ -432,6 +432,15 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 )"""
             )
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (23, _utc_now()))
+        if 24 not in applied:
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(task_runs)").fetchall()}
+            if "review_status" not in columns:
+                connection.execute("ALTER TABLE task_runs ADD COLUMN review_status TEXT NOT NULL DEFAULT 'not_started'")
+            if "review_json" not in columns:
+                connection.execute("ALTER TABLE task_runs ADD COLUMN review_json TEXT NOT NULL DEFAULT '{}'")
+            if "reviewed_at" not in columns:
+                connection.execute("ALTER TABLE task_runs ADD COLUMN reviewed_at TEXT")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (24, _utc_now()))
         connection.commit()
 
 
