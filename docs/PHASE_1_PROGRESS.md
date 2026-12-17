@@ -419,3 +419,12 @@
 - Added deterministic, bounded intent classification for conversation, coding/project work, research, finance, paper trading, PC operation, e-commerce, marketing/creative, business workflows, productivity and system/security tasks.
 - Added a read-only `POST /api/v1/maximus/intent` endpoint returning suggested specialist/mode, confidence, matched signals, alternatives and explicit owner-approval boundaries.
 - Classification never creates a plan, executes a tool, changes settings or starts external work. Ambiguous requests fall back to MAXIMUS chat; multi-step specialist work still requires explicit FALCON plan creation and owner approval.
+
+
+## 44. Skill package version history and rollback
+
+- Added migration 25 for immutable skill-package version snapshots and owner-selected active-version state.
+- The validated built-in catalogue is snapshotted locally by skill ID/version; snapshots are immutable and retain the full declarative package JSON.
+- Added version-history read API and an owner-only rollback action routed through the central ToolRegistry and explicit permissions allowlist.
+- Rollback validates package identity, version, owner-agent binding and non-executable status before switching the active version. Activation/disable overrides remain separate and are preserved.
+- Audit events record skill ID and version only; package instructions and content are not copied into audit metadata. Historical versions begin accumulating from the first local catalogue load after this migration.
