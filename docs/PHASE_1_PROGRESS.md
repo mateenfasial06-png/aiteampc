@@ -313,3 +313,10 @@
 - Added a local-session-protected, read-only audit API with event type, actor and outcome filters and a bounded result count.
 - Historic audit metadata is also redacted when returned, so the read API does not expose legacy sensitive fields even if an older event predates the write-side sanitizer.
 - This is a local audit/visibility foundation; a polished Security Center UI and final privacy review remain part of later integration/testing.
+
+
+## 32. Shared model concurrency control
+
+- Added a shared bounded semaphore using the approved model-routing concurrency and timeout policy.
+- Chat, FALCON planning, specialist execution, screenshot vision and push-to-talk transcription now share the same hosted-model request gate, preventing concurrent requests from exceeding the configured baseline.
+- Queue acquisition is bounded by the configured timeout; when busy, the request fails visibly rather than silently creating unbounded background work.
