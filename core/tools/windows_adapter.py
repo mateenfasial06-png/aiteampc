@@ -21,7 +21,7 @@ from core.knowledge.store import KnowledgeStore
 from core.projects.store import ProjectStore
 from core.trading.paper import PaperTradingStore
 from core.tools import process_manager
-from core.skills.registry import resolve_agent_skills, set_skill_package_enabled
+from core.skills.registry import resolve_agent_skills, set_skill_package_enabled, rollback_skill_package_version
 
 
 def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> None:
@@ -149,6 +149,9 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     # Skill package activation is an owner-controlled local configuration action.
     add("skills", "set_enabled", "system_security", lambda a: set_skill_package_enabled(
         str(a["skill_id"]), a["enabled"], actor="local_user",
+    ))
+    add("skills", "rollback_version", "system_security", lambda a: rollback_skill_package_version(
+        str(a["skill_id"]), str(a["version"]), actor="local_user",
     ))
 
     # Project ownership and agent assignments remain local owner decisions.
