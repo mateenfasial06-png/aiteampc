@@ -490,47 +490,30 @@ def create_task(payload: TaskCreate) -> TaskRead:
     if not title:
         raise HTTPException(status_code=422, detail="Task title cannot be blank.")
 
-    now = now_iso()
-    task = {
-        "id": str(uuid4()),
-        "title": title,
-        "agent_id": payload.agent_id,
-        "status": "queued",
-        "created_at": now,
-        "updated_at": now,
-    }
-    with get_connection() as connection:
-        connection.execute(
-            """INSERT INTO tasks
-               (id, title, agent_id, status, created_at, updated_at)
-               VALUES (:id, :title, :agent_id, :status, :created_at, :updated_at)""",
-            task,
-        )
-    return TaskRead(**task)
+    try:
+        task = execute_owner_tool("tasks", "create",
+                                  {"title": title, "agent_id": payload.agent_id})
+        return TaskRead(**task)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.patch("/api/v1/tasks/{task_id}", response_model=TaskRead, tags=["tasks"])
 def update_task(task_id: str, payload: TaskUpdate) -> TaskRead:
-    now = now_iso()
-    with get_connection() as connection:
-        cursor = connection.execute(
-            "UPDATE tasks SET status = ?, updated_at = ? WHERE id = ?",
-            (payload.status, now, task_id),
-        )
-        if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Task not found.")
-        row = connection.execute(
-            "SELECT * FROM tasks WHERE id = ?", (task_id,)
-        ).fetchone()
-    return TaskRead(**dict(row))
+    try:
+        task = execute_owner_tool("tasks", "update_status",
+                                  {"task_id": task_id, "status": payload.status})
+        return TaskRead(**task)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.delete("/api/v1/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["tasks"])
 def delete_task(task_id: str) -> Response:
-    with get_connection() as connection:
-        cursor = connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-    if cursor.rowcount == 0:
-        raise HTTPException(status_code=404, detail="Task not found.")
+    try:
+        execute_owner_tool("tasks", "delete", {"task_id": task_id})
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
