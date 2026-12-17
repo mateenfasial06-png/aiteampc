@@ -69,6 +69,31 @@ def list_skill_packages(*, agent_id: str | None = None, department: str | None =
     return sorted(result, key=lambda item: (item["department"], item["name"]))
 
 
+def suggest_skill_packages(query: str, *, limit: int = 40) -> list[dict[str, Any]]:
+    """Return a bounded, relevance-ranked catalogue for FALCON planning."""
+    if not 1 <= limit <= 80:
+        raise ValueError("Skill suggestion limit must be between 1 and 80.")
+    terms = {
+        token for token in "".join(ch.lower() if ch.isalnum() else " " for ch in query).split()
+        if len(token) >= 3
+    }
+    packages = list_skill_packages()
+    if not terms:
+        return packages[:limit]
+    ranked = []
+    for item in packages:
+        name = item["name"].casefold()
+        department = item["department"].casefold()
+        purpose = item["purpose"].casefold()
+        score = sum(5 for term in terms if term in name)
+        score += sum(3 for term in terms if term in department)
+        score += sum(1 for term in terms if term in purpose)
+        if score:
+            ranked.append((score, item))
+    ranked.sort(key=lambda pair: (pair[0], pair[1]["name"]), reverse=True)
+    return [item for _, item in ranked[:limit]] or packages[:limit]
+
+
 def get_skill_package(skill_id: str) -> dict[str, Any]:
     item = load_skill_packages().get(skill_id)
     if not item or not item["enabled"]:
