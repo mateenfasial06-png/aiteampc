@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import asyncio
 from datetime import datetime, timezone
 import json
 from uuid import UUID, uuid4
@@ -27,6 +28,18 @@ from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
 
+async def _scheduler_loop(core: CoreApplication) -> None:
+    """Poll due jobs; the scheduler only requests confirmation and never runs plans."""
+    while True:
+        try:
+            if not core.policy.emergency_stop:
+                core.tools.execute_owner("scheduler", "process_due", {}, confirmed=True)
+        except Exception:
+            # A scheduler polling failure must not crash the API process.
+            pass
+        await asyncio.sleep(15)
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     initialize_database()
@@ -39,9 +52,15 @@ async def lifespan(application: FastAPI):
     application.state.core = core
     run_engine.configure_delegation_authorizer(core.authorize_agent_work)
     run_engine.configure_tool_request_submitter(_submit_agent_tool_request)
+    scheduler_task = asyncio.create_task(_scheduler_loop(core), name="ai-army-scheduler")
     try:
         yield
     finally:
+        scheduler_task.cancel()
+        try:
+            await scheduler_task
+        except asyncio.CancelledError:
+            pass
         core.shutdown()
         run_engine.cancel_all_runs()
 
@@ -282,6 +301,51 @@ def delete_scoped_memory(memory_id: str) -> Response:
 @app.get("/api/v1/skills", tags=["skills"])
 def list_skills() -> list[dict]:
     return list_agent_skills()
+
+
+@app.get("/api/v1/scheduler/jobs", tags=["scheduler"])
+def list_scheduled_jobs() -> list[dict]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM scheduled_jobs ORDER BY run_at ASC LIMIT 200"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.post("/api/v1/scheduler/jobs", status_code=status.HTTP_201_CREATED, tags=["scheduler"])
+def create_scheduled_job(payload: ScheduledJobCreatePayload) -> dict:
+    try:
+        return execute_owner_tool("scheduler", "create", payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/scheduler/jobs/{schedule_id}/decision", tags=["scheduler"])
+def decide_scheduled_job(schedule_id: str, payload: ScheduledJobDecisionPayload) -> dict:
+    try:
+        return execute_owner_tool("scheduler", "decide", {
+            "schedule_id": schedule_id, "decision": payload.decision,
+        })
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/scheduler/jobs/{schedule_id}/{action}", tags=["scheduler"])
+def control_scheduled_job(schedule_id: str, action: str) -> dict:
+    actions = {"pause", "resume", "cancel", "run"}
+    if action not in actions:
+        raise HTTPException(status_code=404, detail="Unknown scheduler action.")
+    tool_action = "run_confirmed" if action == "run" else action
+    try:
+        return execute_owner_tool("scheduler", tool_action, {"schedule_id": schedule_id})
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/agents", response_model=list[AgentRead], tags=["agents"])
@@ -558,6 +622,20 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class ScheduledJobCreatePayload(BaseModel):
+    task_text: str = Field(min_length=1, max_length=4000)
+    run_at: str = Field(min_length=20, max_length=80)
+    timezone_name: str = Field(min_length=1, max_length=80)
+    recurrence: str = Field(default="once", pattern="^(once|daily|weekly)$")
+    provider: str = Field(pattern="^(groq|gemini)$")
+    provider_slot: int = Field(default=1, ge=1, le=4)
+    model: str = Field(min_length=2, max_length=100)
+
+
+class ScheduledJobDecisionPayload(BaseModel):
+    decision: str = Field(pattern="^(approved|rejected)$")
 
 
 class CoreToolRequestPayload(BaseModel):
