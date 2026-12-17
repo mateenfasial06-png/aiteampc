@@ -71,6 +71,7 @@
 - An atomic SQLite state claim prevents concurrent or repeated execution. A request that is already executing, executed or failed cannot be replayed. An interrupted `executing` request is intentionally not auto-retried because the side effect may have happened before a crash.
 - Dashboard now displays specialist requests, exact arguments, decision controls, a separate Execute button and saved results.
 - The FALCON worker now recognizes the final `AI_ARMY_TOOL_REQUESTS_JSON:` block, accepts at most five object proposals, and submits each through the same canonical identity/profile/registered-action validation helper used by the API. Invalid or unregistered proposals are rejected and recorded in the step result; valid requests appear in the dashboard queue. The model cannot execute them or mark them approved.
+- Added migration 12: each originating run step stores structured `tool_results_json`, and each agent request records its source step. After owner-approved execution, the actual success/failure result is written back to that exact specialist step. A downstream dependent specialist receives the previous step's approved tool results in its untrusted reference context.
 
 ## Explicitly not complete yet
 
@@ -78,7 +79,7 @@
 - No automatic fallback, retries, model download or local model execution.
 - Central tool-registry migration across all action-capable API routes is not complete. The durable stop guard is a safety backstop, not a replacement for per-agent policy/approval enforcement.
 - Emergency Stop persistence and cross-runtime reset coordination have been implemented in this increment; a full central policy/approval migration for every legacy route remains incomplete.
-- FALCON model-output-to-approval-queue handoff is implemented. Remaining work includes result handback after owner execution, complete registry coverage for legacy routes, consolidated tests, and actual Windows PC verification.
+- FALCON model-output-to-approval-queue handoff and durable source-step result handback are implemented. Remaining work includes safe continuation after a run has already completed, complete registry coverage for legacy routes, consolidated tests, and actual Windows PC verification.
 - No tests were run, in accordance with the user's instruction to defer the consolidated test phase. This is not a claim that the changes pass tests.
 
 ## Next Phase 1 work
