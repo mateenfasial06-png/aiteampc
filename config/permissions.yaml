@@ -183,3 +183,6 @@ owner_actions:
     - update
     - archive
     - delete
+  projects:
+    - create
+    - assign_agents
