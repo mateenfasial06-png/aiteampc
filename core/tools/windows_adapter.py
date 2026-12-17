@@ -293,6 +293,18 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     add("browser_workflow", "save", "pc_operator", save_browser_workflow)
     add("browser_workflow", "record_event", "pc_operator", record_browser_workflow_event)
 
+    def run_pc_inventory_scan(_: dict[str, Any]) -> dict:
+        report = pc_scanner.scan_pc()
+        data_dir = database.DATABASE_PATH.parent
+        data_dir.mkdir(parents=True, exist_ok=True)
+        target = data_dir / "pc_scan_latest.json"
+        temporary = data_dir / "pc_scan_latest.json.tmp"
+        temporary.write_text(__import__("json").dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(target)
+        return report
+
+    add("system", "run_pc_scan", "system_security", run_pc_inventory_scan)
+
     # Read-only hardware and resource inventory.
     add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
     add("system", "read_resource_usage", "system_security", lambda _: resource_manager.build_resource_status())
