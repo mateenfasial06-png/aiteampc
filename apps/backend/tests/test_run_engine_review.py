@@ -43,3 +43,31 @@ def test_completion_review_accepts_json_code_fence():
 def test_completion_review_rejects_inconsistent_or_oversized_output(payload):
     with pytest.raises((ValueError, json.JSONDecodeError)):
         _parse_completion_review(json.dumps(payload))
+
+
+from app.run_engine import summarize_progress
+
+
+def test_progress_summary_reports_completed_active_and_next_steps():
+    steps = [
+        {"id": "s1", "title": "Research", "agent_id": "ares", "step_index": 0, "status": "completed"},
+        {"id": "s2", "title": "Analyze", "agent_id": "titan", "step_index": 1, "status": "running"},
+        {"id": "s3", "title": "Review", "agent_id": "falcon", "step_index": 2, "status": "blocked"},
+    ]
+    progress = summarize_progress(steps)
+    assert progress["completed_steps"] == 1
+    assert progress["total_steps"] == 3
+    assert progress["progress_percent"] == 33
+    assert progress["active_step"]["id"] == "s2"
+    assert progress["next_step"]["id"] == "s3"
+
+
+def test_progress_summary_handles_empty_run():
+    progress = summarize_progress([])
+    assert progress == {
+        "completed_steps": 0,
+        "total_steps": 0,
+        "progress_percent": 0,
+        "active_step": None,
+        "next_step": None,
+    }
