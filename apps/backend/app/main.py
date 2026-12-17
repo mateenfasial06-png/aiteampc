@@ -505,6 +505,14 @@ def set_paper_mark_price(portfolio_id: str, symbol: str, payload: PaperMarkPaylo
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/paper-trading/portfolios/{portfolio_id}/summary", tags=["paper-trading"])
+def get_paper_summary(portfolio_id: str) -> dict:
+    try:
+        return PaperTradingStore().summary(portfolio_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.get("/api/v1/paper-trading/portfolios/{portfolio_id}/positions", tags=["paper-trading"])
 def list_paper_positions(portfolio_id: str) -> list[dict]:
     try:
