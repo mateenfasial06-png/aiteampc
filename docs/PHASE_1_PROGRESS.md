@@ -497,3 +497,5 @@
 - FALCON now handles one active skill with that skill's direct output object, and multiple active skills with a strict `skill_outputs` wrapper containing one independently validated result per selected skill.
 - Runtime rejects missing, duplicate, unknown or extra skill output entries and validates each result against its own package-specific schema.
 - This avoids the previous impossible condition where one JSON object was incorrectly checked against multiple schemas whose skill identity fields differ.
+
+- Follow-up: owner revision-history endpoints can inspect preserved snapshots even after a memory or knowledge record is deleted; agent identities cannot use the deleted-memory history path.
