@@ -156,6 +156,8 @@ def validate_resumable_state(steps: list[dict]) -> None:
         elif state == "queued":
             if pending_seen:
                 raise RuntimeError("The interrupted run has multiple queued steps.")
+            if int(step.get("attempts", 0)) >= MAX_ATTEMPTS:
+                raise RuntimeError("The interrupted specialist step has no retry attempts remaining.")
             pending_seen = True
         elif state == "blocked":
             if not pending_seen:
