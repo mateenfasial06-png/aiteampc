@@ -820,7 +820,10 @@ def desktop_enable() -> dict:
 
 @app.post("/api/v1/desktop/disable", tags=["desktop"])
 def desktop_disable() -> dict:
-    return desktop_control.disable()
+    # Keep this as a user-only safety control, outside the agent tool catalog.
+    result = desktop_control.disable()
+    record_audit_event("core_operator_disabled", actor="local_user", outcome="success")
+    return result
 
 
 @app.post("/api/v1/desktop/open-website", tags=["desktop"])
