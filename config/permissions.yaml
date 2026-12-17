@@ -31,6 +31,7 @@ profiles:
       - press_key
       - hotkey
       - scroll
+    - click_visual_target
       - list_browser_windows
       - focus_browser
       - capture_browser
