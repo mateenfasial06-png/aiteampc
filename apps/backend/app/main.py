@@ -315,104 +315,48 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
     if any(marker in lowered for marker in ("api_key", "api key:", "password:", "password=", "secret:", "secret=", "token:", "otp:", "one-time code", "-----begin private key-----")):
         raise HTTPException(status_code=422, detail="Do not send credentials or one-time codes to the planning model.")
     try:
-        steps = generate_plan(payload.provider, payload.slot, payload.model, request_text)
+        result = execute_owner_tool("orchestration", "create_plan", {
+            "request": request_text, "provider": payload.provider, "slot": payload.slot, "model": payload.model,
+        })
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail="FALCON planning request failed. Check provider, model and network.") from exc
-    core = getattr(app.state, "core", None)
-    if core is None:
-        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
-    try:
-        for step in steps:
-            core.authorize_agent_work(step["agent_id"])
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    now = now_iso()
-    plan_id = str(uuid4())
-    with get_connection() as connection:
-        connection.execute(
-            """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at, provider_slot)
-               VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
-            (plan_id, request_text, payload.provider, payload.model, json.dumps(steps, ensure_ascii=False), now, payload.slot),
-        )
-    record_audit_event("agent_plan_created", actor="falcon", target=plan_id,
-                       outcome="success", metadata={"step_count": len(steps), "provider": payload.provider})
-    return AgentPlanRead(
-        id=plan_id, request=request_text, provider=payload.provider, model=payload.model,
-        plan=steps, status="pending", created_at=now, decided_at=None,
-    )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="FALCON planning request failed. Check provider, model and network.") from exc
+    return AgentPlanRead(**result)
 
 
 @app.post("/api/v1/plans/{plan_id}/decision", response_model=AgentPlanRead, tags=["orchestration"])
 def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead:
-    now = now_iso()
-    with get_connection() as connection:
-        cursor = connection.execute(
-            "UPDATE agent_plans SET status=?, decided_at=? WHERE id=? AND status='pending'",
-            (payload.decision, now, plan_id),
-        )
-        if cursor.rowcount == 0:
-            exists = connection.execute("SELECT 1 FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
-            if not exists:
-                raise HTTPException(status_code=404, detail="Plan not found.")
-            raise HTTPException(status_code=409, detail="This plan has already been decided.")
-        row = connection.execute("SELECT * FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
-    record_audit_event("agent_plan_decided", actor="local_user", target=plan_id,
-                       outcome="success", metadata={"decision": payload.decision})
+    try:
+        result = execute_owner_tool("orchestration", "decide_plan", {
+            "plan_id": plan_id, "decision": payload.decision,
+        })
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return AgentPlanRead(
-        id=row["id"], request=row["request"], provider=row["provider"], model=row["model"],
-        plan=json.loads(row["plan_json"]), status=row["status"],
-        created_at=row["created_at"], decided_at=row["decided_at"],
+        id=result["id"], request=result["request"], provider=result["provider"], model=result["model"],
+        plan=result["plan"], status=result["status"], created_at=result["created_at"],
+        decided_at=result["decided_at"],
     )
 
 
 @app.post("/api/v1/plans/{plan_id}/enqueue", tags=["orchestration"])
 def enqueue_approved_plan(plan_id: str) -> dict:
-    require_actions_unlocked("Queueing an approved plan")
-    """Create a durable, dependency-ordered run from an approved plan; never executes it."""
     try:
-        run_engine.ensure_accepting_runs()
+        run = execute_owner_tool("orchestration", "enqueue_plan", {"plan_id": plan_id})
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    now = now_iso()
-    run_id = str(uuid4())
-    with get_connection() as connection:
-        plan = connection.execute("SELECT * FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
-        if not plan:
-            raise HTTPException(status_code=404, detail="Plan not found.")
-        if plan["status"] != "approved":
-            raise HTTPException(status_code=409, detail="Only an approved plan can be queued.")
-        if connection.execute("SELECT 1 FROM task_runs WHERE plan_id=?", (plan_id,)).fetchone():
-            raise HTTPException(status_code=409, detail="This plan already has a task run.")
-        steps = json.loads(plan["plan_json"])
-        if not isinstance(steps, list) or not 1 <= len(steps) <= 8:
-            raise HTTPException(status_code=422, detail="Saved plan is invalid.")
-        core = getattr(app.state, "core", None)
-        if core is None:
-            raise HTTPException(status_code=503, detail="Shared core is not initialized.")
-        try:
-            for step in steps:
-                if not isinstance(step, dict) or not isinstance(step.get("agent_id"), str):
-                    raise PermissionError("Saved plan contains an invalid agent assignment.")
-                core.authorize_agent_work(step["agent_id"])
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        connection.execute("INSERT INTO task_runs(id, plan_id, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)", (run_id, plan_id, now, now))
-        previous_id = None
-        for index, step in enumerate(steps):
-            step_id = str(uuid4())
-            connection.execute(
-                """INSERT INTO run_steps
-                   (id, run_id, step_index, title, agent_id, objective, status, depends_on_step_id, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (step_id, run_id, index, step["title"], step["agent_id"], step["objective"],
-                 "queued" if index == 0 else "blocked", previous_id, now, now),
-            )
-            previous_id = step_id
-    record_audit_event("agent_plan_enqueued", actor="local_user", target=run_id,
-                       outcome="success", metadata={"plan_id": plan_id, "step_count": len(steps)})
-    return get_task_run(run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return get_task_run(run["run_id"])
 
 
 def get_task_run(run_id: str) -> dict:
