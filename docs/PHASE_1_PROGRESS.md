@@ -178,3 +178,13 @@
 - Emergency Stop blocks all three memory mutations. Specialist agents are not granted these owner-only actions.
 - FALCON plan generation/persistence, decision and enqueue remain a separate pending migration to preserve provider validation, pending-only decisions, single-enqueue guarantees, dependency ordering and canonical agent authorization.
 - Static source review only; consolidated tests, runtime YAML parsing, FastAPI route-table verification and Windows verification remain pending.
+
+
+## 17. FALCON plan lifecycle owner-dispatch migration
+
+- FALCON draft generation/persistence, plan approve/reject, and approved-plan enqueue now use three registered owner actions.
+- Drafts are always persisted as pending. Canonical agent identity authorization is rechecked inside the registered handler before persistence and again before enqueue.
+- Plan decisions remain pending-only and auditable. Enqueue rechecks approved state and one-run-per-plan uniqueness, validates every step, and creates sequential dependency links. Enqueue never starts a worker.
+- The API preserves credential-like request rejection and maps provider/validation/state errors to appropriate HTTP responses.
+- All three owner actions are explicitly allowlisted and blocked during Emergency Stop. Specialist agents cannot call these owner actions through the owner dispatcher.
+- Static source inspection only; consolidated tests, runtime YAML parse, FastAPI route-table verification and actual Windows verification remain pending.
