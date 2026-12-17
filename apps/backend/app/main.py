@@ -478,16 +478,10 @@ def resource_status() -> dict:
 @app.post("/api/v1/system/pc-scan", tags=["system"])
 def run_pc_scan() -> dict:
     """Run a user-triggered, read-only inventory and save it locally."""
-    report = scan_pc()
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    report_path = DATA_DIR / "pc_scan_latest.json"
-    temporary_path = DATA_DIR / "pc_scan_latest.json.tmp"
-    temporary_path.write_text(
-        json.dumps(report, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    temporary_path.replace(report_path)
-    return report
+    try:
+        return execute_owner_tool("system", "run_pc_scan", {})
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/system/emergency-stop", tags=["system"])
