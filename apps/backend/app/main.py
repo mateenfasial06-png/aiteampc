@@ -826,7 +826,7 @@ def desktop_windows() -> dict:
 @app.post("/api/v1/desktop/focus", tags=["desktop"])
 def desktop_focus_window(payload: DesktopWindowFocusPayload) -> dict:
     try:
-        result = desktop_control.focus_window(payload.window_id)
+        result = execute_registered_tool("desktop", "focus_window", {"window_id": payload.window_id})
         record_audit_event("desktop_window_focused", actor="local_user", target=payload.window_id,
                            outcome="success", metadata={"title": result["title"][:120]})
         return result
@@ -855,7 +855,7 @@ def desktop_screenshot() -> dict:
 @app.post("/api/v1/desktop/move", tags=["desktop"])
 def desktop_move(payload: DesktopMovePayload) -> dict:
     try:
-        return desktop_control.move(payload.x, payload.y)
+        return execute_registered_tool("desktop", "move_mouse", {"x": payload.x, "y": payload.y})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1253,7 +1253,7 @@ def browser_windows() -> dict:
 @app.post("/api/v1/browser/focus", tags=["browser"])
 def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
     try:
-        return browser_operator.focus_window(payload.window_id)
+        return execute_registered_tool("browser", "focus_browser", {"window_id": payload.window_id})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
