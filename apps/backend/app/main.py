@@ -339,11 +339,13 @@ def list_skills() -> list[dict]:
 
 
 @app.get("/api/v1/skills/packages", tags=["skills"])
-def list_skill_packages(agent_id: str | None = None, department: str | None = None) -> list[dict]:
+def list_skill_packages(agent_id: str | None = None, department: str | None = None,
+                       include_disabled: bool = False) -> list[dict]:
     if agent_id and agent_id not in get_agent_ids():
         raise HTTPException(status_code=422, detail="Unknown agent_id.")
     try:
-        return list_skill_packages(agent_id=agent_id, department=department)
+        return list_skill_packages(agent_id=agent_id, department=department,
+                                   include_disabled=include_disabled)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -356,6 +358,18 @@ def get_skill_package(skill_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/skills/packages/{skill_id}/state", tags=["skills"])
+def set_skill_package_state(skill_id: str, payload: SkillPackageStatePayload) -> dict:
+    try:
+        return execute_owner_tool("skills", "set_enabled", {
+            "skill_id": skill_id, "enabled": payload.enabled,
+        })
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/projects", tags=["projects"])
@@ -846,6 +860,10 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class SkillPackageStatePayload(BaseModel):
+    enabled: bool
 
 
 class ProjectCreatePayload(BaseModel):
