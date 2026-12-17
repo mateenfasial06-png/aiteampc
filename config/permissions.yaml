@@ -189,3 +189,5 @@ owner_actions:
     - assign_agents
   conversations:
     - delete
+  skills:
+    - set_enabled
