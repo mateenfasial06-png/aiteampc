@@ -482,3 +482,11 @@
 - Scoped-memory update API accepts an optional `expected_version` and the store rejects stale versions before mutation.
 - The SQL update also includes the current version in its predicate, preventing silent lost updates if two owner edits race.
 - Existing scope ownership checks, secret rejection, metadata validation and pre-change revision snapshots remain in place.
+
+
+## 52. Skill-specific structured contracts
+
+- Replaced the shared generic skill output schema with department-specific structured contracts for all 213 packages across 12 departments.
+- Every package output contract now binds the `skill` field to that exact skill name, defines department-appropriate required fields and bounded arrays/text, restricts status values and rejects undeclared extra properties.
+- Input contracts now support a bounded task, optional context and bounded constraints. Existing runtime JSON parsing and schema validation now have meaningful department-specific fields to enforce.
+- Package outputs remain model-generated analysis/drafts; a valid schema is not proof that an external action occurred. MAXIMUS review separately evaluates evidence and schema validation status.
