@@ -107,7 +107,7 @@ def execute_owner_tool(
     if allow_during_emergency_stop:
         if (tool_name, action) != ("desktop", "disable"):
             raise HTTPException(status_code=403, detail="Only the fail-safe desktop disable action may bypass Emergency Stop.")
-    elif (tool_name, action) != ("terminal", "cancel_command"):
+    elif (tool_name, action) not in {("terminal", "cancel_command"), ("orchestration", "cancel_run")}:
         require_actions_unlocked(f"Owner action {tool_name}.{action}")
     core = getattr(app.state, "core", None)
     if core is None:
@@ -437,9 +437,8 @@ def list_task_runs() -> list[dict]:
 
 @app.post("/api/v1/runs/{run_id}/start", tags=["orchestration"])
 def start_task_run(run_id: str) -> dict:
-    require_actions_unlocked("Starting a task run")
     try:
-        return run_engine.start_run(run_id)
+        return execute_owner_tool("orchestration", "start_run", {"run_id": run_id})
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -448,9 +447,8 @@ def start_task_run(run_id: str) -> dict:
 
 @app.post("/api/v1/runs/{run_id}/resume", tags=["orchestration"])
 def resume_task_run(run_id: str) -> dict:
-    require_actions_unlocked("Resuming a FALCON run")
     try:
-        return run_engine.resume_run(run_id)
+        return execute_owner_tool("orchestration", "resume_run", {"run_id": run_id})
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -460,7 +458,7 @@ def resume_task_run(run_id: str) -> dict:
 @app.post("/api/v1/runs/{run_id}/cancel", tags=["orchestration"])
 def cancel_task_run(run_id: str) -> dict:
     try:
-        return run_engine.cancel_run(run_id)
+        return execute_owner_tool("orchestration", "cancel_run", {"run_id": run_id})
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
