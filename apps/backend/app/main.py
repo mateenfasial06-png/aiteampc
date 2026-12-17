@@ -74,8 +74,9 @@ app = FastAPI(
     title="AI Army API",
     version="0.1.0",
     description=(
-        "Local-only API for agent profiles, workspace inspection and opt-in Windows desktop actions. "
-        "Autonomous planning and general-purpose task execution are still under development."
+        "Local-only AI Army API for nine agent profiles, FALCON planning and approval-controlled runs, "
+        "scoped memory and knowledge, local projects, paper trading, scheduler, voice and visible Windows operations. "
+        "Dashboard integration and final target-PC verification remain in progress."
     ),
 )
 
