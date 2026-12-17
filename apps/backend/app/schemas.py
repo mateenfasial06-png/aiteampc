@@ -126,6 +126,7 @@ class AgentPlanStep(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     agent_id: str = Field(min_length=2, max_length=40)
     objective: str = Field(min_length=1, max_length=600)
+    skill_ids: list[str] = Field(default_factory=list, max_length=5)
 
 
 class AgentPlanRead(BaseModel):
