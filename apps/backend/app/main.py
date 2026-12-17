@@ -289,7 +289,7 @@ def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
 def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> dict:
     try:
         return execute_owner_tool("memory", "update_scoped",
-                                  {"memory_id": memory_id, "content": payload.content})
+                                  {"memory_id": memory_id, "content": payload.content, "category": payload.category})
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ValueError, PermissionError) as exc:
@@ -752,6 +752,7 @@ class ScopedMemoryCreatePayload(BaseModel):
 
 class ScopedMemoryUpdatePayload(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
+    category: str | None = Field(default=None, max_length=80)
 
 
 class DesktopClickPayload(BaseModel):
