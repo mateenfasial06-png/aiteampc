@@ -18,6 +18,7 @@ except ModuleNotFoundError:
 from core.tools.registry import ToolRegistry
 from core.memory.store import MemoryStore
 from core.tools import process_manager
+from core.skills.registry import resolve_agent_skills
 
 
 def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> None:
@@ -184,6 +185,8 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
                 agent_authorizer(step["agent_id"])
                 if not isinstance(step.get("title"), str) or not step["title"].strip() or not isinstance(step.get("objective"), str) or not step["objective"].strip():
                     raise ValueError("Saved plan contains an invalid step.")
+                selected_skills = resolve_agent_skills(step["agent_id"], step.get("skill_ids", []))
+                step["skill_ids"] = [item["id"] for item in selected_skills]
             connection.execute(
                 "INSERT INTO task_runs(id, plan_id, status, created_at, updated_at) VALUES (?, ?, 'queued', ?, ?)",
                 (run_id, plan_id, now, now),
@@ -193,10 +196,12 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
                 step_id = str(uuid4())
                 connection.execute(
                     """INSERT INTO run_steps
-                       (id, run_id, step_index, title, agent_id, objective, status, depends_on_step_id, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                       (id, run_id, step_index, title, agent_id, objective, status, depends_on_step_id,
+                        skill_ids_json, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (step_id, run_id, index, step["title"].strip(), step["agent_id"], step["objective"].strip(),
-                     "queued" if index == 0 else "blocked", previous_id, now, now),
+                     "queued" if index == 0 else "blocked", previous_id,
+                     __import__("json").dumps(step["skill_ids"], ensure_ascii=False), now, now),
                 )
                 previous_id = step_id
         database.record_audit_event("agent_plan_enqueued", actor="local_user", target=run_id,
