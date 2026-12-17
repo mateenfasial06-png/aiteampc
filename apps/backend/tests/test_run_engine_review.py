@@ -151,3 +151,12 @@ def test_resumable_state_accepts_review_only_recovery():
 def test_resumable_state_rejects_corrupt_or_unsafe_step_states(steps):
     with pytest.raises(RuntimeError):
         validate_resumable_state(steps)
+
+
+def test_resumable_state_rejects_a_step_with_exhausted_retry_budget():
+    steps = [
+        {"id": "s1", "step_index": 0, "depends_on_step_id": None,
+         "status": "queued", "result": "", "attempts": 2},
+    ]
+    with pytest.raises(RuntimeError, match="no retry attempts remaining"):
+        validate_resumable_state(steps)
