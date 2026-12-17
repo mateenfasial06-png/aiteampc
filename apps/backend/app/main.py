@@ -99,14 +99,24 @@ async def require_local_session(request: Request, call_next):
     return await call_next(request)
 
 
-def execute_owner_tool(tool_name: str, action: str, arguments: dict | None = None) -> dict:
+def execute_owner_tool(
+    tool_name: str, action: str, arguments: dict | None = None, *,
+    allow_during_emergency_stop: bool = False,
+) -> dict:
     """Dispatch one explicit owner action through the shared registered-tool boundary."""
-    require_actions_unlocked(f"Owner action {tool_name}.{action}")
+    if allow_during_emergency_stop:
+        if (tool_name, action) != ("desktop", "disable"):
+            raise HTTPException(status_code=403, detail="Only the fail-safe desktop disable action may bypass Emergency Stop.")
+    else:
+        require_actions_unlocked(f"Owner action {tool_name}.{action}")
     core = getattr(app.state, "core", None)
     if core is None:
         raise HTTPException(status_code=503, detail="Shared core is not initialized.")
     try:
-        return core.tools.execute_owner(tool_name, action, arguments or {}, confirmed=True)
+        return core.tools.execute_owner(
+            tool_name, action, arguments or {}, confirmed=True,
+            allow_during_emergency_stop=allow_during_emergency_stop,
+        )
     except PermissionError as exc:
         raise HTTPException(status_code=423 if core.policy.emergency_stop else 403, detail=str(exc)) from exc
     except LookupError as exc:
@@ -878,7 +888,7 @@ def desktop_status() -> dict:
 def desktop_enable() -> dict:
     try:
         require_emergency_stop_inactive("Desktop operator enable")
-        result = desktop_control.enable()
+        result = execute_owner_tool("desktop", "enable", {})
         record_audit_event("core_operator_enabled", actor="local_user", outcome="success")
         return result
     except RuntimeError as exc:
@@ -887,14 +897,14 @@ def desktop_enable() -> dict:
 
 @app.post("/api/v1/desktop/disable", tags=["desktop"])
 def desktop_disable() -> dict:
-    return desktop_control.disable()
+    # Fail-safe disable remains available even while Emergency Stop is active.
+    return execute_owner_tool("desktop", "disable", {}, allow_during_emergency_stop=True)
 
 
 @app.post("/api/v1/desktop/open-website", tags=["desktop"])
 def desktop_open_website(payload: DesktopOpenWebsitePayload) -> dict:
-    require_actions_unlocked("Opening a website")
     try:
-        result = desktop_control.open_secure_website(payload.url)
+        result = execute_owner_tool("desktop", "open_secure_website", {"url": payload.url})
         record_audit_event("desktop_website_opened", actor="local_user", target=result["host"],
                            outcome="success")
         return result
