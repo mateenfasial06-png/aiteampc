@@ -465,7 +465,7 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         transitions = {
             "pause": ("approved", "paused"),
             "resume": ("paused", "approved"),
-            "cancel": (("pending", "approved", "paused", "awaiting_confirmation"), "cancelled"),
+            "cancel": (("pending", "approved", "paused", "awaiting_confirmation", "interrupted"), "cancelled"),
         }
         expected, target = transitions[action]
         expected_values = expected if isinstance(expected, tuple) else (expected,)
