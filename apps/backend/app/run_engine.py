@@ -411,6 +411,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                     result_text = chat_completion(
                         run["provider"], run["provider_slot"], run["model"], prompt, step["agent_id"],
                         skill_context=system,
+                        task_type="structured_review",
                     )
                     if not isinstance(result_text, str) or not result_text.strip():
                         raise ValueError("Agent returned an empty result.")
