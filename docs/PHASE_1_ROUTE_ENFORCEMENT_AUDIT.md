@@ -189,3 +189,10 @@ The later Phase 1 implementation supersedes earlier pending statements in the in
 - Legacy `/api/v1/memories` routes were subsequently hardened: reads use scoped visibility; writes dispatch through scoped-memory owner actions; chat context now reads only scope-filtered MemoryStore entries. Legacy table contents are not automatically migrated.
 - Browser screenshot analysis is also a registered, owner-allowlisted action; analysis is suggestion-only and target clicking retains single-use screenshot-bound validation.
 - Remaining browser workflow persistence/event writes and several read-only or owner-control routes still require a final route-by-route classification. The initial inventory is historical and must not be read as current status.
+
+
+## Follow-up: browser workflow and PC inventory controls
+
+- Browser workflow save and event-record mutations now use registered owner actions with explicit allowlist entries. Read routes remain read-only.
+- User-triggered PC inventory scanning and local report persistence now use a registered owner action and explicit owner allowlist entry.
+- These changes are source-inspected only; runtime YAML validation, Python compilation, API route-table checks, automated tests and Windows behavior remain unverified.
