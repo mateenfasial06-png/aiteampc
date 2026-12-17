@@ -483,7 +483,7 @@ def resource_status() -> dict:
 @app.post("/api/v1/system/pc-scan", tags=["system"])
 def run_pc_scan() -> dict:
     """Run a user-triggered, read-only inventory and save it locally."""
-    report = scan_pc()
+    report = execute_registered_tool("system", "read_hardware_inventory", agent_id="orion")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     report_path = DATA_DIR / "pc_scan_latest.json"
     temporary_path = DATA_DIR / "pc_scan_latest.json.tmp"
@@ -631,7 +631,7 @@ def select_workspace() -> dict:
 @app.get("/api/v1/workspace/files", tags=["workspace"])
 def get_workspace_files() -> dict:
     try:
-        return workspace.list_workspace_files()
+        return execute_registered_tool("filesystem", "list_workspace")
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -639,7 +639,7 @@ def get_workspace_files() -> dict:
 @app.post("/api/v1/workspace/read", tags=["workspace"])
 def read_workspace_file(payload: WorkspaceReadPayload) -> dict:
     try:
-        return workspace.read_workspace_text(payload.path)
+        return execute_registered_tool("filesystem", "read_workspace_file", {"relative_path": payload.path}, agent_id="axel")
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -756,7 +756,7 @@ def cancel_terminal_commands() -> dict:
 
 @app.get("/api/v1/development-tools", tags=["development"])
 def get_development_tools() -> dict:
-    return development_tools.scan_development_tools()
+    return execute_registered_tool("applications", "discover_installed_editors")
 
 
 @app.post("/api/v1/development-tools/launch", tags=["development"])
