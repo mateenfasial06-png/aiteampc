@@ -238,6 +238,8 @@ def core_status() -> dict:
         "agents": sorted(core.agents.keys()),
         "declared_capabilities": sorted(core.declared_tools.keys()),
         "model_routing": core.model_routing,
+        "skill_package_count": len(core.skill_packages),
+        "skill_departments": sorted({item["department"] for item in core.skill_packages.values()}),
         "registered_actions": core.tools.describe(),
         "agent_permission_profiles": {
             agent_id: core.authorize_agent_work(agent_id)
