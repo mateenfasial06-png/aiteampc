@@ -89,7 +89,11 @@ def recover_interrupted_runs() -> int:
     """Fail closed after a process restart; never silently resume model work."""
     now = _now()
     with get_connection() as connection:
-        rows = connection.execute("SELECT id FROM task_runs WHERE status='running'").fetchall()
+        rows = connection.execute(
+            """SELECT r.id FROM task_runs r
+               LEFT JOIN run_handoffs h ON h.run_id = r.id AND h.status IN ('waiting','ready')
+               WHERE r.status='running' AND h.run_id IS NULL"""
+        ).fetchall()
         for row in rows:
             run_id = row["id"]
             connection.execute(
@@ -225,7 +229,54 @@ def _is_cancelled(run_id: str, event: threading.Event) -> bool:
     return not row or row["status"] == "cancelled"
 
 
-def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
+def resume_run(run_id: str) -> dict:
+    """Resume only a persisted, ready handoff after an explicit owner request."""
+    with _lock:
+        if _emergency_stop_latched:
+            raise RuntimeError("Emergency Stop is active; this run cannot resume.")
+        if any(thread.is_alive() for thread in _threads.values()):
+            raise RuntimeError("Another FALCON worker is active. Wait for it to finish.")
+        with get_connection() as connection:
+            run = connection.execute("SELECT status FROM task_runs WHERE id=?", (run_id,)).fetchone()
+            handoff = connection.execute("SELECT status, source_step_id FROM run_handoffs WHERE run_id=?", (run_id,)).fetchone()
+            if not run:
+                raise ValueError("Task run not found.")
+            if run["status"] != "running" or not handoff or handoff["status"] != "ready":
+                raise RuntimeError("This run has no ready approval handoff to resume.")
+            next_step = connection.execute(
+                "SELECT id, step_index FROM run_steps WHERE run_id=? AND status='queued' ORDER BY step_index LIMIT 1",
+                (run_id,),
+            ).fetchone()
+            if next_step is None:
+                # No remaining specialist steps; the prior step is the final step.
+                now = _now()
+                connection.execute(
+                    "UPDATE task_runs SET status='completed', updated_at=?, finished_at=? WHERE id=? AND status='running'",
+                    (now, now, run_id),
+                )
+                connection.execute(
+                    "UPDATE run_handoffs SET status='resumed', resumed_at=?, updated_at=? WHERE run_id=? AND status='ready'",
+                    (now, now, run_id),
+                )
+                return _snapshot(run_id)
+            connection.execute(
+                "UPDATE run_handoffs SET status='resumed', resumed_at=?, updated_at=? WHERE run_id=? AND status='ready'",
+                (_now(), _now(), run_id),
+            )
+        cancel_event = threading.Event()
+        _cancel_events[run_id] = cancel_event
+        worker = threading.Thread(
+            target=_execute_run, args=(run_id, cancel_event, next_step["step_index"]),
+            name=f"ai-army-run-{run_id[:8]}", daemon=True,
+        )
+        _threads[run_id] = worker
+        worker.start()
+    record_audit_event("task_run_resumed", actor="local_user", target=run_id, outcome="success",
+                       metadata={"from_step_index": next_step["step_index"]})
+    return _snapshot(run_id)
+
+
+def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: int = 0) -> None:
     try:
         with get_connection() as connection:
             run = connection.execute(
@@ -240,6 +291,8 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             raise RuntimeError("Approved source plan is unavailable.")
         previous_result = ""
         for step in steps:
+            if step["step_index"] < start_step_index:
+                continue
             if _is_cancelled(run_id, cancel_event):
                 return
             with get_connection() as connection:
@@ -396,16 +449,36 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                 )
                 if cursor.rowcount == 0:
                     return
-                next_step = connection.execute(
-                    "SELECT id FROM run_steps WHERE run_id=? AND step_index=?",
-                    (run_id, step["step_index"] + 1),
-                ).fetchone()
-                if next_step:
+                pending_requests = connection.execute(
+                    """SELECT COUNT(*) AS total FROM agent_tool_requests
+                       WHERE source_step_id=?""",
+                    (step["id"],),
+                ).fetchone()["total"]
+                if pending_requests:
                     connection.execute(
-                        "UPDATE run_steps SET status='queued', updated_at=? WHERE id=? AND status='blocked'",
-                        (now, next_step["id"]),
+                        """INSERT INTO run_handoffs(run_id, source_step_id, status, request_count, created_at, updated_at)
+                           VALUES (?, ?, 'waiting', ?, ?, ?)
+                           ON CONFLICT(run_id) DO UPDATE SET source_step_id=excluded.source_step_id,
+                           status='waiting', request_count=excluded.request_count,
+                           updated_at=excluded.updated_at, resumed_at=NULL""",
+                        (run_id, step["id"], pending_requests, now, now),
                     )
+                else:
+                    next_step = connection.execute(
+                        "SELECT id FROM run_steps WHERE run_id=? AND step_index=?",
+                        (run_id, step["step_index"] + 1),
+                    ).fetchone()
+                    if next_step:
+                        connection.execute(
+                            "UPDATE run_steps SET status='queued', updated_at=? WHERE id=? AND status='blocked'",
+                            (now, next_step["id"]),
+                        )
                 connection.execute("UPDATE task_runs SET updated_at=? WHERE id=? AND status='running'", (now, run_id))
+            if pending_requests:
+                record_audit_event("task_run_paused_for_approval", actor="falcon", target=run_id,
+                                   outcome="success", metadata={"source_step_id": step["id"],
+                                   "request_count": pending_requests})
+                return
         if _is_cancelled(run_id, cancel_event):
             return
         now = _now()
