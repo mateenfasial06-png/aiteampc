@@ -109,3 +109,14 @@
 - Static route inventory after cleanup: 87 route declarations, 87 unique method/path pairs, zero duplicate pairs, zero duplicate route function names.
 - Removed 640 lines of duplicate/unregistered trailing implementation. No new API behavior was introduced by this cleanup.
 - Runtime FastAPI route-table inspection and automated tests remain deferred to the consolidated verification phase. Central ToolRegistry migration of legacy direct-action routes remains the next engineering task.
+
+## 9. Separate owner-action dispatch and desktop/browser migration
+
+- Added a distinct owner dispatch method to `ToolRegistry`. It reuses registered handlers but does not impersonate an agent or borrow an agent permission profile.
+- Added a narrow owner-action allowlist in `config/permissions.yaml` and a fail-closed policy check. An owner action must be both allowlisted and registered.
+- Added a shared API helper that dispatches explicit owner requests through this boundary. The existing local-session middleware remains the authentication boundary; Emergency Stop continues to block these actions.
+- Migrated the desktop and visible-browser route handlers for registered actions to the shared registry: desktop window list/inspection, screenshot, focus, movement, click, typing, key press, hotkey and scroll; browser window list, focus, screenshot, navigation, click, typing, key press and scroll. Browser screenshot analysis obtains its fresh capture through the same registered owner dispatch.
+- The agent path remains separate: canonical agent identity/profile evaluation and single-use approval tickets are unchanged.
+- Source-level check: zero direct calls remain in `main.py` to the migrated desktop/browser adapter methods; 10 desktop and 9 browser dispatch call sites use the owner helper.
+- Not yet migrated: desktop enable/disable and secure website opening, browser visual-target click (must retain one-use screenshot digest/token validation), workspace, terminal, IDE, provider/configuration, workflow persistence, task/plan/run, and memory mutations.
+- No automated tests were run. No FastAPI runtime route-table verification or Windows PC verification was performed.
