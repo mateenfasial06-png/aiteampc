@@ -9,6 +9,7 @@ from uuid import uuid4
 from .database import get_connection, record_audit_event
 from .providers import chat_completion
 from .skill_loader import get_agent_skill
+from core.skills.registry import build_skill_context
 
 MAX_ATTEMPTS = 2
 MAX_RESULT_CHARS = 8000
@@ -336,6 +337,13 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                 raise RuntimeError("Shared permission policy is unavailable; FALCON delegation is blocked.")
             agent_context = _delegation_authorizer(step["agent_id"])
             skill = get_agent_skill(step["agent_id"])
+            try:
+                assigned_skill_ids = json.loads(step["skill_ids_json"] or "[]")
+                if not isinstance(assigned_skill_ids, list):
+                    raise ValueError("Stored skill assignments are malformed.")
+                active_skill_context = build_skill_context(step["agent_id"], assigned_skill_ids)
+            except (TypeError, ValueError, KeyError, PermissionError) as exc:
+                raise RuntimeError("Stored specialist skill assignments failed validation.") from exc
             system = (
                 f"Central authorization: agent={agent_context['agent_id']}; "
                 f"permission_profile={agent_context['permission_profile']}; "
@@ -345,7 +353,8 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                 f"You are {skill['name']} ({skill['title']}), a specialist in AI Army. "
                 f"Your configured skills: {', '.join(skill['skills'])}. "
                 f"Instructions: {skill['instructions']} "
-                "This execution mode is model-only and tool_execution_enabled is false. "
+                + (f"Activated skill package instructions (declarative only): {active_skill_context} " if active_skill_context else "")
+                + "This execution mode is model-only and tool_execution_enabled is false. "
                 "Do not call, simulate, or claim any registered tool action. If a tool is needed, "
                 "describe the exact proposed tool/action/arguments for a separate user-approved workflow. "
                 "You cannot inspect or modify the user's PC, "
