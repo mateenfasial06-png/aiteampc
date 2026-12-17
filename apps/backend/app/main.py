@@ -1460,7 +1460,7 @@ def post_chat(payload: ChatPayload) -> dict:
             total += size
         history = list(reversed(bounded))
     try:
-                memory_rows = MemoryStore().list_for_agent(payload.agent_id, limit=30)
+        memory_rows = MemoryStore().list_for_agent(payload.agent_id, limit=30)
         memory_context = "\n".join(
             f"- [{row['category']}] {row['content']}" for row in memory_rows
         )[:6000]
