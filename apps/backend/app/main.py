@@ -175,6 +175,33 @@ def core_status() -> dict:
     }
 
 
+def execute_registered_tool(tool_name: str, action: str, arguments: dict | None = None,
+                            *, agent_id: str = "blaze") -> dict:
+    """Run a read/action request through the single shared policy boundary."""
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    from core.contracts import ToolRequest
+    request = ToolRequest(
+        tool_name=tool_name,
+        action=action,
+        arguments=arguments or {},
+        agent_id=agent_id,
+    )
+    result = core.tools.execute(request)
+    record_audit_event(
+        "core_tool_executed",
+        actor=agent_id,
+        target=f"{tool_name}.{action}",
+        outcome="success" if result.ok else "denied",
+        metadata={"error": result.error[:300]},
+    )
+    if not result.ok:
+        status_code = 409 if core.policy.emergency_stop else 403
+        raise HTTPException(status_code=status_code, detail=result.error or "Tool action denied.")
+    return result.output
+
+
 @app.get("/api/v1/memory/scoped", tags=["memory"])
 def list_scoped_memory(agent_id: str = "user", limit: int = 200) -> list[dict]:
     if agent_id != "user" and agent_id not in get_agent_ids():
@@ -791,7 +818,7 @@ def desktop_open_website(payload: DesktopOpenWebsitePayload) -> dict:
 @app.get("/api/v1/desktop/windows", tags=["desktop"])
 def desktop_windows() -> dict:
     try:
-        return desktop_control.list_windows()
+        return execute_registered_tool("desktop", "list_windows")
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -812,7 +839,7 @@ def desktop_focus_window(payload: DesktopWindowFocusPayload) -> dict:
 @app.get("/api/v1/desktop/foreground-window", tags=["desktop"])
 def desktop_foreground_window() -> dict:
     try:
-        return desktop_control.foreground_window()
+        return execute_registered_tool("desktop", "inspect_visible_window")
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -820,7 +847,7 @@ def desktop_foreground_window() -> dict:
 @app.post("/api/v1/desktop/screenshot", tags=["desktop"])
 def desktop_screenshot() -> dict:
     try:
-        return desktop_control.screenshot()
+        return execute_registered_tool("desktop", "capture_screen")
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -1218,7 +1245,7 @@ def browser_status() -> dict:
 @app.get("/api/v1/browser/windows", tags=["browser"])
 def browser_windows() -> dict:
     try:
-        return browser_operator.list_windows()
+        return execute_registered_tool("browser", "list_browser_windows")
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -1236,7 +1263,7 @@ def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
 @app.post("/api/v1/browser/screenshot", tags=["browser"])
 def browser_screenshot() -> dict:
     try:
-        return browser_operator.screenshot()
+        return execute_registered_tool("browser", "capture_browser")
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
