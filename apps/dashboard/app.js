@@ -725,7 +725,9 @@ $("#developmentToolsList")?.addEventListener("click",async event=>{
  if(!window.confirm("Open "+button.closest(".development-tool-row").querySelector("strong").textContent+" on this PC?"))return;
  button.disabled=true;
  try{
-  const result=await apiRequest("/development-tools/launch",{method:"POST",body:JSON.stringify({tool_id:button.dataset.launchDevelopmentTool})});
+  const response=await executeApprovedCoreTool("applications","launch_editor",{tool_id:button.dataset.launchDevelopmentTool},"blaze");
+  if(!response.ok)throw new Error(response.error||"Editor launch denied.");
+  const result=response.output||{};
   $("#developmentToolsFeedback").textContent=result.workspace_opened?result.launched+" opened with the selected project folder.":" "+result.launched+" launch requested. Check your Windows desktop.";
   $("#desktopLastAction").textContent="Launched "+result.launched+".";
  }catch(error){
