@@ -112,14 +112,15 @@ The following Phase 1 work has been committed to `main`:
 - Canonical nine-agent registry validation is shared by the API and core.
 - Tool permission evaluation binds an agent to its configured permission profile.
 - Emergency Stop cancels queued/running orchestration runs and blocks state-changing tools; a narrow allowlist of read-only inspection remains available.
-- Desktop/browser inspection, focus, public HTTPS navigation, PC inventory, editor discovery, workspace reads and safe file/terminal proposals now call the central Tool Registry.
-- Dashboard website-navigation controls request a short-lived, exact-argument approval ticket before execution.
+- Desktop/browser inspection, focus, navigation, click/type/key/scroll, visual-target clicks, PC inventory, resource telemetry, editor discovery/launch, workspace reads/edits/apply/restore proposals and terminal propose/run/cancel routes now call the central Tool Registry.
+- Dashboard controls obtain short-lived, exact-argument approval tickets before protected navigation, interaction, file apply, terminal execution and editor launch.
+- Emergency Stop cancels queued/running task runs and blocks new consequential actions while allowing a narrow allowlist of inspection, proposal and cancellation operations.
 - Core policy and approval-gate tests have been added; execution of the full test suite remains deferred to Phase 10 as requested.
 
 Still pending in Phase 1:
-- Migrate every remaining action-capable legacy route (desktop/browser click/type/key/scroll, file apply/restore, terminal execution and editor launch) through the same registry and exact approval-ticket flow.
-- Ensure route-level request validation, bounded execution and audit semantics are consistent.
-- Reconcile the UI with the central approval flow before protected legacy routes are switched over.
+- Add action-specific argument schemas and validation inside the registry/adapters, not only at individual HTTP routes.
+- Standardize bounded execution, timeout handling and result-size limits across every adapter.
+- Audit remaining human-decision/status endpoints and confirm no alternate action path can bypass the registry.
 
 These are partial implementation notes, not a Phase 1 exit-gate declaration.
 
