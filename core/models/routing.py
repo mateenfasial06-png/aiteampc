@@ -20,6 +20,24 @@ SUPPORTED_TASKS = {
 }
 
 
+def task_type_for_agent(agent_id: str) -> str:
+    """Map canonical specialist roles to the task budget they are allowed to use."""
+    mapping = {
+        "falcon": "planning",
+        "axel": "coding",
+        "ares": "research",
+        "titan": "research",
+        "hunter": "research",
+        "blaze": "structured_review",
+        "nolan": "structured_review",
+        "orion": "structured_review",
+        "maximus": "conversation",
+    }
+    if agent_id not in mapping:
+        raise ValueError("Unknown agent identity for model routing.")
+    return mapping[agent_id]
+
+
 def resolve_model_route(task: str, provider: str) -> dict[str, Any]:
     """Resolve a user-visible provider choice without silent fallback."""
     policy = load_model_routing()
