@@ -83,6 +83,19 @@ class ToolProposalCreate(BaseModel):
     details: dict = Field(default_factory=dict)
 
 
+class AgentToolRequestCreate(BaseModel):
+    agent_id: str = Field(min_length=2, max_length=40)
+    tool_name: str = Field(min_length=1, max_length=80)
+    action: str = Field(min_length=1, max_length=80)
+    summary: str = Field(min_length=1, max_length=240)
+    arguments: dict = Field(default_factory=dict)
+    task_id: str | None = Field(default=None, max_length=80)
+
+
+class AgentToolRequestDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+
+
 class ToolApprovalDecision(BaseModel):
     decision: Literal["approved", "rejected"]
 
