@@ -175,6 +175,7 @@ owner_actions:
     - process_due
     - run_confirmed
   voice:
+    - list_voices
     - transcribe
     - speak
     - stop
