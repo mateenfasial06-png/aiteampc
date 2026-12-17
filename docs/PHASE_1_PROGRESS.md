@@ -460,3 +460,11 @@
 - Backend startup now finds scheduler occurrences left in `processing` by a hard process interruption and marks them `interrupted` with an audit warning.
 - Interrupted occurrences are never automatically replayed because the previous model call may already have created a plan before the crash.
 - The owner can inspect the occurrence and cancel it; a fresh schedule can be created deliberately. This avoids silent duplicate plan generation.
+
+
+## 49. Knowledge library revision history
+
+- Added migration 28 for immutable local knowledge-record snapshots.
+- Knowledge update, archive and delete preserve the previous record version before mutation/removal; existing version counters and audit events remain.
+- Added owner-readable `GET /api/v1/knowledge/{record_id}/versions` with bounded history results and snapshot decoding safeguards.
+- This preserves provenance and earlier content when an owner edits or removes a knowledge record. Runtime migration and recovery tests remain in the final consolidated test phase.
