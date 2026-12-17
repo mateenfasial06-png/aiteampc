@@ -30,7 +30,7 @@ def load_skill_packages() -> dict[str, dict[str, Any]]:
         "supported_tasks", "exclusions", "prerequisites", "workflow",
         "required_tools", "external_sources", "memory_scopes", "risk_class",
         "permission_requirements", "input_schema", "output_schema",
-        "quality_checks", "references", "last_reviewed", "enabled", "executable",
+        "quality_checks", "references", "last_reviewed", "enabled", "executable", "instructions", "deliverables",
     }
     for item in rows:
         if not isinstance(item, dict) or not required.issubset(item):
@@ -102,11 +102,17 @@ def build_skill_context(agent_id: str, skill_ids: list[str] | None = None) -> st
     for item in selected:
         workflow = "\\n".join(f"- {str(step)[:500]}" for step in item["workflow"][:12])
         checks = "\\n".join(f"- {str(check)[:500]}" for check in item["quality_checks"][:12])
+        instructions = str(item["instructions"])[:2500]
+        deliverables = "\\n".join(f"- {str(value)[:300]}" for value in item["deliverables"][:8])
+        exclusions = "\\n".join(f"- {str(value)[:300]}" for value in item["exclusions"][:8])
         blocks.append(
             f"SKILL: {item['name']} (ID: {item['id']}, version {item['version']})\\n"
             f"Purpose: {str(item['purpose'])[:1200]}\\n"
+            f"Instructions: {instructions}\\n"
             f"Supported tasks: {', '.join(str(x)[:120] for x in item['supported_tasks'][:12])}\\n"
             f"Workflow:\\n{workflow}\\nQuality checks:\\n{checks}\\n"
+            f"Deliverables:\\n{deliverables}\\nExclusions:\\n{exclusions}\\n"
+            f"Risk class: {item['risk_class']}. "
             "This package is declarative guidance, not additional tool permission."
         )
     return "\\n\\n".join(blocks)
