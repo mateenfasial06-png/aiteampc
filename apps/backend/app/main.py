@@ -1326,73 +1326,53 @@ def decide_tool_approval(approval_id: str, payload: ToolApprovalDecision) -> Too
     )
 
 
-@app.get("/api/v1/memories", response_model=list[MemoryRead], tags=["memory"])
-def list_memories(agent_id: str | None = None) -> list[MemoryRead]:
-    query = "SELECT * FROM memories"
-    params: tuple = ()
-    if agent_id:
-        if agent_id != "all" and agent_id not in get_agent_ids():
-            raise HTTPException(status_code=422, detail="Unknown agent_id.")
-        query += " WHERE agent_id IN ('all', ?)" if agent_id != "all" else " WHERE agent_id = 'all'"
-        params = (agent_id,) if agent_id != "all" else ()
-    query += " ORDER BY updated_at DESC"
-    with get_connection() as connection:
-        rows = connection.execute(query, params).fetchall()
-    return [MemoryRead(**dict(row)) for row in rows]
+@app.get("/api/v1/memories", tags=["memory"], deprecated=True)
+def list_memories(agent_id: str | None = None) -> list[dict]:
+    selected_agent = agent_id or "user"
+    if selected_agent != "user" and selected_agent not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    try:
+        return MemoryStore().list_for_agent(selected_agent, limit=200)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@app.post("/api/v1/memories", response_model=MemoryRead, status_code=status.HTTP_201_CREATED, tags=["memory"])
-def create_memory(payload: MemoryCreate) -> MemoryRead:
-    content = payload.content.strip()
-    if not content:
-        raise HTTPException(status_code=422, detail="Memory content cannot be blank.")
+@app.post("/api/v1/memories", status_code=status.HTTP_201_CREATED, tags=["memory"], deprecated=True)
+def create_memory(payload: MemoryCreate) -> dict:
+    scope = "team_shared" if payload.agent_id == "all" else "agent_private"
     if payload.agent_id != "all" and payload.agent_id not in get_agent_ids():
         raise HTTPException(status_code=422, detail="Unknown agent_id.")
-    lowered = content.lower()
-    if any(marker in lowered for marker in ("api_key", "password:", "secret:", "-----begin private key-----")):
-        raise HTTPException(status_code=422, detail="Credentials and secrets must never be saved as memory.")
-    now = now_iso()
-    record = {
-        "id": str(uuid4()), "content": content, "category": payload.category,
-        "agent_id": payload.agent_id, "created_at": now, "updated_at": now,
-    }
-    with get_connection() as connection:
-        connection.execute(
-            """INSERT INTO memories(id, content, category, agent_id, created_at, updated_at)
-               VALUES (:id, :content, :category, :agent_id, :created_at, :updated_at)""",
-            record,
-        )
-    return MemoryRead(**record)
+    try:
+        return execute_owner_tool("memory", "create_scoped", {
+            "scope": scope, "content": payload.content,
+            "owner_agent_id": "" if scope == "team_shared" else payload.agent_id,
+            "project_id": "", "category": payload.category,
+            "source_type": "legacy_api", "source_ref": "",
+        })
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@app.patch("/api/v1/memories/{memory_id}", response_model=MemoryRead, tags=["memory"])
-def update_memory(memory_id: str, payload: MemoryUpdate) -> MemoryRead:
-    content = payload.content.strip()
-    if not content:
-        raise HTTPException(status_code=422, detail="Memory content cannot be blank.")
-    if payload.agent_id != "all" and payload.agent_id not in get_agent_ids():
-        raise HTTPException(status_code=422, detail="Unknown agent_id.")
-    lowered = content.lower()
-    if any(marker in lowered for marker in ("api_key", "password:", "secret:", "-----begin private key-----")):
-        raise HTTPException(status_code=422, detail="Credentials and secrets must never be saved as memory.")
-    now = now_iso()
-    with get_connection() as connection:
-        cursor = connection.execute(
-            "UPDATE memories SET content=?, category=?, agent_id=?, updated_at=? WHERE id=?",
-            (content, payload.category, payload.agent_id, now, memory_id),
-        )
-        if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Memory not found.")
-        row = connection.execute("SELECT * FROM memories WHERE id=?", (memory_id,)).fetchone()
-    return MemoryRead(**dict(row))
+@app.patch("/api/v1/memories/{memory_id}", tags=["memory"], deprecated=True)
+def update_memory(memory_id: str, payload: MemoryUpdate) -> dict:
+    try:
+        return execute_owner_tool("memory", "update_scoped",
+                                  {"memory_id": memory_id, "content": payload.content})
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@app.delete("/api/v1/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["memory"])
+@app.delete("/api/v1/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT,
+            tags=["memory"], deprecated=True)
 def delete_memory(memory_id: str) -> Response:
-    with get_connection() as connection:
-        cursor = connection.execute("DELETE FROM memories WHERE id=?", (memory_id,))
-    if cursor.rowcount == 0:
-        raise HTTPException(status_code=404, detail="Memory not found.")
+    try:
+        execute_owner_tool("memory", "delete_scoped", {"memory_id": memory_id})
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -1480,12 +1460,7 @@ def post_chat(payload: ChatPayload) -> dict:
             total += size
         history = list(reversed(bounded))
     try:
-        with get_connection() as connection:
-            memory_rows = connection.execute(
-                """SELECT category, content FROM memories
-                   WHERE agent_id IN ('all', ?) ORDER BY updated_at DESC LIMIT 30""",
-                (payload.agent_id,),
-            ).fetchall()
+                memory_rows = MemoryStore().list_for_agent(payload.agent_id, limit=30)
         memory_context = "\n".join(
             f"- [{row['category']}] {row['content']}" for row in memory_rows
         )[:6000]
