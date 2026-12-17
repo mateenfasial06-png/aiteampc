@@ -159,3 +159,13 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 
 - FALCON plan generation still calls the configured provider directly after request sanitization and canonical agent validation; persistence is not yet a registered owner action.
 - Plan approve/reject and approved-plan enqueue still mutate plan/run persistence directly. They remain pending because they need a shared handler preserving pending-only decisions, single-enqueue protection, dependency order, and canonical specialist authorization.
+
+
+## FALCON plan lifecycle owner-dispatch migration (completed increment)
+
+- Draft plan generation and persistence now use the registered `orchestration.create_plan` owner action. The route still rejects credential-like requests before provider invocation; the existing JSON/step schema validation remains in `generate_plan`.
+- The registered handler requires the canonical agent-authorizer callback and validates every generated assignment before storing a plan in the pending state. Model output cannot approve or enqueue its own plan.
+- Approve/reject decisions now use `orchestration.decide_plan`, retaining the atomic pending-only update and audit event.
+- Approved-plan enqueue now uses `orchestration.enqueue_plan`. It rechecks approved state, single-enqueue protection, step count/shape, canonical agent authorization and sequential dependency links before creating the durable run. It only queues; it does not start execution.
+- All three actions are owner-only, explicitly allowlisted, and blocked during Emergency Stop. Run start/resume/cancel remain separate actions with their existing controls.
+- Source-level checks only. No automated tests, runtime YAML parsing, FastAPI route-table check or Windows PC verification was performed.
