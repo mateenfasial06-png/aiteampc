@@ -4,6 +4,8 @@ from __future__ import annotations
 import base64
 import binascii
 import os
+import io
+import wave
 import subprocess
 import threading
 from urllib.request import Request, urlopen
@@ -27,6 +29,19 @@ def _decode_audio(audio_base64: str) -> bytes:
         raise ValueError("Audio must be between 44 bytes and 8 MB.")
     if raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
         raise ValueError("Only WAV audio is currently supported.")
+    try:
+        with wave.open(io.BytesIO(raw), "rb") as audio:
+            duration = audio.getnframes() / max(audio.getframerate(), 1)
+            if audio.getcomptype() != "NONE":
+                raise ValueError("WAV audio must use uncompressed PCM.")
+            if not 8000 <= audio.getframerate() <= 48000:
+                raise ValueError("Audio sample rate must be between 8 kHz and 48 kHz.")
+            if audio.getnchannels() not in {1, 2} or audio.getsampwidth() not in {1, 2, 3, 4}:
+                raise ValueError("Audio must be mono/stereo PCM with a supported sample width.")
+            if not 0 < duration <= 60:
+                raise ValueError("Push-to-talk clips must be no longer than 60 seconds.")
+    except (wave.Error, EOFError) as exc:
+        raise ValueError("Audio WAV container is malformed or unsupported.") from exc
     return raw
 
 
