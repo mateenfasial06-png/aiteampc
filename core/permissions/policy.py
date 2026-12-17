@@ -35,6 +35,34 @@ class PolicyEngine:
     def set_emergency_stop(self, active: bool) -> None:
         self.emergency_stop = bool(active)
 
+    def agent_context(self, agent_id: str) -> dict[str, Any]:
+        """Return the canonical, read-only capability boundary for one agent."""
+        if self.emergency_stop:
+            raise PermissionError("Emergency Stop is active; delegated work is blocked.")
+        profile_name = self.agent_profiles.get(agent_id)
+        if not profile_name:
+            raise PermissionError("Unknown agent identity; delegated work is blocked.")
+        profile = self.policy.get("profiles", {}).get(profile_name)
+        if not isinstance(profile, dict):
+            raise PermissionError("Agent permission profile is missing or invalid.")
+        allowed = profile.get("allow", [])
+        denied = profile.get("deny", [])
+        if (not isinstance(allowed, list) or not isinstance(denied, list)
+                or any(not isinstance(item, str) for item in allowed + denied)):
+            raise PermissionError("Agent permission profile has an invalid capability list.")
+        return {
+            "agent_id": agent_id,
+            "permission_profile": profile_name,
+            "allowed_actions": sorted(set(allowed)),
+            "denied_actions": sorted(set(denied)),
+            "execution_mode": "model_only",
+            "tool_execution_enabled": False,
+        }
+
+    def authorize_delegated_work(self, agent_id: str) -> dict[str, Any]:
+        """Fail-closed authorization for a FALCON-assigned specialist step."""
+        return self.agent_context(agent_id)
+
     def evaluate(self, agent_id: str, profile_name: str, action: str, *, approved: bool = False) -> PermissionDecision:
         if action == "emergency_stop":
             return PermissionDecision(True, reason="Emergency Stop is always permitted.")
