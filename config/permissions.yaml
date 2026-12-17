@@ -178,3 +178,8 @@ owner_actions:
     - transcribe
     - speak
     - stop
+  knowledge:
+    - create
+    - update
+    - archive
+    - delete
