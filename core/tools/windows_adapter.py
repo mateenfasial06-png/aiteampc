@@ -115,12 +115,13 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
             scope=str(args["scope"]), content=str(args["content"]), actor_agent_id="user",
             owner_agent_id=str(args.get("owner_agent_id", "")), project_id=str(args.get("project_id", "")),
             category=str(args.get("category", "fact")), source_type=str(args.get("source_type", "user")),
-            source_ref=str(args.get("source_ref", "")),
+            source_ref=str(args.get("source_ref", "")), confidence=args.get("confidence", 1.0),
+            sensitivity=str(args.get("sensitivity", "normal")), expires_at=args.get("expires_at"),
         )
 
     add("memory", "create_scoped", "memory_manager", create_memory_entry)
     add("memory", "update_scoped", "memory_manager",
-        lambda a: MemoryStore().update(str(a["memory_id"]), str(a["content"]), actor_agent_id="user", category=a.get("category"))
+        lambda a: MemoryStore().update(str(a["memory_id"]), str(a["content"]), actor_agent_id="user", category=a.get("category"), confidence=a.get("confidence"), sensitivity=a.get("sensitivity"), expires_at=a.get("expires_at"))
     add("memory", "delete_scoped", "memory_manager",
         lambda a: (MemoryStore().delete(str(a["memory_id"]), actor_agent_id="user") and {"deleted": True}))
     add("memory", "archive_scoped", "memory_manager",
