@@ -62,13 +62,23 @@
 - The core status endpoint exposes each agent's permission profile and whether the global Emergency Stop is blocking work.
 - **Important limitation:** FALCON's current worker remains model-only. This increment does not execute tools from agent output. The system explicitly tells agents that tool execution is disabled and requires exact proposed tool/action/arguments to go through a separate user-approved workflow. A durable pending tool-request and user-approval lifecycle is still required before enabling agent tool handoffs.
 
+### 6. Durable agent tool request and approval lifecycle
+- Added SQLite schema migration 11 and a dedicated `agent_tool_requests` table. Requests, exact action arguments, owner decisions, execution state and results persist across backend restarts.
+- Added authenticated API routes to create, list, approve/reject and separately execute agent tool requests.
+- Request creation validates the canonical agent identity, registered tool/action pair, current Emergency Stop state and assigned permission profile. Unknown or denied actions fail closed.
+- Every agent-originated request requires an explicit owner decision, even when the policy action would otherwise be low risk. Approval and execution are separate operations.
+- Execution requires a previously approved request, rechecks the current registry and permission policy, and uses the central ToolRegistry. Actions that additionally require a policy approval receive a fresh single-use ApprovalGate ticket only after the durable owner approval.
+- An atomic SQLite state claim prevents concurrent or repeated execution. A request that is already executing, executed or failed cannot be replayed. An interrupted `executing` request is intentionally not auto-retried because the side effect may have happened before a crash.
+- Dashboard now displays specialist requests, exact arguments, decision controls, a separate Execute button and saved results.
+- **Important limitation:** FALCON's model worker is still model-only. The durable lifecycle is available to authenticated callers, but automatic conversion of specialist model output into these requests is not yet wired. Tool actions remain limited to the registered local handlers; no external integrations are implied.
+
 ## Explicitly not complete yet
 
 - Provider calls still use the existing API-selected provider/model. This increment does not silently change the chat experience or claim that model routing is fully operational.
 - No automatic fallback, retries, model download or local model execution.
 - Central tool-registry migration across all action-capable API routes is not complete. The durable stop guard is a safety backstop, not a replacement for per-agent policy/approval enforcement.
 - Emergency Stop persistence and cross-runtime reset coordination have been implemented in this increment; a full central policy/approval migration for every legacy route remains incomplete.
-- Agent-originated tool handoffs are not yet enabled; a durable pending tool-request and user-approval lifecycle is still required.
+- Agent-originated tool handoffs are not yet automatically emitted by the FALCON model worker; its proposal-to-request adapter remains to be implemented.
 - No tests were run, in accordance with the user's instruction to defer the consolidated test phase. This is not a claim that the changes pass tests.
 
 ## Next Phase 1 work
