@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 
 def _utc_now() -> str:
@@ -274,6 +274,11 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_tool_requests_status ON agent_tool_requests(status, execution_status, created_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (11, _utc_now()))
+        if 12 not in applied:
+            connection.execute("ALTER TABLE run_steps ADD COLUMN tool_results_json TEXT NOT NULL DEFAULT '[]'")
+            connection.execute("ALTER TABLE agent_tool_requests ADD COLUMN source_step_id TEXT NOT NULL DEFAULT ''")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_tool_requests_source_step ON agent_tool_requests(source_step_id, created_at)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (12, _utc_now()))
         connection.commit()
 
 
