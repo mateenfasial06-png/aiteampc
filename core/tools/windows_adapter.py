@@ -509,28 +509,44 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
 
     def run_scheduled_job(args: dict[str, Any]) -> dict:
         schedule_id = str(args["schedule_id"])
-        with database.get_connection() as connection:
-            row = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
-        if not row:
-            raise LookupError("Schedule not found.")
-        if row["status"] != "awaiting_confirmation":
-            raise RuntimeError("This schedule is not awaiting confirmation.")
-        plan = create_agent_plan({
-            "request": row["task_text"], "provider": row["provider"],
-            "slot": row["provider_slot"], "model": row["model"],
-        })
         now = datetime.now(timezone.utc).isoformat()
-        next_time = next_occurrence(row["run_at"], row["recurrence"], row["timezone_name"])
-        next_status = "approved" if next_time else "plan_created"
         with database.get_connection() as connection:
             cursor = connection.execute(
-                """UPDATE scheduled_jobs SET status=?, plan_id=?, run_at=COALESCE(?, run_at),
-                   updated_at=? WHERE id=? AND status='awaiting_confirmation'""",
-                (next_status, plan["id"], next_time, now, schedule_id),
+                """UPDATE scheduled_jobs SET status='processing', updated_at=?
+                   WHERE id=? AND status='awaiting_confirmation'""",
+                (now, schedule_id),
             )
             if cursor.rowcount != 1:
-                raise RuntimeError("Schedule state changed before confirmation was committed.")
-            saved = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
+                exists = connection.execute("SELECT 1 FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
+                if not exists:
+                    raise LookupError("Schedule not found.")
+                raise RuntimeError("Schedule is already being processed or no longer awaits confirmation.")
+            row = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
+        try:
+            plan = create_agent_plan({
+                "request": row["task_text"], "provider": row["provider"],
+                "slot": row["provider_slot"], "model": row["model"],
+            })
+            next_time = next_occurrence(row["run_at"], row["recurrence"], row["timezone_name"])
+            next_status = "approved" if next_time else "plan_created"
+            completed_at = datetime.now(timezone.utc).isoformat()
+            with database.get_connection() as connection:
+                cursor = connection.execute(
+                    """UPDATE scheduled_jobs SET status=?, plan_id=?, run_at=COALESCE(?, run_at),
+                       updated_at=? WHERE id=? AND status='processing'""",
+                    (next_status, plan["id"], next_time, completed_at, schedule_id),
+                )
+                if cursor.rowcount != 1:
+                    raise RuntimeError("Schedule state changed before confirmed plan was committed.")
+                saved = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
+        except Exception:
+            with database.get_connection() as connection:
+                connection.execute(
+                    """UPDATE scheduled_jobs SET status='awaiting_confirmation', updated_at=?
+                       WHERE id=? AND status='processing'""",
+                    (datetime.now(timezone.utc).isoformat(), schedule_id),
+                )
+            raise
         database.record_audit_event("scheduled_plan_created", actor="local_user", target=schedule_id,
                                     metadata={"plan_id": plan["id"], "recurrence": row["recurrence"]})
         return {"schedule": dict(saved), "plan": plan}
