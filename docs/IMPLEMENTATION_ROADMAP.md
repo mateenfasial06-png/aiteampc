@@ -149,8 +149,16 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 ### Phase 2 — bounded FALCON run execution update
 
 - Sequential specialist handoffs now explicitly treat prior agent output as untrusted reference material and ask each specialist to report findings, uncertainty, evidence limits and a handoff note.
-- Each run has a monotonic 570-second execution budget and a maximum of 16 provider calls (8 plan steps × 2 attempts). Provider requests retain their own 35-second network timeout.
+- Each run has a monotonic 600-second execution budget and a maximum of 17 provider calls (8 plan steps × 2 attempts, plus one independent completion review). Provider requests retain their own 35-second network timeout.
 - Only one FALCON run may be active at a time; additional queued runs remain idle until the user starts them after the active run finishes.
 - These limits bound new run work; they do not forcibly terminate an in-flight HTTP request. Cancellation remains cooperative and late results are discarded.
 - Execution remains model-only: specialist steps cannot invoke PC, browser, terminal, messaging, purchasing or account-changing actions. Protected actions still require separate tool approvals.
 - Automated tests have not been run; consolidated verification remains deferred until implementation is complete.
+
+### Phase 2 — FALCON planning and completion-review update
+
+- Draft plans now read the shared task-router policy, enforce its configured step limit, reject unknown or unroutable agent IDs, reject duplicate step titles and use a strict step schema that rejects extra fields.
+- Run records now persist a structured completion review through database migration 11. FALCON independently reviews specialist outputs and returns a validated verdict, summary and explicit gaps.
+- A run is marked completed only after the review is successfully parsed and validated. A needs_attention verdict remains visible in the run response with its gaps; it is not represented as a fully successful review.
+- Run limits are 600 seconds and 17 provider calls (up to 16 specialist calls plus one completion review). Review failure fails the run rather than silently marking it complete.
+- Added focused tests for plan validation and completion-review parsing; tests remain unexecuted until the final consolidated verification phase.
