@@ -1267,6 +1267,7 @@ def execute_approved_agent_tool_request(request_id: str) -> dict:
                         "UPDATE run_steps SET tool_results_json = ?, updated_at = ? WHERE id = ?",
                         (json.dumps(returned[-20:], ensure_ascii=False, default=str), now_iso(), source_step_id),
                     )
+        _refresh_run_handoff(source_step_id)
         record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
                            outcome="failure", metadata={"tool": tool_name, "action": action,
                            "error": failure["error"][:300]})
