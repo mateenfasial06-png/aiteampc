@@ -5,6 +5,7 @@ from urllib.request import Request, urlopen
 
 import keyring
 from core.models.routing import resolve_model_route
+from core.models.execution import model_request_slot
 
 SERVICE = "AIArmy.Local.ProviderKeys"
 PROVIDERS = {"groq", "gemini"}
@@ -34,8 +35,9 @@ def provider_status(provider: str) -> dict:
 
 def _request(url: str, headers: dict, body: dict, timeout: int = 35) -> dict:
     request = Request(url, data=json.dumps(body).encode("utf-8"), headers={**headers, "Content-Type": "application/json"}, method="POST")
-    with urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    with model_request_slot(timeout):
+        with urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
 
 def _reply(
     provider: str,
