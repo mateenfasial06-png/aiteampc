@@ -127,3 +127,12 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Emergency Stop continues to block proposal, decision and execution. The narrowly permitted terminal cancellation action remains callable during Emergency Stop so active child processes can be terminated.
 - Migrated IDE launch to the registered applications.launch_editor owner action. The route still supplies only the selected workspace path; the adapter re-discovers the known IDE by opaque tool ID and validates workspace directories before launch. IDE discovery remains read-only.
 - Source inspection confirms route dispatch and owner allowlists. Automated tests, YAML runtime parsing, FastAPI route-table verification and Windows execution remain unverified.
+
+
+## Provider credential and task control-plane migration (completed increment)
+
+- Migrated provider API-key writes to the authenticated owner dispatcher and registered the narrow `providers.save_api_key` action. The existing provider allowlist (Groq/Gemini), slot validation, non-empty key check and OS credential-store write remain in the provider adapter.
+- The key is passed only in-process to the registered handler. The handler returns only a saved flag and slot number; it does not return, log, audit or expose the credential value. Provider status remains a read-only presence/count view.
+- Migrated task create, status update and delete to registered owner actions. Agent identity is still validated against the canonical agent catalog before task creation. Task reads remain read-only direct database queries.
+- Task and provider mutations are blocked while Emergency Stop is active through the shared owner dispatch gate. These actions are owner-only; they are not added to specialist agent capability allowlists.
+- Source-level checks confirm route dispatch, registrations and explicit owner allowlists. Automated tests, YAML runtime parsing, FastAPI route-table verification and Windows runtime behavior remain unverified.
