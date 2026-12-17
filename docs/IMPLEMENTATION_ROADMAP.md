@@ -193,3 +193,13 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Authentication/configuration errors, malformed responses and other non-transient failures stop the current specialist step without wasting remaining retry calls.
 - Retry delays use a short capped exponential backoff, remain inside the overall run time budget, and can be interrupted immediately by the cancellation event.
 - Added focused tests for transient and non-transient error classification. Tests remain unexecuted until the final verification phase.
+
+### Phase 2 — explicit interrupted-run recovery
+
+- Database migrations 12–13 add a durable recovery marker and a single-use completion-review attempt budget to task runs.
+- On backend restart, an in-flight specialist step returns to queued; completed specialist results and the remaining dependency chain are preserved. The run is marked failed with recovery_state='interrupted', not silently resumed.
+- A new authenticated local-user endpoint, POST /api/v1/runs/{run_id}/resume, permits resumption only when the source plan remains approved, no other run is active, the run carries the restart-interrupted marker, and persisted step states form a valid completed-prefix/pending-chain.
+- Resumed workers skip completed steps and continue from the first queued step. Persisted per-step attempt counts are retained, so a restart does not reset specialist retry allowances.
+- The completion-review call has a persisted single-use budget. If the process stops during that review, the review is not blindly repeated after restart; the user must create a new plan instead.
+- Run snapshots expose recovery_state so the dashboard can distinguish restart-interrupted runs from ordinary failures.
+- Added migration and resumable-state regression tests. Tests remain unexecuted until the final consolidated verification phase.
