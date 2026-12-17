@@ -289,6 +289,16 @@ def list_scoped_memory(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/memory/scoped/{memory_id}/versions", tags=["memory"])
+def list_scoped_memory_versions(memory_id: str, limit: int = 50) -> list[dict]:
+    try:
+        return MemoryStore().list_versions(memory_id, actor_agent_id="user", limit=limit)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/memory/scoped", status_code=status.HTTP_201_CREATED, tags=["memory"])
 def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
     try:
