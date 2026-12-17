@@ -63,6 +63,14 @@ class PolicyEngine:
         """Fail-closed authorization for a FALCON-assigned specialist step."""
         return self.agent_context(agent_id)
 
+    def authorize_owner_action(self, tool_name: str, action: str) -> bool:
+        """Check the narrow owner-control allowlist, independent of agent profiles."""
+        owner_actions = self.policy.get("owner_actions", {})
+        if not isinstance(owner_actions, dict):
+            return False
+        actions = owner_actions.get(tool_name, [])
+        return isinstance(actions, list) and all(isinstance(item, str) for item in actions) and action in actions
+
     def evaluate(self, agent_id: str, profile_name: str, action: str, *, approved: bool = False) -> PermissionDecision:
         if action == "emergency_stop":
             return PermissionDecision(True, reason="Emergency Stop is always permitted.")
