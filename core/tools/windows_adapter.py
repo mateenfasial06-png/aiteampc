@@ -55,6 +55,24 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     add("browser", "list_browser_windows", "pc_operator", lambda _: browser_operator.list_windows())
     add("browser", "focus_browser", "pc_operator", lambda a: browser_operator.focus_window(str(a["window_id"])))
     add("browser", "capture_browser", "pc_operator", lambda _: browser_operator.screenshot())
+
+    def analyze_visible_browser(args: dict[str, Any]) -> dict:
+        # Capture and analyze within the registered owner action so the route cannot
+        # supply a stale/client-provided screenshot or register arbitrary vision tokens.
+        capture = browser_operator.screenshot()
+        analysis = providers.analyze_image(
+            "gemini", int(args["slot"]), str(args["model"]), str(args["prompt"]), capture["image_base64"]
+        )
+        vision_token = browser_operator.register_vision_targets(capture, analysis)
+        return {
+            "analysis": analysis, "provider": "gemini", "model": str(args["model"]),
+            "vision_token": vision_token, "image_base64": capture["image_base64"],
+            "width": capture["width"], "height": capture["height"],
+            "browser_title": capture["browser_title"],
+            "note": "Suggestions only. No browser actions were performed.",
+        }
+
+    add("browser", "analyze_visible_page", "pc_operator", analyze_visible_browser)
     add("browser", "navigate_public_https", "pc_operator", lambda a: browser_operator.navigate(str(a["url"])))
     add("browser", "click", "pc_operator", lambda a: browser_operator.click(int(a["x"]), int(a["y"]), str(a.get("button", "left")), int(a.get("clicks", 1))))
     add("browser", "type_text", "pc_operator", lambda a: browser_operator.type_text(str(a["text"])))
