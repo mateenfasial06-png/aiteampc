@@ -1640,19 +1640,14 @@ def browser_scroll(payload: DesktopScrollPayload) -> dict:
 def browser_analyze(payload: BrowserVisionPayload) -> dict:
     require_actions_unlocked("Browser screenshot analysis")
     try:
-        # A fresh screenshot is captured from the active recognized browser; the client
-        # image is not trusted as evidence that the browser is still foreground.
-        capture = execute_owner_tool("browser", "capture_browser", {})
-        result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, capture["image_base64"])
-        vision_token = browser_operator.register_vision_targets(capture, result)
+        # The registered owner action captures the recognized foreground browser,
+        # invokes Gemini vision, and binds its one-use targets to that exact screenshot.
+        result = execute_owner_tool("browser", "analyze_visible_page", {
+            "slot": payload.slot, "model": payload.model, "prompt": payload.prompt,
+        })
         record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
                            outcome="success", metadata={"model": payload.model})
-        return {"analysis": result, "provider": "gemini", "model": payload.model,
-                "vision_token": vision_token,
-                "image_base64": capture["image_base64"],
-                "width": capture["width"], "height": capture["height"],
-                "browser_title": capture["browser_title"],
-                "note": "Suggestions only. No browser actions were performed."}
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
