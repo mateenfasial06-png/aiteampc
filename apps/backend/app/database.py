@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 
 def _utc_now() -> str:
@@ -364,6 +364,14 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_project_agent_assignments_agent ON project_agent_assignments(agent_id, project_id)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (18, _utc_now()))
+        if 19 not in applied:
+            plan_columns = {row["name"] for row in connection.execute("PRAGMA table_info(agent_plans)").fetchall()}
+            if "project_id" not in plan_columns:
+                connection.execute("ALTER TABLE agent_plans ADD COLUMN project_id TEXT NOT NULL DEFAULT ''")
+            step_columns = {row["name"] for row in connection.execute("PRAGMA table_info(run_steps)").fetchall()}
+            if "project_id" not in step_columns:
+                connection.execute("ALTER TABLE run_steps ADD COLUMN project_id TEXT NOT NULL DEFAULT ''")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (19, _utc_now()))
         connection.commit()
 
 
