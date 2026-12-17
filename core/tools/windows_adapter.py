@@ -59,6 +59,7 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("browser", "focus_browser", "pc_operator", lambda a: browser_operator.focus_window(str(a["window_id"])))
     add("browser", "capture_browser", "pc_operator", lambda _: browser_operator.screenshot())
     add("browser", "navigate_public_https", "pc_operator", lambda a: browser_operator.navigate(str(a["url"])))
+    add("desktop", "navigate_public_https", "pc_operator", lambda a: desktop_control.open_secure_website(str(a["url"])))
     add("browser", "click", "pc_operator", lambda a: browser_operator.click(int(a["x"]), int(a["y"]), str(a.get("button", "left")), int(a.get("clicks", 1))))
     add("browser", "type_text", "pc_operator", lambda a: browser_operator.type_text(str(a["text"])))
     add("browser", "press_key", "pc_operator", lambda a: browser_operator.press(str(a["key"])))
