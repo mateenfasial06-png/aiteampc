@@ -74,6 +74,12 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("filesystem", "apply_approved_edit", "developer", lambda a: file_editor.apply_change(str(a["change_id"])))
     add("filesystem", "propose_restore", "developer", lambda a: file_editor.propose_restore(str(a["change_id"])))
 
+    # Terminal operations preserve exact command allowlisting and separate owner approval.
+    add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
+    add("terminal", "decide_command", "developer", lambda a: terminal_runner.decide_command(str(a["command_id"]), str(a["decision"])))
+    add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
+    add("terminal", "cancel_command", "developer", lambda _: (terminal_runner.cancel_all() or {"cancelled": True}))
+
     # Terminal runner keeps its own exact-command approval, workspace and timeout checks.
     add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
     add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
