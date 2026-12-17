@@ -1,0 +1,196 @@
+"""Local spot-only paper trading ledger. This module never connects to an exchange."""
+from __future__ import annotations
+
+import re
+from decimal import Decimal, InvalidOperation
+from datetime import datetime, timezone
+from uuid import uuid4
+
+try:
+    from app.database import get_connection, record_audit_event
+except ModuleNotFoundError:
+    from apps.backend.app.database import get_connection, record_audit_event
+
+
+_SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9._-]{0,31}$")
+_CURRENCY = re.compile(r"^[A-Z]{3}$")
+_ZERO = Decimal("0")
+
+
+def _decimal(value, label: str, *, allow_zero: bool = False) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must be a valid decimal number.") from exc
+    if not result.is_finite() or result < 0 or (not allow_zero and result == 0):
+        raise ValueError(f"{label} must be {'zero or positive' if allow_zero else 'positive'}.")
+    if len(result.as_tuple().digits) > 24 or abs(result.adjusted()) > 18:
+        raise ValueError(f"{label} exceeds the supported precision.")
+    return result
+
+
+def _money(value: Decimal) -> str:
+    return format(value, "f")
+
+
+class PaperTradingStore:
+    def create_portfolio(self, *, name: str, base_currency: str, initial_cash) -> dict:
+        clean_name = name.strip()
+        currency = base_currency.strip().upper()
+        cash = _decimal(initial_cash, "Initial cash")
+        if not clean_name or len(clean_name) > 120:
+            raise ValueError("Portfolio name must contain 1-120 characters.")
+        if not _CURRENCY.fullmatch(currency):
+            raise ValueError("Base currency must be a three-letter ISO-style code.")
+        portfolio_id = str(uuid4())
+        now = datetime.now(timezone.utc).isoformat()
+        with get_connection() as connection:
+            connection.execute(
+                """INSERT INTO paper_portfolios
+                   (id,name,base_currency,initial_cash,cash_balance,created_at,updated_at)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (portfolio_id, clean_name, currency, _money(cash), _money(cash), now, now),
+            )
+        record_audit_event("paper_portfolio_created", actor="local_user", target=portfolio_id,
+                           outcome="success", metadata={"currency": currency})
+        return self.get_portfolio(portfolio_id)
+
+    def list_portfolios(self) -> list[dict]:
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM paper_portfolios ORDER BY created_at DESC"
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_portfolio(self, portfolio_id: str) -> dict:
+        with get_connection() as connection:
+            row = connection.execute("SELECT * FROM paper_portfolios WHERE id=?", (portfolio_id,)).fetchone()
+        if row is None:
+            raise KeyError("Paper portfolio not found.")
+        return dict(row)
+
+    def record_trade(self, *, portfolio_id: str, symbol: str, side: str,
+                     quantity, price, fee=0, trade_currency: str = "", notes: str = "") -> dict:
+        clean_symbol = symbol.strip().upper()
+        clean_side = side.strip().lower()
+        currency = trade_currency.strip().upper()
+        qty = _decimal(quantity, "Quantity")
+        unit_price = _decimal(price, "Price")
+        commission = _decimal(fee, "Fee", allow_zero=True)
+        clean_notes = notes.strip()
+        if not _SYMBOL.fullmatch(clean_symbol):
+            raise ValueError("Symbol contains unsupported characters.")
+        if clean_side not in {"buy", "sell"}:
+            raise ValueError("Paper trades support buy or sell only.")
+        if len(clean_notes) > 1000:
+            raise ValueError("Trade notes are limited to 1000 characters.")
+        trade_id = str(uuid4())
+        now = datetime.now(timezone.utc).isoformat()
+        with get_connection() as connection:
+            portfolio = connection.execute(
+                "SELECT * FROM paper_portfolios WHERE id=?", (portfolio_id,)
+            ).fetchone()
+            if portfolio is None:
+                raise KeyError("Paper portfolio not found.")
+            if currency != portfolio["base_currency"]:
+                raise ValueError("Trade currency must match the portfolio base currency; FX conversion is not simulated.")
+            cash = Decimal(portfolio["cash_balance"])
+            trades = connection.execute(
+                """SELECT symbol,side,quantity,price,fee FROM paper_trades
+                   WHERE portfolio_id=? AND symbol=? ORDER BY created_at,id""",
+                (portfolio_id, clean_symbol),
+            ).fetchall()
+            held_qty = _ZERO
+            cost_basis = _ZERO
+            for item in trades:
+                item_qty, item_price, item_fee = (
+                    Decimal(item["quantity"]), Decimal(item["price"]), Decimal(item["fee"])
+                )
+                if item["side"] == "buy":
+                    held_qty += item_qty
+                    cost_basis += item_qty * item_price + item_fee
+                else:
+                    if held_qty <= 0 or item_qty > held_qty:
+                        raise RuntimeError("Saved paper ledger contains an invalid sell quantity.")
+                    average_cost = cost_basis / held_qty
+                    cost_basis -= average_cost * item_qty
+                    held_qty -= item_qty
+            gross = qty * unit_price
+            if clean_side == "buy":
+                total = gross + commission
+                if total > cash:
+                    raise ValueError("Insufficient paper cash for this simulated buy.")
+                cash -= total
+            else:
+                if qty > held_qty:
+                    raise ValueError("Paper sell quantity exceeds the available long position; shorting is disabled.")
+                cash += gross - commission
+            connection.execute(
+                """INSERT INTO paper_trades
+                   (id,portfolio_id,symbol,side,quantity,price,fee,trade_currency,notes,created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (trade_id, portfolio_id, clean_symbol, clean_side, _money(qty), _money(unit_price),
+                 _money(commission), currency, clean_notes, now),
+            )
+            connection.execute(
+                "UPDATE paper_portfolios SET cash_balance=?,updated_at=? WHERE id=?",
+                (_money(cash), now, portfolio_id),
+            )
+        record_audit_event("paper_trade_recorded", actor="local_user", target=trade_id,
+                           outcome="success", metadata={"portfolio_id": portfolio_id,
+                           "symbol": clean_symbol, "side": clean_side, "currency": currency})
+        return self.get_trade(trade_id)
+
+    def get_trade(self, trade_id: str) -> dict:
+        with get_connection() as connection:
+            row = connection.execute("SELECT * FROM paper_trades WHERE id=?", (trade_id,)).fetchone()
+        if row is None:
+            raise KeyError("Paper trade not found.")
+        return dict(row)
+
+    def list_trades(self, portfolio_id: str, *, limit: int = 100) -> list[dict]:
+        if not 1 <= limit <= 500:
+            raise ValueError("Paper trade limit must be between 1 and 500.")
+        self.get_portfolio(portfolio_id)
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM paper_trades WHERE portfolio_id=? ORDER BY created_at DESC LIMIT ?",
+                (portfolio_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def positions(self, portfolio_id: str) -> list[dict]:
+        portfolio = self.get_portfolio(portfolio_id)
+        with get_connection() as connection:
+            rows = connection.execute(
+                """SELECT symbol,side,quantity,price,fee,trade_currency,created_at
+                   FROM paper_trades WHERE portfolio_id=? ORDER BY created_at,id""",
+                (portfolio_id,),
+            ).fetchall()
+        ledger: dict[str, dict[str, Decimal]] = {}
+        for row in rows:
+            item = ledger.setdefault(row["symbol"], {"quantity": _ZERO, "cost_basis": _ZERO, "realized_pnl": _ZERO})
+            qty, price, fee = Decimal(row["quantity"]), Decimal(row["price"]), Decimal(row["fee"])
+            if row["side"] == "buy":
+                item["quantity"] += qty
+                item["cost_basis"] += qty * price + fee
+            else:
+                if item["quantity"] <= 0 or qty > item["quantity"]:
+                    raise RuntimeError("Paper ledger position integrity check failed.")
+                average_cost = item["cost_basis"] / item["quantity"]
+                item["realized_pnl"] += qty * (price - average_cost) - fee
+                item["cost_basis"] -= average_cost * qty
+                item["quantity"] -= qty
+        results = []
+        for symbol, item in sorted(ledger.items()):
+            qty = item["quantity"]
+            results.append({
+                "symbol": symbol, "quantity": _money(qty),
+                "average_cost": _money(item["cost_basis"] / qty if qty else _ZERO),
+                "cost_basis": _money(item["cost_basis"]),
+                "realized_pnl": _money(item["realized_pnl"]),
+                "currency": portfolio["base_currency"],
+                "market_value": None, "unrealized_pnl": None,
+                "note": "Enter a current mark price separately; live market data is not connected.",
+            })
+        return results
