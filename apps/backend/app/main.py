@@ -22,7 +22,7 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, clear_emergency_stop, get_system_state, require_emergency_stop_inactive
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, AgentToolRequestCreate, AgentToolRequestDecision
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
@@ -1009,6 +1009,164 @@ def tool_catalogue() -> list[dict]:
         if item["id"] == "blaze_workspace_files":
             item["status"] = "enabled" if workspace_state["selected"] else "available_opt_in"
     return items
+
+
+@app.post("/api/v1/agent-tool-requests", status_code=status.HTTP_201_CREATED, tags=["agent-tool-requests"])
+def create_agent_tool_request(payload: AgentToolRequestCreate) -> dict:
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    if payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent identity.")
+    encoded = json.dumps(payload.arguments, ensure_ascii=False, separators=(",", ":"), default=str)
+    if len(encoded) > 16000:
+        raise HTTPException(status_code=413, detail="Tool arguments exceed 16 KB.")
+    entry = next((item for item in core.tools.describe()
+                  if item["tool"] == payload.tool_name and item["action"] == payload.action), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Tool action is not registered.")
+    try:
+        core.authorize_agent_work(payload.agent_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    decision = core.policy.evaluate(payload.agent_id, entry["permission_profile"], payload.action)
+    if not decision.allowed and not decision.requires_approval:
+        raise HTTPException(status_code=403, detail=decision.reason or "Agent is not permitted to request this action.")
+    summary = payload.summary.strip()
+    if not summary:
+        raise HTTPException(status_code=422, detail="Request summary cannot be blank.")
+    request_id = str(uuid4())
+    created_at = now_iso()
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO agent_tool_requests
+               (id, agent_id, tool_name, action, summary, arguments_json, task_id,
+                status, execution_status, result_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', '{}', ?)""",
+            (request_id, payload.agent_id, payload.tool_name, payload.action, summary,
+             encoded, payload.task_id or "", created_at),
+        )
+    record_audit_event("agent_tool_request_created", actor=payload.agent_id, target=request_id,
+                       metadata={"tool": payload.tool_name, "action": payload.action})
+    return {"id": request_id, "agent_id": payload.agent_id, "tool_name": payload.tool_name,
+            "action": payload.action, "summary": summary, "arguments": payload.arguments,
+            "task_id": payload.task_id or "", "status": "pending",
+            "execution_status": "pending", "created_at": created_at, "decided_at": None,
+            "executed_at": None, "result": {}}
+
+
+@app.get("/api/v1/agent-tool-requests", tags=["agent-tool-requests"])
+def list_agent_tool_requests(status_filter: str | None = None) -> list[dict]:
+    if status_filter and status_filter not in {"pending", "approved", "rejected"}:
+        raise HTTPException(status_code=422, detail="Invalid request status.")
+    query = "SELECT * FROM agent_tool_requests"
+    params: tuple = ()
+    if status_filter:
+        query += " WHERE status = ?"
+        params = (status_filter,)
+    query += " ORDER BY created_at DESC LIMIT 100"
+    with get_connection() as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [{
+        "id": row["id"], "agent_id": row["agent_id"], "tool_name": row["tool_name"],
+        "action": row["action"], "summary": row["summary"],
+        "arguments": json.loads(row["arguments_json"]), "task_id": row["task_id"],
+        "status": row["status"], "execution_status": row["execution_status"],
+        "result": json.loads(row["result_json"]), "created_at": row["created_at"],
+        "decided_at": row["decided_at"], "executed_at": row["executed_at"],
+    } for row in rows]
+
+
+@app.post("/api/v1/agent-tool-requests/{request_id}/decision", tags=["agent-tool-requests"])
+def decide_agent_tool_request(request_id: str, payload: AgentToolRequestDecision) -> dict:
+    decided_at = now_iso()
+    with get_connection() as connection:
+        row = connection.execute("SELECT * FROM agent_tool_requests WHERE id = ?", (request_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Agent tool request not found.")
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="This request has already been decided.")
+        connection.execute(
+            "UPDATE agent_tool_requests SET status = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
+            (payload.decision, decided_at, request_id),
+        )
+        updated = connection.execute("SELECT * FROM agent_tool_requests WHERE id = ?", (request_id,)).fetchone()
+    record_audit_event("agent_tool_request_decided", actor="local_user", target=request_id,
+                       outcome="success", metadata={"decision": payload.decision,
+                       "tool": updated["tool_name"], "action": updated["action"]})
+    return {"id": updated["id"], "agent_id": updated["agent_id"], "tool_name": updated["tool_name"],
+            "action": updated["action"], "summary": updated["summary"],
+            "arguments": json.loads(updated["arguments_json"]), "task_id": updated["task_id"],
+            "status": updated["status"], "execution_status": updated["execution_status"],
+            "result": json.loads(updated["result_json"]), "created_at": updated["created_at"],
+            "decided_at": updated["decided_at"], "executed_at": updated["executed_at"]}
+
+
+@app.post("/api/v1/agent-tool-requests/{request_id}/execute", tags=["agent-tool-requests"])
+def execute_approved_agent_tool_request(request_id: str) -> dict:
+    require_actions_unlocked("Approved agent tool execution")
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    with get_connection() as connection:
+        row = connection.execute("SELECT * FROM agent_tool_requests WHERE id = ?", (request_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Agent tool request not found.")
+        if row["status"] != "approved":
+            raise HTTPException(status_code=409, detail="Only an approved request can be executed.")
+        if row["execution_status"] != "pending":
+            raise HTTPException(status_code=409, detail="This request has already started or finished execution.")
+        arguments = json.loads(row["arguments_json"])
+        tool_name, action, agent_id = row["tool_name"], row["action"], row["agent_id"]
+        task_id = row["task_id"] or None
+        claimed = connection.execute(
+            """UPDATE agent_tool_requests SET execution_status = 'executing'
+               WHERE id = ? AND status = 'approved' AND execution_status = 'pending'""",
+            (request_id,),
+        ).rowcount
+        if claimed != 1:
+            raise HTTPException(status_code=409, detail="This request was claimed by another execution.")
+    try:
+        from core.contracts import ToolRequest
+        entry = next((item for item in core.tools.describe()
+                      if item["tool"] == tool_name and item["action"] == action), None)
+        if entry is None:
+            raise PermissionError("The requested tool action is no longer registered.")
+        core.authorize_agent_work(agent_id)
+        decision = core.policy.evaluate(agent_id, entry["permission_profile"], action)
+        if not decision.allowed and not decision.requires_approval:
+            raise PermissionError(decision.reason or "Current policy denies this action.")
+        request = ToolRequest(tool_name, action, arguments, agent_id, task_id)
+        if decision.requires_approval:
+            ticket = core.tools.approvals.issue_after_user_confirmation(request)
+            request = ToolRequest(tool_name, action, arguments, agent_id, task_id, ticket)
+        result = core.tools.execute(request)
+        payload_result = {"ok": result.ok, "tool": result.tool_name, "action": result.action,
+                          "output": result.output, "error": result.error,
+                          "started_at": result.started_at, "finished_at": result.finished_at}
+        final_state = "executed" if result.ok else "failed"
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE agent_tool_requests SET execution_status = ?, result_json = ?, executed_at = ? WHERE id = ? AND execution_status = 'executing'",
+                (final_state, json.dumps(payload_result, ensure_ascii=False, default=str),
+                 now_iso(), request_id),
+            )
+        record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
+                           outcome="success" if result.ok else "failure",
+                           metadata={"tool": tool_name, "action": action})
+        return {"id": request_id, "status": "approved", "execution_status": final_state,
+                "result": payload_result}
+    except Exception as exc:
+        failure = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE agent_tool_requests SET execution_status = 'failed', result_json = ?, executed_at = ? WHERE id = ? AND execution_status = 'executing'",
+                (json.dumps(failure, ensure_ascii=False), now_iso(), request_id),
+            )
+        record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
+                           outcome="failure", metadata={"tool": tool_name, "action": action,
+                           "error": failure["error"][:300]})
+        raise HTTPException(status_code=403, detail=failure["error"]) from exc
 
 
 @app.get("/api/v1/approvals", response_model=list[ToolApprovalRead], tags=["approvals"])
