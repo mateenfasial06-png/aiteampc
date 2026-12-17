@@ -98,3 +98,21 @@ def test_dependency_chain_accepts_sequential_blocked_steps():
 def test_dependency_chain_rejects_invalid_persisted_state(steps):
     with pytest.raises(RuntimeError):
         validate_dependency_chain(steps)
+
+
+from urllib.error import HTTPError, URLError
+from app.run_engine import is_retryable_provider_error
+
+
+@pytest.mark.parametrize("error, expected", [
+    (URLError("temporary network failure"), True),
+    (TimeoutError("request timed out"), True),
+    (ConnectionError("connection reset"), True),
+    (HTTPError("https://provider.invalid", 429, "rate limited", {}, None), True),
+    (HTTPError("https://provider.invalid", 503, "server error", {}, None), True),
+    (HTTPError("https://provider.invalid", 401, "unauthorized", {}, None), False),
+    (ValueError("missing API key"), False),
+    (json.JSONDecodeError("bad json", "x", 0), False),
+])
+def test_provider_retry_policy_only_retries_transient_failures(error, expected):
+    assert is_retryable_provider_error(error) is expected
