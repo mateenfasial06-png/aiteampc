@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -33,7 +34,7 @@ class KnowledgeStore:
                 raise ValueError("Knowledge source must be an absolute HTTP or HTTPS URL.")
         MemoryStore._reject_secrets(clean_content)
         record_id = str(uuid4())
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         with get_connection() as connection:
             connection.execute(
                 """INSERT INTO knowledge_records
@@ -128,8 +129,15 @@ class KnowledgeStore:
             if parsed.scheme not in {"http", "https"} or not parsed.netloc:
                 raise ValueError("Knowledge source must be an absolute HTTP or HTTPS URL.")
         MemoryStore._reject_secrets(clean_content)
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         with get_connection() as connection:
+            connection.execute(
+                """INSERT OR IGNORE INTO knowledge_record_versions
+                   (record_id,version,snapshot_json,created_at,change_type)
+                   VALUES(?,?,?,?,?)""",
+                (record_id, current["version"], json.dumps(current, ensure_ascii=False, default=str),
+                 now, "before_update"),
+            )
             cursor = connection.execute(
                 """UPDATE knowledge_records SET title=?,content=?,source_uri=?,source_type=?,
                    tags_json=?,version=version+1,updated_at=? WHERE id=? AND archived_at IS NULL""",
@@ -143,9 +151,16 @@ class KnowledgeStore:
         return self.get(record_id)
 
     def archive(self, record_id: str) -> dict:
-        self.get(record_id)
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        current = self.get(record_id)
+        now = datetime.now(timezone.utc).isoformat()
         with get_connection() as connection:
+            connection.execute(
+                """INSERT OR IGNORE INTO knowledge_record_versions
+                   (record_id,version,snapshot_json,created_at,change_type)
+                   VALUES(?,?,?,?,?)""",
+                (record_id, current["version"], json.dumps(current, ensure_ascii=False, default=str),
+                 now, "before_archive"),
+            )
             cursor = connection.execute(
                 "UPDATE knowledge_records SET archived_at=?,updated_at=?,version=version+1 WHERE id=? AND archived_at IS NULL",
                 (now, now, record_id),
@@ -156,12 +171,45 @@ class KnowledgeStore:
         return self.get(record_id)
 
     def delete(self, record_id: str) -> bool:
+        current = self.get(record_id)
+        now = datetime.now(timezone.utc).isoformat()
         with get_connection() as connection:
+            connection.execute(
+                """INSERT OR IGNORE INTO knowledge_record_versions
+                   (record_id,version,snapshot_json,created_at,change_type)
+                   VALUES(?,?,?,?,?)""",
+                (record_id, current["version"], json.dumps(current, ensure_ascii=False, default=str),
+                 now, "before_delete"),
+            )
             cursor = connection.execute("DELETE FROM knowledge_records WHERE id=?", (record_id,))
         if cursor.rowcount != 1:
             raise KeyError("Knowledge record not found.")
         record_audit_event("knowledge_record_deleted", actor="local_user", target=record_id, outcome="success")
         return True
+
+    def list_versions(self, record_id: str, *, limit: int = 50) -> list[dict]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Knowledge revision limit must be between 1 and 100.")
+        self.get(record_id)
+        with get_connection() as connection:
+            rows = connection.execute(
+                """SELECT version,snapshot_json,created_at,change_type
+                   FROM knowledge_record_versions WHERE record_id=?
+                   ORDER BY version DESC LIMIT ?""",
+                (record_id, limit),
+            ).fetchall()
+        result = []
+        for row in rows:
+            try:
+                snapshot = json.loads(row["snapshot_json"])
+            except (TypeError, ValueError):
+                snapshot = {"error": "Revision snapshot is malformed."}
+            result.append({
+                "record_id": record_id, "version": row["version"], "snapshot": snapshot,
+                "created_at": row["created_at"], "change_type": row["change_type"],
+            })
+        return result
+
 
     @staticmethod
     def _validate_tags(tags: list[str]) -> list[str]:
