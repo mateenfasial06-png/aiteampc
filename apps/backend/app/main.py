@@ -20,7 +20,7 @@ from .agents import get_agents, get_agent_ids
 from .config import APP_HOST, APP_PORT, DATA_DIR
 from .pc_scanner import scan_pc
 from .resource_manager import build_resource_status
-from .database import get_connection, initialize_database, record_audit_event
+from .database import get_connection, initialize_database, record_audit_event, _redact_audit_value
 from .safety import activate_emergency_stop, clear_emergency_stop, get_system_state, require_emergency_stop_inactive
 from .skill_loader import get_agent_skill, list_agent_skills, list_skill_packages_for_agent, get_skill_package_detail
 from core.skills.registry import build_skill_context, resolve_agent_skills, list_skill_packages
@@ -710,6 +710,47 @@ def resource_status() -> dict:
         except (OSError, json.JSONDecodeError):
             saved_scan = None
     return build_resource_status(saved_scan)
+
+
+@app.get("/api/v1/system/audit", tags=["system"])
+def list_system_audit(event_type: str | None = None, actor: str | None = None,
+                      outcome: str | None = None, limit: int = 100) -> list[dict]:
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="Audit limit must be between 1 and 200.")
+    if outcome is not None and outcome not in {"success", "denied", "failure"}:
+        raise HTTPException(status_code=422, detail="Invalid audit outcome.")
+    for value, label, maximum in ((event_type, "event_type", 80), (actor, "actor", 80)):
+        if value is not None and (not value.strip() or len(value) > maximum):
+            raise HTTPException(status_code=422, detail=f"Invalid {label} filter.")
+    clauses, params = [], []
+    if event_type:
+        clauses.append("event_type=?")
+        params.append(event_type)
+    if actor:
+        clauses.append("actor=?")
+        params.append(actor)
+    if outcome:
+        clauses.append("outcome=?")
+        params.append(outcome)
+    query = "SELECT * FROM audit_events"
+    if clauses:
+        query += " WHERE " + " AND ".join(clauses)
+    query += " ORDER BY created_at DESC LIMIT ?"
+    params.append(limit)
+    with get_connection() as connection:
+        rows = connection.execute(query, tuple(params)).fetchall()
+    results = []
+    for row in rows:
+        try:
+            metadata = json.loads(row["metadata_json"] or "{}")
+        except (TypeError, ValueError):
+            metadata = {"warning": "Stored audit metadata could not be decoded."}
+        results.append({
+            "id": row["id"], "event_type": row["event_type"], "actor": row["actor"],
+            "target": row["target"], "outcome": row["outcome"],
+            "metadata": _redact_audit_value(metadata), "created_at": row["created_at"],
+        })
+    return results
 
 
 @app.post("/api/v1/system/pc-scan", tags=["system"])
