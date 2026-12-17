@@ -492,6 +492,19 @@ def create_paper_portfolio(payload: PaperPortfolioCreatePayload) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.put("/api/v1/paper-trading/portfolios/{portfolio_id}/marks/{symbol}", tags=["paper-trading"])
+def set_paper_mark_price(portfolio_id: str, symbol: str, payload: PaperMarkPayload) -> dict:
+    try:
+        return execute_owner_tool("paper_trading", "set_mark_price", {
+            "portfolio_id": portfolio_id, "symbol": symbol,
+            "mark_price": payload.mark_price, "trade_currency": payload.trade_currency,
+        })
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/api/v1/paper-trading/portfolios/{portfolio_id}/positions", tags=["paper-trading"])
 def list_paper_positions(portfolio_id: str) -> list[dict]:
     try:
@@ -923,6 +936,11 @@ class PaperPortfolioCreatePayload(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     base_currency: str = Field(min_length=3, max_length=3)
     initial_cash: str = Field(min_length=1, max_length=40)
+
+
+class PaperMarkPayload(BaseModel):
+    mark_price: str = Field(min_length=1, max_length=40)
+    trade_currency: str = Field(min_length=3, max_length=3)
 
 
 class PaperTradeCreatePayload(BaseModel):
