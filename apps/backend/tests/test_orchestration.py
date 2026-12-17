@@ -57,3 +57,30 @@ def test_falcon_plan_rejects_request_over_limit(monkeypatch):
     )
     with pytest.raises(ValueError, match="1-4000"):
         orchestration.generate_plan("groq", 1, "test-model", "x" * 4001)
+
+
+def test_falcon_plan_rejects_agent_without_complete_skill_pack(monkeypatch):
+    monkeypatch.setattr(
+        orchestration, "chat_completion",
+        lambda *args, **kwargs: json.dumps({"steps": [
+            {"title": "Inspect code", "agent_id": "axel", "objective": "Review source files."}
+        ]}),
+    )
+    monkeypatch.setattr(
+        orchestration, "get_agent_skill",
+        lambda agent_id: {"skills": [], "instructions": ""},
+    )
+    with pytest.raises(ValueError, match="incomplete skill definition"):
+        orchestration.generate_plan("groq", 1, "test-model", "Review my code.")
+
+
+def test_falcon_plan_rejects_unexpected_top_level_fields(monkeypatch):
+    monkeypatch.setattr(
+        orchestration, "chat_completion",
+        lambda *args, **kwargs: json.dumps({
+            "steps": [{"title": "Inspect code", "agent_id": "axel", "objective": "Review source files."}],
+            "notes": "unvalidated extra data",
+        }),
+    )
+    with pytest.raises(ValueError, match="only a steps list"):
+        orchestration.generate_plan("groq", 1, "test-model", "Review my code.")
