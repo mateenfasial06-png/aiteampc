@@ -506,6 +506,7 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     add("scheduler", "run_confirmed", "orchestration", run_scheduled_job)
 
     # Explicit user-triggered speech operations. Stop remains available during Emergency Stop.
+    add("voice", "list_voices", "pc_operator", lambda _: voice.list_installed_voices())
     add("voice", "transcribe", "pc_operator", lambda a: voice.transcribe_audio(
         str(a["audio_base64"]), str(a.get("provider", "groq")), int(a.get("slot", 1)),
         str(a.get("model", "whisper-large-v3-turbo")), a.get("language"),
