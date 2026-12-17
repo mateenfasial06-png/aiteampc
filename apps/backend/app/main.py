@@ -153,6 +153,13 @@ def issue_core_tool_approval(payload: CoreToolRequestPayload) -> dict:
 
 @app.post("/api/v1/core/execute", tags=["tools"])
 def execute_core_tool(payload: CoreToolExecutePayload) -> dict:
+    # The sole model/tool emergency-stop action is routed through the same
+    # durable coordinator as the dashboard control; it remains callable while stopped.
+    if payload.tool_name == "system" and payload.action == "emergency_stop":
+        if payload.agent_id != "orion":
+            raise HTTPException(status_code=403, detail="Only ORION may request the system Emergency Stop tool action.")
+        result = emergency_stop()
+        return {"ok": True, "tool": "system", "action": "emergency_stop", "output": result, "error": ""}
     require_actions_unlocked("Core tool execution")
     core = getattr(app.state, "core", None)
     if core is None:
