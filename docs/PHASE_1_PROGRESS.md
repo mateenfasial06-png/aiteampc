@@ -351,3 +351,9 @@
 - Added the pinned `tzdata` runtime dependency so IANA timezone scheduling works on Windows installations that do not ship a system timezone database.
 
 - Push-to-talk audio validation now also enforces uncompressed PCM WAV, mono/stereo channels, supported sample width, 8–48 kHz sample rate and a maximum 60-second clip before any provider upload.
+
+
+## 37. Startup validation for the skill catalogue
+
+- The shared core now loads and validates the full skill package catalogue during backend startup, rather than waiting until the first chat/plan request.
+- Core status reports the loaded package count and departments, making catalogue readiness visible to the future dashboard.
