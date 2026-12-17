@@ -3,7 +3,7 @@
 **Status:** In progress  
 **Branch:** `phase-1/core-foundation`  
 **Base:** Phase 0 reconciliation  
-**Scope of this increment:** canonical agent catalogue and validated model-routing policy
+**Scope of this increment:** canonical agent catalogue, validated model-routing policy, durable Emergency Stop coordination, and agent permission-profile binding
 
 ## Implemented in this increment
 
@@ -34,13 +34,6 @@
 | `apps/backend/app/main.py` | Exposes routing policy in core status |
 
 
-### 4. Agent-to-permission-profile binding
-- The canonical agent catalogue now supplies the identity-to-permission-profile map to the core policy engine at startup.
-- Every non-emergency tool action is denied if the agent ID is unknown, the identity map is unavailable, or the requested tool's registered permission profile does not exactly match the agent's assigned profile.
-- The same check runs before an approval ticket is issued and again when the approved tool action executes.
-- Emergency Stop remains available regardless of agent identity because it only reduces capability.
-- This closes cross-specialist profile substitution at the central tool boundary. Legacy direct user routes are separately covered by the Emergency Stop backstop; their full registry migration remains pending.
-
 ### 3. Durable Emergency Stop coordination
 - The persisted SQLite `system_state.emergency_stop` value is now applied to the shared core policy at backend startup.
 - Desktop Enable no longer clears the global Emergency Stop gate.
@@ -51,6 +44,15 @@
 - Added a dashboard Reset Emergency Stop control with a confirmation prompt. The user must separately enable desktop operation afterwards.
 - Legacy direct-action routes for core execution, planning/run start, workspace edit application, terminal execution, development-app launch, desktop and browser actions now check the durable Emergency Stop state and return HTTP 423 while it is active.
 - Emergency Stop itself, cancellation, read-only status and read-only inventory remain available.
+
+- The ORION `system.emergency_stop` registry action is routed through the same durable coordinator as the dashboard control, rather than only setting the in-memory policy flag.
+
+### 4. Agent-to-permission-profile binding
+- The canonical agent catalogue supplies the identity-to-permission-profile map to the core policy engine at startup.
+- Every non-emergency tool action is denied if the agent ID is unknown, the identity map is unavailable, or the requested tool's registered permission profile does not exactly match the agent's assigned profile.
+- The same check runs before an approval ticket is issued and again when the approved tool action executes.
+- The ORION Emergency Stop tool action is the only deliberate exception and is hard-bound to agent ID `orion`; it invokes the persistent coordinator.
+- This closes cross-specialist profile substitution at the central tool boundary. Legacy direct user routes are separately covered by the Emergency Stop backstop; their full registry migration remains pending.
 
 ## Explicitly not complete yet
 
