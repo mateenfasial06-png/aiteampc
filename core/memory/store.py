@@ -1,6 +1,7 @@
 """SQLite-backed scoped memory with search, versioning, archive and scope checks."""
 from __future__ import annotations
 from uuid import uuid4
+import json
 from datetime import datetime, timezone
 import math
 
@@ -139,6 +140,34 @@ class MemoryStore:
             raise KeyError("Memory entry not found.")
         return dict(row)
 
+    def list_versions(self, memory_id: str, *, actor_agent_id: str = "user",
+                      assigned_project_ids: set[str] | None = None, limit: int = 50) -> list[dict]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Memory revision limit must be between 1 and 100.")
+        current = self.get(memory_id)
+        self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
+                             current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
+        with get_connection() as connection:
+            rows = connection.execute(
+                """SELECT version,snapshot_json,created_at,created_by,change_type
+                   FROM memory_entry_versions WHERE memory_id=?
+                   ORDER BY version DESC LIMIT ?""",
+                (memory_id, limit),
+            ).fetchall()
+        versions = []
+        for row in rows:
+            try:
+                snapshot = json.loads(row["snapshot_json"])
+            except (TypeError, ValueError):
+                snapshot = {"error": "Revision snapshot is malformed."}
+            versions.append({
+                "memory_id": memory_id, "version": row["version"], "snapshot": snapshot,
+                "created_at": row["created_at"], "created_by": row["created_by"],
+                "change_type": row["change_type"],
+            })
+        return versions
+
+
     def update(self, memory_id: str, content: str, *, actor_agent_id: str,
                category: str | None = None, confidence: float | None = None,
                sensitivity: str | None = None, expires_at: str | None = None,
@@ -159,6 +188,13 @@ class MemoryStore:
             selected_confidence, selected_sensitivity, selected_expiry
         )
         with get_connection() as connection:
+            connection.execute(
+                """INSERT OR IGNORE INTO memory_entry_versions
+                   (memory_id,version,snapshot_json,created_at,created_by,change_type)
+                   VALUES(?,?,?,?,?,?)""",
+                (memory_id, current["version"], json.dumps(current, ensure_ascii=False, default=str),
+                 datetime.now(timezone.utc).isoformat(), actor_agent_id, "before_update"),
+            )
             cursor = connection.execute(
                 """UPDATE memory_entries SET content=?, category=?, confidence=?, sensitivity=?,
                    expires_at=?, version=version+1, updated_at=datetime('now')
@@ -180,6 +216,13 @@ class MemoryStore:
             raise RuntimeError("Memory entry is already archived.")
         with get_connection() as connection:
             connection.execute(
+                """INSERT OR IGNORE INTO memory_entry_versions
+                   (memory_id,version,snapshot_json,created_at,created_by,change_type)
+                   VALUES(?,?,?,?,?,?)""",
+                (memory_id, current["version"], json.dumps(current, ensure_ascii=False, default=str),
+                 datetime.now(timezone.utc).isoformat(), actor_agent_id, "before_archive"),
+            )
+            connection.execute(
                 "UPDATE memory_entries SET archived_at=datetime('now'), version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NULL",
                 (memory_id,),
             )
@@ -195,6 +238,13 @@ class MemoryStore:
             raise RuntimeError("Memory entry is not archived.")
         with get_connection() as connection:
             connection.execute(
+                """INSERT OR IGNORE INTO memory_entry_versions
+                   (memory_id,version,snapshot_json,created_at,created_by,change_type)
+                   VALUES(?,?,?,?,?,?)""",
+                (memory_id, current["version"], json.dumps(current, ensure_ascii=False, default=str),
+                 datetime.now(timezone.utc).isoformat(), actor_agent_id, "before_restore"),
+            )
+            connection.execute(
                 "UPDATE memory_entries SET archived_at=NULL, version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NOT NULL",
                 (memory_id,),
             )
@@ -207,6 +257,13 @@ class MemoryStore:
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
                              current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
         with get_connection() as connection:
+            connection.execute(
+                """INSERT OR IGNORE INTO memory_entry_versions
+                   (memory_id,version,snapshot_json,created_at,created_by,change_type)
+                   VALUES(?,?,?,?,?,?)""",
+                (memory_id, current["version"], json.dumps(current, ensure_ascii=False, default=str),
+                 datetime.now(timezone.utc).isoformat(), actor_agent_id, "before_delete"),
+            )
             connection.execute("DELETE FROM memory_entries WHERE id=?", (memory_id,))
         record_audit_event("memory_deleted", actor=actor_agent_id, target=memory_id, outcome="success")
         return True
