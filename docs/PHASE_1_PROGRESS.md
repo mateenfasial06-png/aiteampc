@@ -499,3 +499,9 @@
 - This avoids the previous impossible condition where one JSON object was incorrectly checked against multiple schemas whose skill identity fields differ.
 
 - Follow-up: owner revision-history endpoints can inspect preserved snapshots even after a memory or knowledge record is deleted; agent identities cannot use the deleted-memory history path.
+
+
+## 54. Final-step approval handoff review correction
+
+- Corrected FALCON resume behavior when the final specialist step generated an owner-approved tool request. After the owner resolves the request, resume now starts the worker at the end of the step list so the normal MAXIMUS final-review stage runs.
+- The run is no longer marked completed directly from the resume API before final review. This keeps the same review and audit path for both ordinary runs and runs that pause on the last step.
