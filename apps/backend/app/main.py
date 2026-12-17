@@ -1726,7 +1726,9 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
 def browser_click_target(payload: BrowserVisionTargetClickPayload) -> dict:
     require_actions_unlocked("Browser visual target click")
     try:
-        result = browser_operator.click_vision_target(payload.vision_token, payload.target_index)
+        result = execute_owner_tool("browser", "click_visual_target", {
+            "vision_token": payload.vision_token, "target_index": payload.target_index
+        })
         record_audit_event("browser_visual_target_clicked", actor="local_user",
                            target=result.get("target", "visual_target"), outcome="success",
                            metadata={"x": result.get("x"), "y": result.get("y")})
