@@ -32,6 +32,7 @@ from core.knowledge.store import KnowledgeStore
 from core.projects.store import ProjectStore
 from core.models.routing import task_type_for_agent
 from core.trading.paper import PaperTradingStore
+from core.orchestration.intent import classify_intent
 
 async def _scheduler_loop(core: CoreApplication) -> None:
     """Poll due jobs; the scheduler only requests confirmation and never runs plans."""
@@ -1844,6 +1845,10 @@ class ProviderTestPayload(BaseModel):
     model: str = Field(min_length=2, max_length=100)
     slot: int = Field(default=1, ge=1, le=4)
 
+class MaximusIntentPayload(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+
+
 class ChatPayload(BaseModel):
     provider: str
     slot: int = Field(default=1, ge=1, le=4)
@@ -1932,6 +1937,15 @@ def delete_conversation(conversation_id: str) -> dict:
         return execute_owner_tool("conversations", "delete", {"conversation_id": conversation_id})
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/maximus/intent", tags=["orchestration"])
+def classify_maximus_intent(payload: MaximusIntentPayload) -> dict:
+    """Return a routing suggestion only; no plan, tool or external action is started."""
+    try:
+        return classify_intent(payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/v1/chat", tags=["chat"])
