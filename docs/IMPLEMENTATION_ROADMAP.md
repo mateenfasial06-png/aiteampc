@@ -185,3 +185,11 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 
 - Run start now validates the persisted sequential dependency chain (contiguous step indexes, exact previous-step dependency, and queued/blocked initial states) before launching any worker. Corrupt or altered run state is rejected instead of partially executing.
 - Added dependency-chain integrity regression tests; tests remain unexecuted pending final verification.
+
+
+### Phase 2 — bounded provider retry policy
+
+- FALCON now retries only transient transport failures and explicitly retryable HTTP responses (408, 409, 425, 429 and 5xx).
+- Authentication/configuration errors, malformed responses and other non-transient failures stop the current specialist step without wasting remaining retry calls.
+- Retry delays use a short capped exponential backoff, remain inside the overall run time budget, and can be interrupted immediately by the cancellation event.
+- Added focused tests for transient and non-transient error classification. Tests remain unexecuted until the final verification phase.
