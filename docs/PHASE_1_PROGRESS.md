@@ -357,3 +357,5 @@
 
 - The shared core now loads and validates the full skill package catalogue during backend startup, rather than waiting until the first chat/plan request.
 - Core status reports the loaded package count and departments, making catalogue readiness visible to the future dashboard.
+
+- Skill registry startup validation now checks required text metadata, non-empty workflow/quality/deliverable/permission/reference lists, object input/output schemas, valid scopes and risk classes, and forbids executable packages. Optional prerequisites/tool/source lists may be empty.
