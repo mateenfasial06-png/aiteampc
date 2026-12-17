@@ -299,14 +299,24 @@ def resume_run(run_id: str) -> dict:
     return _snapshot(run_id)
 
 
+def _safe_json_value(raw: str | None, *, max_chars: int = 12000) -> object:
+    if not raw:
+        return {}
+    try:
+        return json.loads(str(raw)[:max_chars])
+    except (TypeError, ValueError):
+        return {"error": "Stored structured evidence is malformed."}
+
+
 def _review_completed_run(run_id: str, run: dict, steps: list[dict]) -> tuple[str, dict]:
     """Ask MAXIMUS for a bounded final review; never grant it tool execution."""
     completed = [
         {"step": int(step["step_index"]) + 1, "agent": step["agent_id"],
          "title": step["title"], "objective": step["objective"],
          "result": str(step["result"])[:MAX_RESULT_CHARS],
+         "structured_result": _safe_json_value(step["result_json"]),
          "output_validation_status": step["output_validation_status"],
-         "output_validation_errors": json.loads(step["output_validation_errors_json"] or "[]")}
+         "output_validation_errors": _safe_json_value(step["output_validation_errors_json"], max_chars=4000)}
         for step in steps if step["status"] == "completed"
     ]
     if not completed or len(completed) != len(steps):
