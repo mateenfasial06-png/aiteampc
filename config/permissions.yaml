@@ -162,3 +162,5 @@ owner_actions:
   browser_workflow:
     - save
     - record_event
+  system:
+    - run_pc_scan
