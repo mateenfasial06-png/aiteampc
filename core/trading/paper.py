@@ -169,6 +169,38 @@ class PaperTradingStore:
             ).fetchall()
         return [{**dict(row), "simulation_only": True} for row in rows]
 
+    def set_mark_price(self, *, portfolio_id: str, symbol: str, mark_price,
+                       trade_currency: str) -> dict:
+        clean_symbol = symbol.strip().upper()
+        currency = trade_currency.strip().upper()
+        mark = _decimal(mark_price, "Mark price")
+        portfolio = self.get_portfolio(portfolio_id)
+        if not _SYMBOL.fullmatch(clean_symbol):
+            raise ValueError("Symbol contains unsupported characters.")
+        if currency != portfolio["base_currency"]:
+            raise ValueError("Mark currency must match the portfolio base currency.")
+        trades = self.list_trades(portfolio_id, limit=500)
+        held = _ZERO
+        for item in reversed(trades):
+            if item["symbol"] == clean_symbol:
+                held += Decimal(item["quantity"]) if item["side"] == "buy" else -Decimal(item["quantity"])
+        if held <= 0:
+            raise ValueError("A mark price can only be set for an open long position.")
+        now = datetime.now(timezone.utc).isoformat()
+        with get_connection() as connection:
+            connection.execute(
+                """INSERT INTO paper_marks(portfolio_id,symbol,mark_price,trade_currency,updated_at)
+                   VALUES(?,?,?,?,?) ON CONFLICT(portfolio_id,symbol) DO UPDATE SET
+                   mark_price=excluded.mark_price,trade_currency=excluded.trade_currency,
+                   updated_at=excluded.updated_at""",
+                (portfolio_id, clean_symbol, _money(mark), currency, now),
+            )
+        record_audit_event("paper_mark_price_updated", actor="local_user", target=portfolio_id,
+                           outcome="success", metadata={"symbol": clean_symbol, "currency": currency})
+        return {"portfolio_id": portfolio_id, "symbol": clean_symbol, "mark_price": _money(mark),
+                "currency": currency, "updated_at": now, "simulation_only": True,
+                "price_source": "manual_user_entry"}
+
     def positions(self, portfolio_id: str) -> list[dict]:
         portfolio = self.get_portfolio(portfolio_id)
         with get_connection() as connection:
@@ -177,6 +209,11 @@ class PaperTradingStore:
                    FROM paper_trades WHERE portfolio_id=? ORDER BY created_at,id""",
                 (portfolio_id,),
             ).fetchall()
+        with get_connection() as connection:
+            mark_rows = connection.execute(
+                "SELECT symbol,mark_price FROM paper_marks WHERE portfolio_id=?", (portfolio_id,)
+            ).fetchall()
+        marks = {row["symbol"]: Decimal(row["mark_price"]) for row in mark_rows}
         ledger: dict[str, dict[str, Decimal]] = {}
         for row in rows:
             item = ledger.setdefault(row["symbol"], {"quantity": _ZERO, "cost_basis": _ZERO, "realized_pnl": _ZERO})
@@ -196,13 +233,19 @@ class PaperTradingStore:
         results = []
         for symbol, item in sorted(ledger.items()):
             qty = item["quantity"]
+            mark = marks.get(symbol)
+            market_value = qty * mark if mark is not None else None
+            unrealized = market_value - item["cost_basis"] if market_value is not None else None
             results.append({
                 "symbol": symbol, "quantity": _money(qty),
                 "average_cost": _money(item["cost_basis"] / qty if qty else _ZERO),
                 "cost_basis": _money(item["cost_basis"]),
                 "realized_pnl": _money(item["realized_pnl"]),
                 "currency": portfolio["base_currency"],
-                "market_value": None, "unrealized_pnl": None, "simulation_only": True,
-                "note": "Enter a current mark price separately; live market data is not connected.",
+                "mark_price": _money(mark) if mark is not None else None,
+                "market_value": _money(market_value) if market_value is not None else None,
+                "unrealized_pnl": _money(unrealized) if unrealized is not None else None,
+                "simulation_only": True,
+                "note": "Mark prices are manually entered by the owner; no live market data is connected.",
             })
         return results
