@@ -8,10 +8,10 @@ from typing import Any
 
 try:
     # Normal launcher/CI path: backend is imported as the `app` package.
-    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace
+    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers
 except ModuleNotFoundError:
     # Fallback for tools importing the repository as a namespace package.
-    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace
+    from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers
 
 from core.tools.registry import ToolRegistry
 from core.tools import process_manager
@@ -81,6 +81,11 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
     add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
     add("terminal", "cancel_command", "developer", lambda _: (terminal_runner.cancel_all() or {"cancelled": True}))
+
+    # Provider secrets are written only to OS credential storage; never return or log the value.
+    add("providers", "save_api_key", "system_security",
+        lambda a: (providers.save_provider_key(str(a["provider"]), int(a["slot"]), str(a["api_key"]))
+                   or {"saved": True, "slot": int(a["slot"])}))
 
     # Read-only hardware and resource inventory.
     add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
