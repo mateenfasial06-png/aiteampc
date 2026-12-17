@@ -171,3 +171,5 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Every proposed assignment is checked against both the canonical agent registry and the built-in skill pack; missing or empty capability definitions are rejected before the plan can be saved.
 - Plan payloads now reject unexpected top-level fields as well as unexpected step fields.
 - Added focused regression tests for incomplete specialist skill packs and unexpected plan fields. These tests have been added but deliberately not executed before the final verification phase.
+
+- FALCON's maximum attempts per specialist step, total provider-call budget and concurrent-run limit are now derived from the validated shared router configuration rather than duplicated constants. With the current configuration this remains two attempts per step, 17 total calls including final review, and one active run.
