@@ -3,8 +3,11 @@ from __future__ import annotations
 import os
 import psutil
 
+from core.tools.execution_budget import check_tool_deadline
+
 
 def _managed_processes() -> list[psutil.Process]:
+    check_tool_deadline()
     root = psutil.Process(os.getpid())
     try:
         return [root, *root.children(recursive=True)]
@@ -15,6 +18,7 @@ def _managed_processes() -> list[psutil.Process]:
 def list_ai_army_processes() -> dict:
     items = []
     for process in _managed_processes():
+        check_tool_deadline()
         try:
             items.append({
                 "pid": process.pid,
@@ -28,6 +32,7 @@ def list_ai_army_processes() -> dict:
 
 
 def inspect_process(pid: int) -> dict:
+    check_tool_deadline()
     process = next((item for item in _managed_processes() if item.pid == int(pid)), None)
     if process is None:
         raise ValueError("Only AI Army-owned processes may be inspected by this adapter.")
