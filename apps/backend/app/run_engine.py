@@ -50,6 +50,24 @@ def _parse_completion_review(raw: str) -> dict:
             "gaps": [gap.strip() for gap in review["gaps"]]}
 
 
+def validate_dependency_chain(steps: list[dict]) -> None:
+    """Reject malformed persisted step order/dependencies before a run starts."""
+    if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_PLAN_STEPS:
+        raise RuntimeError("The run has an invalid number of steps.")
+    previous_id = None
+    for index, step in enumerate(steps):
+        if step.get("step_index") != index:
+            raise RuntimeError("The run step order is inconsistent.")
+        if step.get("depends_on_step_id") != previous_id:
+            raise RuntimeError("The run dependency chain is inconsistent.")
+        expected_status = "queued" if index == 0 else "blocked"
+        if step.get("status") != expected_status:
+            raise RuntimeError("The run contains an invalid initial step state.")
+        previous_id = step.get("id")
+        if not previous_id:
+            raise RuntimeError("A run step is missing its identifier.")
+
+
 def summarize_progress(steps: list[dict]) -> dict:
     """Return a stable progress summary for dashboard polling and run snapshots."""
     total = len(steps)
@@ -143,12 +161,10 @@ def start_run(run_id: str) -> dict:
             plan = connection.execute("SELECT status FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
             if not plan or plan["status"] != "approved":
                 raise RuntimeError("The source plan must remain approved.")
-            first = connection.execute(
-                "SELECT id FROM run_steps WHERE run_id=? AND step_index=0 AND status='queued'",
-                (run_id,),
-            ).fetchone()
-            if not first:
-                raise RuntimeError("The run has no executable first step.")
+            step_rows = connection.execute(
+                "SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)
+            ).fetchall()
+            validate_dependency_chain([dict(step) for step in step_rows])
             connection.execute(
                 "UPDATE task_runs SET status='running', started_at=?, updated_at=? WHERE id=? AND status='queued'",
                 (now, now, run_id),
