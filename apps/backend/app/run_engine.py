@@ -366,8 +366,12 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                 raise RuntimeError("Stored specialist skill assignments failed validation.") from exc
             project_id = str(step["project_id"] or "")
             assigned_project_ids = ProjectStore().assigned_project_ids(step["agent_id"])
-            if project_id and project_id not in assigned_project_ids:
-                raise RuntimeError("Specialist is no longer assigned to the selected project.")
+            if project_id:
+                project_context = ProjectStore().get(project_id)
+                if not project_context["workspace_available"]:
+                    raise RuntimeError("Selected project workspace is no longer active.")
+                if project_id not in assigned_project_ids:
+                    raise RuntimeError("Specialist is no longer assigned to the selected project.")
             memory_rows = MemoryStore().list_for_agent(
                 step["agent_id"], assigned_project_ids=({project_id} if project_id else set()), limit=20
             )
