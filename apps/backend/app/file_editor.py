@@ -10,6 +10,7 @@ from uuid import uuid4
 from .config import DATA_DIR
 from .database import get_connection
 from .workspace import _validated_target
+from core.tools.execution_budget import check_tool_deadline
 
 MAX_EDIT_BYTES = 200_000
 BACKUP_DIR = DATA_DIR / "workspace_backups"
@@ -34,6 +35,7 @@ def _public(row) -> dict:
 
 
 def propose_edit(relative_path: str, new_content: str) -> dict:
+    check_tool_deadline()
     if len(new_content.encode("utf-8")) > MAX_EDIT_BYTES:
         raise ValueError("Edited file exceeds the 200 KB limit.")
     _, target = _validated_target(relative_path)
@@ -41,6 +43,7 @@ def propose_edit(relative_path: str, new_content: str) -> dict:
         raise ValueError("Only existing regular files can be edited.")
     try:
         old_content = target.read_text(encoding="utf-8")
+        check_tool_deadline()
     except UnicodeDecodeError as exc:
         raise ValueError("Only UTF-8 text files can be edited.") from exc
     if old_content == new_content:
@@ -95,6 +98,7 @@ def decide_change(change_id: str, decision: str) -> dict:
 
 
 def apply_change(change_id: str) -> dict:
+    check_tool_deadline()
     with get_connection() as connection:
         row = connection.execute("SELECT * FROM workspace_changes WHERE id=?", (change_id,)).fetchone()
     if row is None:
@@ -103,6 +107,7 @@ def apply_change(change_id: str) -> dict:
         raise RuntimeError("This exact change must be approved before it can be applied.")
     _, target = _validated_target(row["relative_path"])
     current = target.read_text(encoding="utf-8")
+    check_tool_deadline()
     if _hash(current) != row["old_hash"]:
         with get_connection() as connection:
             connection.execute("UPDATE workspace_changes SET status='stale' WHERE id=? AND status='approved'", (change_id,))
@@ -120,6 +125,7 @@ def apply_change(change_id: str) -> dict:
             stream.write(row["new_content"])
             stream.flush()
             os.fsync(stream.fileno())
+        check_tool_deadline()
         if target.is_symlink() or _hash(target.read_text(encoding="utf-8")) != row["old_hash"]:
             raise RuntimeError("File changed during apply. No replacement was made.")
         os.replace(temporary, target)
@@ -134,6 +140,7 @@ def apply_change(change_id: str) -> dict:
 
 
 def propose_restore(change_id: str) -> dict:
+    check_tool_deadline()
     with get_connection() as connection:
         row = connection.execute("SELECT * FROM workspace_changes WHERE id=?", (change_id,)).fetchone()
     if row is None or row["status"] != "applied" or not row["backup_id"]:
@@ -141,4 +148,6 @@ def propose_restore(change_id: str) -> dict:
     backup = BACKUP_DIR / row["backup_id"]
     if not backup.is_file() or backup.is_symlink():
         raise RuntimeError("The backup is unavailable.")
-    return propose_edit(row["relative_path"], backup.read_text(encoding="utf-8"))
+    restored_content = backup.read_text(encoding="utf-8")
+    check_tool_deadline()
+    return propose_edit(row["relative_path"], restored_content)
