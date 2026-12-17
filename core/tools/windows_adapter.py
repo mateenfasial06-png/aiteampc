@@ -305,6 +305,145 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
 
     add("system", "run_pc_scan", "system_security", run_pc_inventory_scan)
 
+    # Durable scheduler. Due jobs only enter an explicit-confirmation state.
+    from core.scheduler.engine import validate_schedule_input, is_due, next_occurrence
+
+    def create_scheduled_job(args: dict[str, Any]) -> dict:
+        local_time, zone_name, task_text = validate_schedule_input(
+            str(args["task_text"]), str(args["run_at"]), str(args["timezone_name"]),
+            str(args.get("recurrence", "once")),
+        )
+        provider = str(args["provider"])
+        if provider not in {"groq", "gemini"}:
+            raise ValueError("Unsupported provider.")
+        slot = int(args["provider_slot"])
+        if not 1 <= slot <= 4:
+            raise ValueError("Provider slot must be between 1 and 4.")
+        model = str(args["model"]).strip()
+        if not model or len(model) > 100:
+            raise ValueError("A valid model name is required.")
+        lowered = task_text.casefold()
+        if any(marker in lowered for marker in ("api_key", "password:", "password=", "secret:", "token:", "otp:")):
+            raise ValueError("Do not place credentials or one-time codes in scheduled tasks.")
+        schedule_id = str(uuid4())
+        now = datetime.now(timezone.utc).isoformat()
+        with database.get_connection() as connection:
+            connection.execute(
+                """INSERT INTO scheduled_jobs
+                   (id, task_text, run_at, timezone_name, recurrence, status, provider,
+                    provider_slot, model, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)""",
+                (schedule_id, task_text, local_time.isoformat(), zone_name,
+                 str(args.get("recurrence", "once")), provider, slot, model, now, now),
+            )
+            row = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
+        database.record_audit_event("schedule_created", actor="local_user", target=schedule_id,
+                                    metadata={"recurrence": row["recurrence"], "timezone": zone_name})
+        return dict(row)
+
+    def decide_scheduled_job(args: dict[str, Any]) -> dict:
+        decision = str(args["decision"])
+        if decision not in {"approved", "rejected"}:
+            raise ValueError("Decision must be approved or rejected.")
+        status_value = "approved" if decision == "approved" else "cancelled"
+        now = datetime.now(timezone.utc).isoformat()
+        with database.get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE scheduled_jobs SET status=?, updated_at=? WHERE id=? AND status='pending'",
+                (status_value, now, str(args["schedule_id"])),
+            )
+            if cursor.rowcount == 0:
+                exists = connection.execute("SELECT 1 FROM scheduled_jobs WHERE id=?", (str(args["schedule_id"]),)).fetchone()
+                if not exists:
+                    raise LookupError("Schedule not found.")
+                raise RuntimeError("Schedule is no longer awaiting a decision.")
+            row = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (str(args["schedule_id"]),)).fetchone()
+        database.record_audit_event("schedule_decided", actor="local_user", target=str(args["schedule_id"]),
+                                    metadata={"decision": decision})
+        return dict(row)
+
+    def update_schedule_state(args: dict[str, Any], action: str) -> dict:
+        transitions = {
+            "pause": ("approved", "paused"),
+            "resume": ("paused", "approved"),
+            "cancel": (("pending", "approved", "paused", "awaiting_confirmation"), "cancelled"),
+        }
+        expected, target = transitions[action]
+        expected_values = expected if isinstance(expected, tuple) else (expected,)
+        placeholders = ",".join("?" for _ in expected_values)
+        now = datetime.now(timezone.utc).isoformat()
+        with database.get_connection() as connection:
+            cursor = connection.execute(
+                f"UPDATE scheduled_jobs SET status=?, updated_at=? WHERE id=? AND status IN ({placeholders})",
+                (target, now, str(args["schedule_id"]), *expected_values),
+            )
+            if cursor.rowcount == 0:
+                exists = connection.execute("SELECT 1 FROM scheduled_jobs WHERE id=?", (str(args["schedule_id"]),)).fetchone()
+                if not exists:
+                    raise LookupError("Schedule not found.")
+                raise RuntimeError("Schedule cannot make that state transition.")
+            row = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (str(args["schedule_id"]),)).fetchone()
+        database.record_audit_event("schedule_state_changed", actor="local_user", target=str(args["schedule_id"]),
+                                    metadata={"action": action, "status": target})
+        return dict(row)
+
+    def process_due_schedules(_: dict[str, Any]) -> dict:
+        now = datetime.now(timezone.utc)
+        now_text = now.isoformat()
+        due_ids = []
+        with database.get_connection() as connection:
+            rows = connection.execute(
+                "SELECT id, run_at FROM scheduled_jobs WHERE status='approved' ORDER BY run_at LIMIT 100"
+            ).fetchall()
+            for row in rows:
+                if is_due(row["run_at"], now):
+                    cursor = connection.execute(
+                        "UPDATE scheduled_jobs SET status='awaiting_confirmation', last_triggered_at=?, updated_at=? WHERE id=? AND status='approved'",
+                        (now_text, now_text, row["id"]),
+                    )
+                    if cursor.rowcount:
+                        due_ids.append(row["id"])
+        for schedule_id in due_ids:
+            database.record_audit_event("schedule_due_confirmation_required", actor="scheduler",
+                                        target=schedule_id, metadata={"automatic_execution": False})
+        return {"due_count": len(due_ids), "schedule_ids": due_ids}
+
+    def run_scheduled_job(args: dict[str, Any]) -> dict:
+        schedule_id = str(args["schedule_id"])
+        with database.get_connection() as connection:
+            row = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
+        if not row:
+            raise LookupError("Schedule not found.")
+        if row["status"] != "awaiting_confirmation":
+            raise RuntimeError("This schedule is not awaiting confirmation.")
+        plan = create_agent_plan({
+            "request": row["task_text"], "provider": row["provider"],
+            "slot": row["provider_slot"], "model": row["model"],
+        })
+        now = datetime.now(timezone.utc).isoformat()
+        next_time = next_occurrence(row["run_at"], row["recurrence"])
+        next_status = "approved" if next_time else "plan_created"
+        with database.get_connection() as connection:
+            cursor = connection.execute(
+                """UPDATE scheduled_jobs SET status=?, plan_id=?, run_at=COALESCE(?, run_at),
+                   updated_at=? WHERE id=? AND status='awaiting_confirmation'""",
+                (next_status, plan["id"], next_time, now, schedule_id),
+            )
+            if cursor.rowcount != 1:
+                raise RuntimeError("Schedule state changed before confirmation was committed.")
+            saved = connection.execute("SELECT * FROM scheduled_jobs WHERE id=?", (schedule_id,)).fetchone()
+        database.record_audit_event("scheduled_plan_created", actor="local_user", target=schedule_id,
+                                    metadata={"plan_id": plan["id"], "recurrence": row["recurrence"]})
+        return {"schedule": dict(saved), "plan": plan}
+
+    add("scheduler", "create", "orchestration", create_scheduled_job)
+    add("scheduler", "decide", "orchestration", decide_scheduled_job)
+    add("scheduler", "pause", "orchestration", lambda a: update_schedule_state(a, "pause"))
+    add("scheduler", "resume", "orchestration", lambda a: update_schedule_state(a, "resume"))
+    add("scheduler", "cancel", "orchestration", lambda a: update_schedule_state(a, "cancel"))
+    add("scheduler", "process_due", "system_security", process_due_schedules)
+    add("scheduler", "run_confirmed", "orchestration", run_scheduled_job)
+
     # Read-only hardware and resource inventory.
     add("system", "read_hardware_inventory", "system_security", lambda _: pc_scanner.scan_pc())
     add("system", "read_resource_usage", "system_security", lambda _: resource_manager.build_resource_status())
