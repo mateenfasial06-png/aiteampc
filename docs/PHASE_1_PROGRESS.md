@@ -72,6 +72,9 @@
 - Dashboard now displays specialist requests, exact arguments, decision controls, a separate Execute button and saved results.
 - The FALCON worker now recognizes the final `AI_ARMY_TOOL_REQUESTS_JSON:` block, accepts at most five object proposals, and submits each through the same canonical identity/profile/registered-action validation helper used by the API. Invalid or unregistered proposals are rejected and recorded in the step result; valid requests appear in the dashboard queue. The model cannot execute them or mark them approved.
 - Added migration 12: each originating run step stores structured `tool_results_json`, and each agent request records its source step. After owner-approved execution, the actual success/failure result is written back to that exact specialist step. A downstream dependent specialist receives those results in its untrusted reference context only if it has not started yet. FALCON does not currently pause a run while waiting for owner approval; results approved after the run has moved past that dependency are persisted on the originating step but do not automatically re-invoke a specialist.
+- Added migration 13 and a durable `run_handoffs` record. When a specialist creates one or more valid tool requests, FALCON completes that specialist step and pauses before starting the next step. The run remains persisted as `running`, while its handoff is `waiting` or `ready`; this avoids rebuilding the constrained `task_runs` status column. A process restart leaves waiting/ready handoffs intact and recovery does not mark those runs failed.
+- A handoff becomes `ready` only after every originating request is rejected or has completed/failed execution. An approved-but-not-yet-executed request remains unresolved. The dashboard displays the handoff state and offers an explicit **Resume FALCON run** action only when ready. The authenticated resume endpoint continues from the next queued step and passes the source specialist's saved tool results into its dependent step. It never reruns the specialist that proposed the tools.
+- Rejected, successful and failed tool outcomes all remain in the source step's structured result handback. Resuming is always a separate owner action; resolving the last approval never auto-starts the next specialist. Cancelling remains available while a run is paused.
 
 ## Explicitly not complete yet
 
@@ -79,7 +82,7 @@
 - No automatic fallback, retries, model download or local model execution.
 - Central tool-registry migration across all action-capable API routes is not complete. The durable stop guard is a safety backstop, not a replacement for per-agent policy/approval enforcement.
 - Emergency Stop persistence and cross-runtime reset coordination have been implemented in this increment; a full central policy/approval migration for every legacy route remains incomplete.
-- FALCON model-output-to-approval-queue handoff and durable source-step result handback are implemented. Remaining work includes safe pause/resume and continuation when owner approval arrives after a dependent step has already started or the run has completed, complete registry coverage for legacy routes, consolidated tests, and actual Windows PC verification.
+- FALCON model-output-to-approval-queue handoff and durable source-step result handback are implemented. Remaining work includes complete registry coverage for legacy routes, consolidated tests, and actual Windows PC verification. The new pause/resume lifecycle only applies to requests submitted by a FALCON run step; standalone API-created agent requests do not pause a run.
 - No tests were run, in accordance with the user's instruction to defer the consolidated test phase. This is not a claim that the changes pass tests.
 
 ## Next Phase 1 work
