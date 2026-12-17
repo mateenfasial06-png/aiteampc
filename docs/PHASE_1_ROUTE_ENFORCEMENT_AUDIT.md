@@ -210,3 +210,12 @@ The later Phase 1 implementation supersedes earlier pending statements in the in
 - Scheduler create/decision/pause/resume/cancel/process-due/run-confirmed actions are owner-allowlisted and dispatched through the central owner registry. Due processing only requests confirmation; it does not auto-run a plan.
 - Voice transcription, local speech output and stop are also owner-allowlisted. Voice stop is a narrowly enumerated Emergency Stop-safe action; transcription is an explicit user request that sends the selected WAV audio to Groq Whisper, and local speech output uses Windows SAPI.
 - These routes require the local session middleware. Runtime route registration, microphone/device behavior, speech behavior and Windows verification are deferred to consolidated final testing.
+
+
+## Current route status after subsequent migrations
+
+- Core agent tool approval/execution endpoints use the central policy and ToolRegistry. Durable agent-originated requests remain owner-approved, separately executed and handoff-aware.
+- Desktop, visible-browser, workspace/file-change, terminal/IDE, provider-key, task, FALCON plan/run, scoped-memory, browser-workflow, PC-scan, scheduler, voice, knowledge, project, skill activation, paper-trading and conversation deletion mutations now dispatch through registered owner actions with explicit allowlists.
+- Emergency Stop activation/reset remain direct calls to the durable safety coordinator by design. Cancellation and voice-stop are narrowly enumerated Emergency Stop-safe actions. Read-only inventory/status/list/detail routes remain direct read-only operations.
+- The older `/api/v1/approvals` and `/api/v1/memories` endpoints are deprecated compatibility surfaces; the durable agent-tool-request and scoped-memory APIs are the current flows. Legacy approval records are inert and do not execute tools.
+- Source inspection and incremental code review only. Per the user's instruction, consolidated Python/YAML/API/SQLite/Windows tests are deferred until all implementation work is complete.
