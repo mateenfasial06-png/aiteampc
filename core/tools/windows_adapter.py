@@ -10,7 +10,7 @@ from typing import Any
 
 try:
     # Normal launcher/CI path: backend is imported as the `app` package.
-    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database
+    from app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database, run_engine
 except ModuleNotFoundError:
     # Fallback for tools importing the repository as a namespace package.
     from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database
@@ -83,6 +83,11 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
     add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
     add("terminal", "cancel_command", "developer", lambda _: (terminal_runner.cancel_all() or {"cancelled": True}))
+
+    # FALCON run controls are explicit owner actions; cancellation remains fail-safe.
+    add("orchestration", "start_run", "orchestration", lambda a: run_engine.start_run(str(a["run_id"])))
+    add("orchestration", "resume_run", "orchestration", lambda a: run_engine.resume_run(str(a["run_id"])))
+    add("orchestration", "cancel_run", "orchestration", lambda a: run_engine.cancel_run(str(a["run_id"])))
 
     # Task records are owner-managed control-plane data, not specialist self-authorization.
     def create_task_record(args: dict[str, Any]) -> dict:
