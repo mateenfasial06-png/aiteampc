@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 def _utc_now() -> str:
@@ -252,6 +252,9 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_entries_scope_owner ON memory_entries(scope, owner_agent_id, project_id, updated_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (10, _utc_now()))
+        if 11 not in applied:
+            connection.execute("ALTER TABLE task_runs ADD COLUMN review_json TEXT NOT NULL DEFAULT '{}'")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (11, _utc_now()))
         connection.commit()
 
 
