@@ -40,6 +40,19 @@ class MemoryStore:
             raise ValueError("Project memory requires a project ID.")
         if len(source_ref) > 1000 or len(source_type) > 80:
             raise ValueError("Memory metadata exceeds its size limit.")
+        with get_connection() as connection:
+            duplicate = connection.execute(
+                """SELECT id FROM memory_entries
+                   WHERE scope=? AND owner_agent_id=? AND project_id=?
+                   AND lower(trim(content))=lower(trim(?)) AND archived_at IS NULL
+                   LIMIT 1""",
+                (selected.value, owner_agent_id, project_id, value),
+            ).fetchone()
+            if duplicate:
+                record_audit_event("memory_duplicate_skipped", actor=actor_agent_id,
+                                   target=duplicate["id"], outcome="success",
+                                   metadata={"scope": selected.value, "category": category})
+                return self.get(duplicate["id"])
         memory_id = str(uuid4())
         with get_connection() as connection:
             connection.execute(
