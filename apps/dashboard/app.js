@@ -799,7 +799,8 @@ $("#workspaceChanges")?.addEventListener("click",async event=>{
   if(decision) await apiRequest("/workspace/changes/"+encodeURIComponent(decision.dataset.changeId)+"/decision",{method:"POST",body:JSON.stringify({decision:decision.dataset.changeDecision})});
   else if(apply){
    if(!confirm("Apply this exact approved diff? A backup will be created first."))return;
-   await apiRequest("/workspace/changes/"+encodeURIComponent(apply.dataset.changeApply)+"/apply",{method:"POST"});
+   const applied=await executeApprovedCoreTool("filesystem","apply_approved_edit",{change_id:apply.dataset.changeApply},"axel");
+   if(!applied.ok)throw new Error(applied.error||"File apply denied.");
    await loadWorkspaceFiles();
   }else if(restore) await apiRequest("/workspace/changes/"+encodeURIComponent(restore.dataset.changeRestore)+"/propose-restore",{method:"POST"});
   else return;
@@ -840,7 +841,9 @@ $("#terminalCommands")?.addEventListener("click",async event=>{
    if(!confirm("Run this exact approved command inside the selected project folder?"))return;
    run.disabled=true;
    $("#terminalCommandFeedback").textContent="Command running… Emergency Stop can cancel it.";
-   const result=await apiRequest("/terminal/commands/"+encodeURIComponent(run.dataset.terminalRun)+"/run",{method:"POST"});
+   const response=await executeApprovedCoreTool("terminal","run_approved_command",{command_id:run.dataset.terminalRun},"axel");
+   if(!response.ok)throw new Error(response.error||"Command execution denied.");
+   const result=response.output||{};
    $("#terminalCommandFeedback").textContent="Status: "+result.status+" • Exit code: "+result.exit_code+"\n"+result.output;
   }else return;
   await loadTerminalCommands();
