@@ -1014,7 +1014,7 @@ def tool_catalogue() -> list[dict]:
 
 def _submit_agent_tool_request(
     agent_id: str, tool_name: str, action: str, summary: str,
-    arguments: dict, task_id: str | None = None,
+    arguments: dict, task_id: str | None = None, source_step_id: str | None = None,
 ) -> dict:
     core = getattr(app.state, "core", None)
     if core is None:
@@ -1044,14 +1044,14 @@ def _submit_agent_tool_request(
             """INSERT INTO agent_tool_requests
                (id, agent_id, tool_name, action, summary, arguments_json, task_id,
                 status, execution_status, result_json, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', '{}', ?)""",
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', '{}', ?)""",
             (request_id, agent_id, tool_name, action, clean_summary, encoded,
-             task_id or "", created_at),
+             task_id or "", source_step_id or "", created_at),
         )
     record_audit_event("agent_tool_request_created", actor=agent_id, target=request_id,
                        metadata={"tool": tool_name, "action": action, "task_id": task_id or ""})
     return {"id": request_id, "agent_id": agent_id, "tool_name": tool_name, "action": action,
-            "summary": clean_summary, "arguments": arguments, "task_id": task_id or "",
+            "summary": clean_summary, "arguments": arguments, "task_id": task_id or "", "source_step_id": source_step_id or "",
             "status": "pending", "execution_status": "pending", "created_at": created_at,
             "decided_at": None, "executed_at": None, "result": {}}
 
@@ -1135,6 +1135,7 @@ def execute_approved_agent_tool_request(request_id: str) -> dict:
         arguments = json.loads(row["arguments_json"])
         tool_name, action, agent_id = row["tool_name"], row["action"], row["agent_id"]
         task_id = row["task_id"] or None
+        source_step_id = row["source_step_id"] or None
         claimed = connection.execute(
             """UPDATE agent_tool_requests SET execution_status = 'executing'
                WHERE id = ? AND status = 'approved' AND execution_status = 'pending'""",
@@ -1167,6 +1168,27 @@ def execute_approved_agent_tool_request(request_id: str) -> dict:
                 (final_state, json.dumps(payload_result, ensure_ascii=False, default=str),
                  now_iso(), request_id),
             )
+            if source_step_id:
+                step = connection.execute(
+                    "SELECT id, agent_id, tool_results_json FROM run_steps WHERE id = ?",
+                    (source_step_id,),
+                ).fetchone()
+                if step and step["agent_id"] == agent_id:
+                    try:
+                        returned = json.loads(step["tool_results_json"] or "[]")
+                    except (TypeError, ValueError):
+                        returned = []
+                    if not isinstance(returned, list):
+                        returned = []
+                    returned.append({
+                        "request_id": request_id, "tool": tool_name, "action": action,
+                        "execution_status": final_state, "result": payload_result,
+                        "returned_at": now_iso(),
+                    })
+                    connection.execute(
+                        "UPDATE run_steps SET tool_results_json = ?, updated_at = ? WHERE id = ?",
+                        (json.dumps(returned[-20:], ensure_ascii=False, default=str), now_iso(), source_step_id),
+                    )
         record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
                            outcome="success" if result.ok else "failure",
                            metadata={"tool": tool_name, "action": action})
