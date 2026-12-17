@@ -541,7 +541,9 @@ $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
  button.disabled=true;
  button.textContent="Verifying screenshot…";
  try{
-  const result=await apiRequest("/browser/click-target",{method:"POST",body:JSON.stringify({vision_token:browserVisionState.visionToken,target_index:index})});
+  const approvalResult=await executeApprovedCoreTool("browser","click_visual_target",{vision_token:browserVisionState.visionToken,target_index:index},"blaze");
+  if(!approvalResult.ok)throw new Error(approvalResult.error||"Visual click denied.");
+  const result=approvalResult.output;
   await logBrowserWorkflowEvent({id:browserWorkflowQueue[0]?.id||"manual-"+Date.now(),label:target.label},"clicked","User-approved visible click at ("+result.x+", "+result.y+").");
   $("#browserOperatorFeedback").textContent="User-approved click sent to '"+target.label+"' at ("+result.x+", "+result.y+").";
   loadBrowserWorkflowHistory();
@@ -559,16 +561,16 @@ $("#browserClickSelectedTarget")?.addEventListener("click",async()=>{
 });
 $("#browserClickButton")?.addEventListener("click",async()=>{
  const x=Number($("#browserClickX").value),y=Number($("#browserClickY").value);
- try{await apiRequest("/browser/click",{method:"POST",body:JSON.stringify({x,y,button:"left",clicks:1})});$("#browserOperatorFeedback").textContent="Clicked visible browser at ("+x+", "+y+")."}
+ try{const r=await executeApprovedCoreTool("browser","click",{x,y,button:"left",clicks:1},"blaze");if(!r.ok)throw new Error(r.error||"Click denied.");$("#browserOperatorFeedback").textContent="Clicked visible browser at ("+x+", "+y+")."}
  catch(error){$("#browserOperatorFeedback").textContent="Click blocked. Make sure a browser is the active window."}
 });
 $("#browserTypeButton")?.addEventListener("click",async()=>{
  const text=$("#browserTypeText").value;if(!text){$("#browserOperatorFeedback").textContent="Enter non-sensitive text first.";return}
- try{await apiRequest("/browser/type",{method:"POST",body:JSON.stringify({text})});$("#browserOperatorFeedback").textContent="Typed text into the focused browser field."}
+ try{const r=await executeApprovedCoreTool("browser","type_text",{text},"blaze");if(!r.ok)throw new Error(r.error||"Typing denied.");$("#browserOperatorFeedback").textContent="Typed text into the focused browser field."}
  catch(error){$("#browserOperatorFeedback").textContent="Typing blocked. Focus a recognized browser first."}
 });
 $("#browserEnterButton")?.addEventListener("click",async()=>{
- try{await apiRequest("/browser/press",{method:"POST",body:JSON.stringify({key:"enter"})});$("#browserOperatorFeedback").textContent="Pressed Enter in the active browser."}
+ try{const r=await executeApprovedCoreTool("browser","press_key",{key:"enter"},"blaze");if(!r.ok)throw new Error(r.error||"Key press denied.");$("#browserOperatorFeedback").textContent="Pressed Enter in the active browser."}
  catch(error){$("#browserOperatorFeedback").textContent="Enter key blocked. Focus a recognized browser first."}
 });
 
@@ -592,12 +594,20 @@ async function loadDesktopStatus(){
 async function runDesktopAction(path,body){
  const feedback=$("#desktopOperatorFeedback");
  try{
-  const result=await desktopApi(path,body);
+  const protectedActions={click:"click",type:"type_text",press:"press_key",hotkey:"hotkey",scroll:"scroll"};
+  let result;
+  if(protectedActions[path]){
+   const response=await executeApprovedCoreTool("desktop",protectedActions[path],body,"blaze");
+   if(!response.ok)throw new Error(response.error||"Action denied.");
+   result=response.output||{};
+  }else{
+   result=await desktopApi(path,body);
+  }
   if(result.last_action)$("#desktopLastAction").textContent=result.last_action;
   feedback.textContent=result.last_action||"Action completed.";
   return result;
  }catch(error){
-  feedback.textContent="Action blocked or failed. Check operator state and local backend.";
+  feedback.textContent="Action blocked or failed. Check operator state, approval and local backend.";
   return null;
  }
 }
