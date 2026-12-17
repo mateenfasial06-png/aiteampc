@@ -114,10 +114,12 @@ class MemoryStore:
         selected_category = category or current["category"]
         self._validate_category(selected_category)
         with get_connection() as connection:
-            connection.execute(
+            cursor = connection.execute(
                 "UPDATE memory_entries SET content=?, category=?, version=version+1, updated_at=datetime('now') WHERE id=? AND archived_at IS NULL",
                 (value, selected_category, memory_id),
             )
+        if cursor.rowcount != 1:
+            raise RuntimeError("Archived memory must be restored before editing.")
         return self.get(memory_id)
 
     def archive(self, memory_id: str, *, actor_agent_id: str,
