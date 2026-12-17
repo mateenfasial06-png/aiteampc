@@ -359,3 +359,5 @@
 - Core status reports the loaded package count and departments, making catalogue readiness visible to the future dashboard.
 
 - Skill registry startup validation now checks required text metadata, non-empty workflow/quality/deliverable/permission/reference lists, object input/output schemas, valid scopes and risk classes, and forbids executable packages. Optional prerequisites/tool/source lists may be empty.
+
+- Scoped memory create/update/archive/restore/delete now write audit events containing only record IDs, scopes and categories; memory body text is never copied into the audit log.
