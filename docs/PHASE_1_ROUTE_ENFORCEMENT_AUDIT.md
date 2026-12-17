@@ -1,13 +1,14 @@
 # Phase 1 — Central Tool Registry / API Route Enforcement Audit
 
-**Status:** Audit complete; enforcement migration not yet complete  
+**Status:** Audit complete; duplicate route cleanup committed; enforcement migration not yet complete  
 **Branch:** `phase-1/core-foundation`  
 **Audit source:** Current `apps/backend/app/main.py`, `core/tools/windows_adapter.py`, `core/tools/registry.py`, `core/permissions/policy.py`, and `config/permissions.yaml`.
 
 ## Executive findings
 
-- `main.py` contains **116 route decorator declarations representing 87 unique method/path pairs**.
-- **29 method/path pairs are declared twice** in the same module. The duplicate block covers agent tool requests, approvals, memories, provider endpoints, chat, and browser endpoints. Python/FastAPI registration order makes this ambiguous and the later Python function definitions shadow module globals; remove the duplicate declarations before relying on a complete route inventory.
+- The initial inventory found **116 route decorator declarations representing 87 unique method/path pairs**.
+- The 29 duplicate declarations (agent tool requests, approvals, memories, provider endpoints, chat, and browser endpoints) were removed from the redundant trailing block. The retained definitions are the earlier implementations, including the newer source-step handback and run-handoff coordination logic.
+- Post-cleanup static inventory confirms **87 declarations, 87 unique method/path pairs, zero duplicate route pairs, and zero duplicate route function names**.
 - The central `ToolRegistry` is the only current execution boundary that combines registration, canonical agent/profile matching, allow/deny policy, Emergency Stop, and single-use approval tickets.
 - `POST /api/v1/core/execute` and the approved agent-tool-request execution endpoint use that registry.
 - Most legacy desktop/browser/workspace/terminal/IDE endpoints still invoke adapter modules directly. Their Emergency Stop guard is a useful backstop, but it does **not** enforce registered-action coverage, agent profile policy, or central approval semantics.
@@ -72,3 +73,9 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Central enforcement migration: not yet performed.
 - Automated tests: not run; consolidated testing remains deferred by the approved workflow.
 - Windows PC verification: not performed.
+
+
+## Duplicate-route cleanup (completed)
+- Removed the redundant trailing duplicate route block from `apps/backend/app/main.py`; retained the first definitions and their newer handoff/result-handback behavior.
+- Post-edit static parser result: 87 route declarations, 87 unique method/path pairs, 0 duplicate pairs, 0 duplicate route function names.
+- This is source-level verification only. FastAPI runtime route-table inspection and automated tests remain pending in the consolidated test phase.
