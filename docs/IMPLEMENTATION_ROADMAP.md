@@ -182,3 +182,6 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Each successful specialist handoff records an audit event with step index/title, agent, attempt count and result length (not the full potentially sensitive result).
 - Run snapshots and the runs API now expose progress totals, percentage, active specialist step and next queued/blocked step for dashboard polling.
 - Added unit tests for progress summaries and empty-run handling. No tests or runtime checks have been executed; consolidated verification remains deferred.
+
+- Run start now validates the persisted sequential dependency chain (contiguous step indexes, exact previous-step dependency, and queued/blocked initial states) before launching any worker. Corrupt or altered run state is rejected instead of partially executing.
+- Added dependency-chain integrity regression tests; tests remain unexecuted pending final verification.
