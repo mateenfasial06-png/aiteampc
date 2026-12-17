@@ -394,3 +394,5 @@
 - Agent chat and FALCON run steps now select model task budgets by canonical role: FALCON planning, AXEL coding, ARES/TITAN/HUNTER research, specialist review for PC/creative/security roles, and MAXIMUS conversation. Provider choices remain explicit and no automatic fallback is enabled.
 
 - Added optional owner-entered mark prices for open paper positions, with manual-source metadata and unrealized P&L calculations. No market feed or exchange integration is used.
+
+- Added a paper portfolio summary with cash, marked market value, realized/unrealized P&L and simulated equity. Total equity/unrealized P&L remain unavailable until every open position has a manual mark price.
