@@ -172,3 +172,7 @@ owner_actions:
     - cancel
     - process_due
     - run_confirmed
+  voice:
+    - transcribe
+    - speak
+    - stop
