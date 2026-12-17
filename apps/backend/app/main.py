@@ -394,6 +394,16 @@ def start_task_run(run_id: str) -> dict:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@app.post("/api/v1/runs/{run_id}/resume", tags=["orchestration"])
+def resume_task_run(run_id: str) -> dict:
+    try:
+        return run_engine.resume_run(run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/runs/{run_id}/cancel", tags=["orchestration"])
 def cancel_task_run(run_id: str) -> dict:
     try:
