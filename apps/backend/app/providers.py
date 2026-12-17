@@ -4,6 +4,7 @@ import json
 from urllib.request import Request, urlopen
 
 import keyring
+from core.models.routing import resolve_model_route
 
 SERVICE = "AIArmy.Local.ProviderKeys"
 PROVIDERS = {"groq", "gemini"}
@@ -31,9 +32,9 @@ def provider_status(provider: str) -> dict:
     slots = {str(n): bool(keyring.get_password(SERVICE, _account(provider, n))) for n in range(1, 5)}
     return {"provider": provider, "configured": sum(slots.values()), "slots": slots}
 
-def _request(url: str, headers: dict, body: dict) -> dict:
+def _request(url: str, headers: dict, body: dict, timeout: int = 35) -> dict:
     request = Request(url, data=json.dumps(body).encode("utf-8"), headers={**headers, "Content-Type": "application/json"}, method="POST")
-    with urlopen(request, timeout=35) as response:
+    with urlopen(request, timeout=timeout) as response:
         return json.loads(response.read().decode("utf-8"))
 
 def _reply(
@@ -43,6 +44,8 @@ def _reply(
     message: str,
     system: str | None = None,
     history: list[dict[str, str]] | None = None,
+    max_output_tokens: int = 4096,
+    timeout: int = 35,
 ) -> str:
     system = system or "You are a helpful assistant in the AI Army. Be truthful and ask before external actions."
     history = history or []
@@ -56,8 +59,8 @@ def _reply(
         data = _request(
             "https://api.groq.com/openai/v1/chat/completions",
             {"Authorization": f"Bearer {key}"},
-            {"model": model, "messages": messages, "temperature": 0.4},
-        )
+            {"model": model, "messages": messages, "temperature": 0.4, "max_tokens": max_output_tokens},
+        , timeout=timeout)
         return data["choices"][0]["message"]["content"]
     if provider == "gemini":
         contents = [
@@ -69,7 +72,7 @@ def _reply(
         ]
         contents.append({"role": "user", "parts": [{"text": message}]})
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-        data = _request(url, {}, {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents})
+        data = _request(url, {}, {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents, "generationConfig": {"maxOutputTokens": max_output_tokens}} , timeout=timeout)
         return data["candidates"][0]["content"]["parts"][0]["text"]
     raise ValueError("Provider must be groq or gemini.")
 
@@ -94,6 +97,7 @@ def analyze_image(provider: str, slot: int, model: str, prompt: str, image_base6
     if len(raw) > 5_000_000:
         raise ValueError("Screenshot must be 5 MB or smaller.")
 
+    route = resolve_model_route("vision", provider)
     key = _get_key("gemini", slot)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
     instruction = (
@@ -154,6 +158,11 @@ def chat_completion(
     agent_id: str,
     skill_context: str | None = None,
     history: list[dict[str, str]] | None = None,
+    task_type: str = "conversation",
 ) -> str:
+    route = resolve_model_route(task_type, provider)
     system = skill_context or f"You are {agent_id.upper()}, a specialist in the AI Army. Respect approval boundaries."
-    return _reply(provider, _get_key(provider, slot), model, message, system, history)
+    return _reply(
+        provider, _get_key(provider, slot), model, message, system, history,
+        max_output_tokens=route["max_output_tokens"], timeout=route["timeout_seconds"],
+    )
