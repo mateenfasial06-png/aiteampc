@@ -396,9 +396,11 @@ def get_task_run(run_id: str) -> dict:
         if not run:
             raise HTTPException(status_code=404, detail="Task run not found.")
         steps = connection.execute("SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)).fetchall()
+        handoff = connection.execute("SELECT * FROM run_handoffs WHERE run_id=?", (run_id,)).fetchone()
     return {"id": run["id"], "plan_id": run["plan_id"], "status": run["status"],
             "created_at": run["created_at"], "updated_at": run["updated_at"],
             "started_at": run["started_at"], "finished_at": run["finished_at"],
+            "handoff": dict(handoff) if handoff else None,
             "steps": [dict(step) for step in steps]}
 
 
@@ -414,6 +416,17 @@ def start_task_run(run_id: str) -> dict:
     require_actions_unlocked("Starting a task run")
     try:
         return run_engine.start_run(run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/runs/{run_id}/resume", tags=["orchestration"])
+def resume_task_run(run_id: str) -> dict:
+    require_actions_unlocked("Resuming a FALCON run")
+    try:
+        return run_engine.resume_run(run_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1056,6 +1069,36 @@ def _submit_agent_tool_request(
             "decided_at": None, "executed_at": None, "result": {}}
 
 
+def _refresh_run_handoff(source_step_id: str | None) -> None:
+    """Mark a paused run ready only after every request from its step is terminal."""
+    if not source_step_id:
+        return
+    now = now_iso()
+    with get_connection() as connection:
+        handoff = connection.execute(
+            "SELECT run_id FROM run_handoffs WHERE source_step_id=? AND status='waiting'",
+            (source_step_id,),
+        ).fetchone()
+        if not handoff:
+            return
+        unresolved = connection.execute(
+            """SELECT COUNT(*) AS total FROM agent_tool_requests
+               WHERE source_step_id=? AND (
+                   status='pending' OR
+                   (status='approved' AND execution_status IN ('pending','executing'))
+               )""",
+            (source_step_id,),
+        ).fetchone()["total"]
+        if unresolved == 0:
+            connection.execute(
+                "UPDATE run_handoffs SET status='ready', updated_at=? WHERE run_id=? AND status='waiting'",
+                (now, handoff["run_id"]),
+            )
+            record_audit_event("task_run_approval_handoff_ready", actor="system",
+                               target=handoff["run_id"], outcome="success",
+                               metadata={"source_step_id": source_step_id})
+
+
 @app.post("/api/v1/agent-tool-requests", status_code=status.HTTP_201_CREATED, tags=["agent-tool-requests"])
 def create_agent_tool_request(payload: AgentToolRequestCreate) -> dict:
     try:
@@ -1110,6 +1153,7 @@ def decide_agent_tool_request(request_id: str, payload: AgentToolRequestDecision
     record_audit_event("agent_tool_request_decided", actor="local_user", target=request_id,
                        outcome="success", metadata={"decision": payload.decision,
                        "tool": updated["tool_name"], "action": updated["action"]})
+    _refresh_run_handoff(updated["source_step_id"])
     return {"id": updated["id"], "agent_id": updated["agent_id"], "tool_name": updated["tool_name"],
             "action": updated["action"], "summary": updated["summary"],
             "arguments": json.loads(updated["arguments_json"]), "task_id": updated["task_id"],
@@ -1189,6 +1233,7 @@ def execute_approved_agent_tool_request(request_id: str) -> dict:
                         "UPDATE run_steps SET tool_results_json = ?, updated_at = ? WHERE id = ?",
                         (json.dumps(returned[-20:], ensure_ascii=False, default=str), now_iso(), source_step_id),
                     )
+        _refresh_run_handoff(source_step_id)
         record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
                            outcome="success" if result.ok else "failure",
                            metadata={"tool": tool_name, "action": action})
