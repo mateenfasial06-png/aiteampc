@@ -522,6 +522,7 @@ class BrowserVisionPayload(BaseModel):
 class BrowserVisionTargetClickPayload(BaseModel):
     vision_token: str = Field(min_length=32, max_length=64, pattern="^[a-f0-9]{32}$")
     target_index: int = Field(ge=0, le=11)
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 
 class BrowserWorkflowStepPayload(BaseModel):
@@ -572,6 +573,7 @@ class DesktopClickPayload(BaseModel):
     y: int = Field(ge=0, le=20000)
     button: str = Field(default="left", pattern="^(left|right)$")
     clicks: int = Field(default=1, ge=1, le=2)
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 class DesktopMovePayload(BaseModel):
     x: int = Field(ge=0, le=20000)
@@ -579,15 +581,19 @@ class DesktopMovePayload(BaseModel):
 
 class DesktopTypePayload(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 class DesktopPressPayload(BaseModel):
     key: str = Field(min_length=1, max_length=20)
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 class DesktopHotkeyPayload(BaseModel):
     keys: list[str] = Field(min_length=2, max_length=3)
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 class DesktopScrollPayload(BaseModel):
     amount: int = Field(ge=-10, le=10)
+    approval_id: str | None = Field(default=None, min_length=32, max_length=64)
 
 class DesktopWindowFocusPayload(BaseModel):
     window_id: str = Field(min_length=1, max_length=20, pattern="^[0-9]+$")
@@ -867,7 +873,7 @@ def desktop_move(payload: DesktopMovePayload) -> dict:
 @app.post("/api/v1/desktop/click", tags=["desktop"])
 def desktop_click(payload: DesktopClickPayload) -> dict:
     try:
-        return desktop_control.click(payload.x, payload.y, payload.button, payload.clicks)
+        return execute_registered_tool("desktop", "click", {"x": payload.x, "y": payload.y, "button": payload.button, "clicks": payload.clicks}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -877,7 +883,7 @@ def desktop_click(payload: DesktopClickPayload) -> dict:
 @app.post("/api/v1/desktop/type", tags=["desktop"])
 def desktop_type(payload: DesktopTypePayload) -> dict:
     try:
-        return desktop_control.type_text(payload.text)
+        return execute_registered_tool("desktop", "type_text", {"text": payload.text}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -887,7 +893,7 @@ def desktop_type(payload: DesktopTypePayload) -> dict:
 @app.post("/api/v1/desktop/press", tags=["desktop"])
 def desktop_press(payload: DesktopPressPayload) -> dict:
     try:
-        return desktop_control.press(payload.key)
+        return execute_registered_tool("desktop", "press_key", {"key": payload.key}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -897,7 +903,7 @@ def desktop_press(payload: DesktopPressPayload) -> dict:
 @app.post("/api/v1/desktop/hotkey", tags=["desktop"])
 def desktop_hotkey(payload: DesktopHotkeyPayload) -> dict:
     try:
-        return desktop_control.hotkey(payload.keys)
+        return execute_registered_tool("desktop", "hotkey", {"keys": payload.keys}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -907,7 +913,7 @@ def desktop_hotkey(payload: DesktopHotkeyPayload) -> dict:
 @app.post("/api/v1/desktop/scroll", tags=["desktop"])
 def desktop_scroll(payload: DesktopScrollPayload) -> dict:
     try:
-        return desktop_control.scroll(payload.amount)
+        return execute_registered_tool("desktop", "scroll", {"amount": payload.amount}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1286,7 +1292,7 @@ def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
 @app.post("/api/v1/browser/click", tags=["browser"])
 def browser_click(payload: DesktopClickPayload) -> dict:
     try:
-        return browser_operator.click(payload.x, payload.y, payload.button, payload.clicks)
+        return execute_registered_tool("browser", "click", {"x": payload.x, "y": payload.y, "button": payload.button, "clicks": payload.clicks}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1296,7 +1302,7 @@ def browser_click(payload: DesktopClickPayload) -> dict:
 @app.post("/api/v1/browser/type", tags=["browser"])
 def browser_type(payload: DesktopTypePayload) -> dict:
     try:
-        return browser_operator.type_text(payload.text)
+        return execute_registered_tool("browser", "type_text", {"text": payload.text}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1306,7 +1312,7 @@ def browser_type(payload: DesktopTypePayload) -> dict:
 @app.post("/api/v1/browser/press", tags=["browser"])
 def browser_press(payload: DesktopPressPayload) -> dict:
     try:
-        return browser_operator.press(payload.key)
+        return execute_registered_tool("browser", "press_key", {"key": payload.key}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1316,7 +1322,7 @@ def browser_press(payload: DesktopPressPayload) -> dict:
 @app.post("/api/v1/browser/scroll", tags=["browser"])
 def browser_scroll(payload: DesktopScrollPayload) -> dict:
     try:
-        return browser_operator.scroll(payload.amount)
+        return execute_registered_tool("browser", "scroll", {"amount": payload.amount}, approval_id=payload.approval_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1351,7 +1357,7 @@ def browser_analyze(payload: BrowserVisionPayload) -> dict:
 @app.post("/api/v1/browser/click-target", tags=["browser"])
 def browser_click_target(payload: BrowserVisionTargetClickPayload) -> dict:
     try:
-        result = browser_operator.click_vision_target(payload.vision_token, payload.target_index)
+        result = execute_registered_tool("browser", "click_visual_target", {"vision_token": payload.vision_token, "target_index": payload.target_index}, approval_id=payload.approval_id)
         record_audit_event("browser_visual_target_clicked", actor="local_user",
                            target=result.get("target", "visual_target"), outcome="success",
                            metadata={"x": result.get("x"), "y": result.get("y")})
