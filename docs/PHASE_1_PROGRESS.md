@@ -169,3 +169,12 @@
 - Emergency Stop blocks start/resume but permits only the exact `orchestration.cancel_run` action for fail-safe cancellation. The registry and API helper both enforce the narrow pair allowlist.
 - Plan creation, plan decision and enqueue remain pending as separate control-plane operations.
 - Static inspection only; no automated tests, runtime YAML parse, FastAPI route-table verification or Windows test was run.
+
+
+## 16. Scoped memory mutation owner-dispatch migration
+
+- Scoped memory create, update and delete now dispatch through registered owner actions backed by the existing scope-aware `MemoryStore`.
+- Preserved user actor identity, scope validation, project/agent-private metadata requirements, secret rejection, size limits, and memory version increments. Read routes remain visibility-filtered through `list_for_agent`.
+- Emergency Stop blocks all three memory mutations. Specialist agents are not granted these owner-only actions.
+- FALCON plan generation/persistence, decision and enqueue remain a separate pending migration to preserve provider validation, pending-only decisions, single-enqueue guarantees, dependency ordering and canonical agent authorization.
+- Static source review only; consolidated tests, runtime YAML parsing, FastAPI route-table verification and Windows verification remain pending.
