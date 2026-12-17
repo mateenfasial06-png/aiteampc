@@ -156,7 +156,12 @@ def analyze_image(provider: str, slot: int, model: str, prompt: str, image_base6
 
 
 def test_provider(provider: str, model: str, slot: int = 1) -> dict:
-    reply = _reply(provider, _get_key(provider, slot), model, "Reply with exactly: AI Army connection test successful.")
+    route = resolve_model_route("conversation", provider)
+    reply = _reply(
+        provider, _get_key(provider, slot), model,
+        "Reply with exactly: AI Army connection test successful.",
+        max_output_tokens=route["max_output_tokens"], timeout=route["timeout_seconds"],
+    )
     return {"ok": True, "message": reply[:180]}
 
 def chat_completion(
