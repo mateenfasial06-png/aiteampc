@@ -11,6 +11,12 @@ from core.contracts import PermissionDecision
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_POLICY = ROOT / "config" / "permissions.yaml"
+SAFE_DURING_EMERGENCY_STOP = frozenset({
+    "capture_screen", "inspect_visible_window", "list_windows",
+    "list_browser_windows", "capture_browser", "read_hardware_inventory",
+    "read_resource_usage", "list_workspace", "read_workspace_file",
+    "list_ai_army_processes", "inspect_process",
+})
 
 
 class PolicyEngine:
@@ -42,14 +48,14 @@ class PolicyEngine:
     def evaluate(self, agent_id: str, profile_name: str, action: str, *, approved: bool = False) -> PermissionDecision:
         if action == "emergency_stop":
             return PermissionDecision(True, reason="Emergency Stop is always permitted.")
-        if self.emergency_stop:
-            return PermissionDecision(False, reason="Emergency Stop is active.")
 
         expected_profile = self.agent_profiles.get(agent_id)
         if expected_profile is None:
             return PermissionDecision(False, reason="Unknown agent; no tool permissions are assigned.")
         if profile_name != expected_profile:
             return PermissionDecision(False, reason="Agent cannot use another agent's permission profile.")
+        if self.emergency_stop and action not in SAFE_DURING_EMERGENCY_STOP:
+            return PermissionDecision(False, reason="Emergency Stop is active; only safe read-only inspection is permitted.")
 
         defaults = self.policy.get("defaults", {})
         profile = self.policy["profiles"].get(profile_name)
