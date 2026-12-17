@@ -16,6 +16,8 @@ SAFE_DURING_EMERGENCY_STOP = frozenset({
     "list_browser_windows", "capture_browser", "read_hardware_inventory",
     "read_resource_usage", "list_workspace", "read_workspace_file",
     "list_ai_army_processes", "inspect_process",
+    # These create proposals or stop work; they do not execute a new external/destructive action.
+    "propose_file_edit", "propose_restore", "propose_command", "cancel_command",
 })
 
 
