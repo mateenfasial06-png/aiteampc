@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 
 def _utc_now() -> str:
@@ -382,6 +382,34 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 )"""
             )
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (20, _utc_now()))
+        if 21 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS paper_portfolios (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 120),
+                    base_currency TEXT NOT NULL CHECK(length(base_currency)=3),
+                    initial_cash TEXT NOT NULL,
+                    cash_balance TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS paper_trades (
+                    id TEXT PRIMARY KEY,
+                    portfolio_id TEXT NOT NULL REFERENCES paper_portfolios(id) ON DELETE CASCADE,
+                    symbol TEXT NOT NULL CHECK(length(symbol) BETWEEN 1 AND 32),
+                    side TEXT NOT NULL CHECK(side IN ('buy','sell')),
+                    quantity TEXT NOT NULL,
+                    price TEXT NOT NULL,
+                    fee TEXT NOT NULL DEFAULT '0',
+                    trade_currency TEXT NOT NULL CHECK(length(trade_currency)=3),
+                    notes TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_paper_trades_portfolio ON paper_trades(portfolio_id, created_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (21, _utc_now()))
         connection.commit()
 
 
