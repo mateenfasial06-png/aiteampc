@@ -115,6 +115,8 @@ class PaperTradingStore:
                     average_cost = cost_basis / held_qty
                     cost_basis -= average_cost * item_qty
                     held_qty -= item_qty
+                    if held_qty == 0:
+                        cost_basis = _ZERO
             gross = qty * unit_price
             if clean_side == "buy":
                 total = gross + commission
