@@ -159,6 +159,8 @@ owner_actions:
     - create_scoped
     - update_scoped
     - delete_scoped
+    - archive_scoped
+    - restore_scoped
   browser_workflow:
     - save
     - record_event
