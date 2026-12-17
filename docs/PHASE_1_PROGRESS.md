@@ -152,3 +152,11 @@
 - Emergency Stop blocks new proposals, decisions and execution, while terminal cancellation remains callable to stop running child processes.
 - Migrated development-editor launch to the registered applications.launch_editor action. IDE discovery remains read-only; launch still resolves a known discovered tool ID and validates the selected workspace.
 - Source-level verification only. No automated tests, YAML runtime parse, FastAPI route-table verification or actual Windows IDE/terminal run was performed.
+
+
+## 14. Provider credential and task control-plane migration
+
+- Provider API-key save now uses the owner dispatcher and a registered, explicitly allowlisted `providers.save_api_key` action. Credentials remain stored through the existing OS keyring integration; response data contains only success and slot metadata. No key value is logged or returned.
+- Task create, status update and delete now use registered owner actions. Canonical agent ID validation remains in the API before creation; task list remains read-only.
+- Both provider and task mutations are blocked by Emergency Stop and are owner-only, not specialist agent capabilities.
+- Static source review only; automated tests, runtime YAML parsing, FastAPI route-table verification and Windows verification remain pending.
