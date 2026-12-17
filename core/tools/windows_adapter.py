@@ -118,6 +118,10 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         lambda a: MemoryStore().update(str(a["memory_id"]), str(a["content"]), actor_agent_id="user"))
     add("memory", "delete_scoped", "memory_manager",
         lambda a: (MemoryStore().delete(str(a["memory_id"]), actor_agent_id="user") and {"deleted": True}))
+    add("memory", "archive_scoped", "memory_manager",
+        lambda a: MemoryStore().archive(str(a["memory_id"]), actor_agent_id="user"))
+    add("memory", "restore_scoped", "memory_manager",
+        lambda a: MemoryStore().restore(str(a["memory_id"]), actor_agent_id="user"))
 
     # FALCON plan lifecycle. Draft generation never approves or executes a plan.
     def create_agent_plan(args: dict[str, Any]) -> dict:
