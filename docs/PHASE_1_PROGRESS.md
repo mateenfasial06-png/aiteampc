@@ -369,3 +369,12 @@
 - The registry applies local activation overrides when loading packages. Disabled packages remain visible when requested by the owner but are excluded from chat activation, FALCON suggestions and run execution.
 - Added a registered owner action and authenticated API to enable or disable a skill package. Each change is audited without logging package instructions or private data.
 - Package version metadata remains part of each package; a full previous-version rollback UI/workflow is still a later release item.
+
+
+## 39. TITAN local paper trading ledger
+
+- Added migration 21 for local paper portfolios and an append-only simulated trade ledger.
+- Added portfolio creation, simulated buy/sell entry, trade history and computed long-only positions with weighted-average cost basis and realized P&L.
+- The ledger uses decimal arithmetic, one base currency per portfolio, no FX conversion, no short selling, no margin/leverage, no derivatives and no exchange/brokerage connections.
+- Buys require sufficient simulated cash; sells cannot exceed the available long position. Portfolio, trade and position responses are explicitly marked `simulation_only`.
+- Market prices are user-entered for trades; live market data and mark-to-market valuation are not connected. No real money or live orders can be placed through this module.
