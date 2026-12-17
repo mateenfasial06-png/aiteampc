@@ -111,3 +111,11 @@ The route inventory intentionally distinguishes *registered* from *actually enfo
 - Added a narrowly scoped Emergency Stop exception for desktop.disable only. The API helper rejects any other action attempting to use this exception, and the registry independently enforces the exact (desktop, disable) pair. This preserves fail-safe shutdown while preventing disable from becoming a general Emergency Stop bypass.
 - Repaired the pc_operator.allow YAML list indentation so click_visual_target is no longer an invalid stray list item, and placed that capability under the browser owner allowlist (not the specialist profile).
 - Source-level verification: route handlers use owner dispatch; lifecycle handlers are registered and allowlisted; only desktop disable may execute during Emergency Stop. YAML parsing and automated/runtime tests remain deferred, and Windows behavior is unverified.
+
+## Workspace selection and file-change route migration (completed increment)
+
+- Registered owner-only workspace selection and filesystem actions for proposing edits, deciding proposals, applying approved edits, and proposing restores.
+- Migrated the corresponding five API routes to the shared owner dispatcher. Existing path validation, UTF-8/size limits, diff preview, explicit approve/reject decision, stale-content hash checks, atomic replacement and backup creation remain inside the existing workspace/file-editor adapters.
+- File application remains a separate action and the adapter still refuses to apply anything unless that exact change record is approved. The owner dispatcher also requires the authenticated local session and blocks these actions during Emergency Stop.
+- Read-only workspace status/list/read and change-list routes remain direct read-only calls; no file mutation occurs through those routes. Terminal and IDE routes are not part of this increment.
+- Source inspection confirms the five mutation/configuration routes now dispatch through registered and owner-allowlisted actions. Automated tests, runtime YAML parsing, FastAPI route-table verification and Windows behavior remain unverified.
