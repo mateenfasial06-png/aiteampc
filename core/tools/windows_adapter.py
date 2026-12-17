@@ -151,25 +151,30 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
     # FALCON plan lifecycle. Draft generation never approves or executes a plan.
     def create_agent_plan(args: dict[str, Any]) -> dict:
         request_text = str(args["request"]).strip()
+        project_id = str(args.get("project_id") or "")
+        assigned_agents = set(ProjectStore().get(project_id)["agent_ids"]) if project_id else None
         steps = orchestration.generate_plan(str(args["provider"]), int(args["slot"]), str(args["model"]), request_text)
         if not callable(agent_authorizer):
             raise PermissionError("Canonical agent authorization is unavailable.")
         for step in steps:
             agent_authorizer(step["agent_id"])
+            if assigned_agents is not None and step["agent_id"] not in assigned_agents:
+                raise PermissionError("FALCON assigned a specialist that is not assigned to the selected project.")
         now = datetime.now(timezone.utc).isoformat()
         plan_id = str(uuid4())
         with database.get_connection() as connection:
             connection.execute(
-                """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at, provider_slot)
-                   VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                """INSERT INTO agent_plans
+                   (id, request, provider, model, plan_json, status, created_at, provider_slot, project_id)
+                   VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
                 (plan_id, request_text, str(args["provider"]), str(args["model"]),
-                 __import__("json").dumps(steps, ensure_ascii=False), now, int(args["slot"])),
+                 __import__("json").dumps(steps, ensure_ascii=False), now, int(args["slot"]), project_id),
             )
         database.record_audit_event("agent_plan_created", actor="falcon", target=plan_id,
                                     outcome="success", metadata={"step_count": len(steps), "provider": str(args["provider"])})
         return {"id": plan_id, "request": request_text, "provider": str(args["provider"]),
-                "model": str(args["model"]), "plan": steps, "status": "pending",
-                "created_at": now, "decided_at": None}
+                "model": str(args["model"]), "project_id": project_id, "plan": steps,
+                "status": "pending", "created_at": now, "decided_at": None}
 
     def decide_agent_plan(args: dict[str, Any]) -> dict:
         now = datetime.now(timezone.utc).isoformat()
@@ -203,6 +208,8 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
                 raise LookupError("Plan not found.")
             if plan["status"] != "approved":
                 raise RuntimeError("Only an approved plan can be queued.")
+            project_id = str(plan["project_id"] or "")
+            assigned_agents = set(ProjectStore().get(project_id)["agent_ids"]) if project_id else None
             if connection.execute("SELECT 1 FROM task_runs WHERE plan_id=?", (plan_id,)).fetchone():
                 raise RuntimeError("This plan already has a task run.")
             steps = __import__("json").loads(plan["plan_json"])
@@ -212,6 +219,8 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
                 if not isinstance(step, dict) or not isinstance(step.get("agent_id"), str):
                     raise PermissionError("Saved plan contains an invalid agent assignment.")
                 agent_authorizer(step["agent_id"])
+                if assigned_agents is not None and step["agent_id"] not in assigned_agents:
+                    raise PermissionError("Saved plan contains an agent not assigned to its project.")
                 if not isinstance(step.get("title"), str) or not step["title"].strip() or not isinstance(step.get("objective"), str) or not step["objective"].strip():
                     raise ValueError("Saved plan contains an invalid step.")
                 selected_skills = resolve_agent_skills(step["agent_id"], step.get("skill_ids", []))
@@ -226,11 +235,11 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
                 connection.execute(
                     """INSERT INTO run_steps
                        (id, run_id, step_index, title, agent_id, objective, status, depends_on_step_id,
-                        skill_ids_json, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                        skill_ids_json, project_id, created_at, updated_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (step_id, run_id, index, step["title"].strip(), step["agent_id"], step["objective"].strip(),
                      "queued" if index == 0 else "blocked", previous_id,
-                     __import__("json").dumps(step["skill_ids"], ensure_ascii=False), now, now),
+                     __import__("json").dumps(step["skill_ids"], ensure_ascii=False), project_id, now, now),
                 )
                 previous_id = step_id
         database.record_audit_event("agent_plan_enqueued", actor="local_user", target=run_id,
