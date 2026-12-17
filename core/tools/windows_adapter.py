@@ -108,6 +108,8 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
 
     # Scoped memory writes always pass through the scope-aware MemoryStore.
     def create_memory_entry(args: dict[str, Any]) -> dict:
+        if str(args["scope"]) == "project":
+            ProjectStore().get(str(args.get("project_id", "")))
         return MemoryStore().create(
             scope=str(args["scope"]), content=str(args["content"]), actor_agent_id="user",
             owner_agent_id=str(args.get("owner_agent_id", "")), project_id=str(args.get("project_id", "")),
