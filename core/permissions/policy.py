@@ -57,7 +57,7 @@ class PolicyEngine:
         if profile_name != expected_profile:
             return PermissionDecision(False, reason="Agent cannot use another agent's permission profile.")
         if self.emergency_stop and action not in SAFE_DURING_EMERGENCY_STOP:
-            return PermissionDecision(False, reason="Emergency Stop is active; only safe read-only inspection is permitted.")
+            return PermissionDecision(False, reason="Emergency Stop is active; only allowlisted inspection, proposal and cancellation actions are permitted.")
 
         defaults = self.policy.get("defaults", {})
         profile = self.policy["profiles"].get(profile_name)
