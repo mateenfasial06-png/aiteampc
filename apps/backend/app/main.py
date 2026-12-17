@@ -107,7 +107,7 @@ def execute_owner_tool(
     if allow_during_emergency_stop:
         if (tool_name, action) != ("desktop", "disable"):
             raise HTTPException(status_code=403, detail="Only the fail-safe desktop disable action may bypass Emergency Stop.")
-    else:
+    elif (tool_name, action) != ("terminal", "cancel_command"):
         require_actions_unlocked(f"Owner action {tool_name}.{action}")
     core = getattr(app.state, "core", None)
     if core is None:
@@ -812,7 +812,7 @@ def list_terminal_commands() -> list[dict]:
 @app.post("/api/v1/terminal/propose", tags=["terminal"])
 def propose_terminal_command(payload: TerminalCommandProposalPayload) -> dict:
     try:
-        return terminal_runner.propose_command(payload.command_id)
+        return execute_owner_tool("terminal", "propose_command", {"command_id": payload.command_id})
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -822,7 +822,8 @@ def propose_terminal_command(payload: TerminalCommandProposalPayload) -> dict:
 @app.post("/api/v1/terminal/commands/{command_id}/decision", tags=["terminal"])
 def decide_terminal_command(command_id: str, payload: TerminalCommandDecisionPayload) -> dict:
     try:
-        result = terminal_runner.decide_command(command_id, payload.decision)
+        result = execute_owner_tool("terminal", "decide_command",
+                                    {"command_id": command_id, "decision": payload.decision})
         record_audit_event("terminal_command_decided", actor="local_user", target=command_id,
                            outcome="success", metadata={"decision": payload.decision})
         return result
@@ -834,9 +835,8 @@ def decide_terminal_command(command_id: str, payload: TerminalCommandDecisionPay
 
 @app.post("/api/v1/terminal/commands/{command_id}/run", tags=["terminal"])
 def run_terminal_command(command_id: str) -> dict:
-    require_actions_unlocked("Running a terminal command")
     try:
-        result = terminal_runner.run_command(command_id)
+        result = execute_owner_tool("terminal", "run_approved_command", {"command_id": command_id})
         record_audit_event("terminal_command_finished", actor="local_user", target=command_id,
                            outcome="success" if result["status"] == "completed" else "failure",
                            metadata={"status": result["status"], "exit_code": result["exit_code"]})
@@ -851,8 +851,7 @@ def run_terminal_command(command_id: str) -> dict:
 
 @app.post("/api/v1/terminal/cancel", tags=["terminal"])
 def cancel_terminal_commands() -> dict:
-    terminal_runner.cancel_all()
-    return {"cancelled": True}
+    return execute_owner_tool("terminal", "cancel_command", {})
 
 
 @app.get("/api/v1/development-tools", tags=["development"])
@@ -862,11 +861,11 @@ def get_development_tools() -> dict:
 
 @app.post("/api/v1/development-tools/launch", tags=["development"])
 def launch_development_tool(payload: DevelopmentToolLaunchPayload) -> dict:
-    require_actions_unlocked("Launching a development application")
     try:
         selected = workspace.current_workspace()
         folder = selected["workspace"]["path"] if selected["selected"] else None
-        result = development_tools.launch_development_tool(payload.tool_id, folder)
+        result = execute_owner_tool("applications", "launch_editor",
+                                    {"tool_id": payload.tool_id, "workspace_path": folder})
         if result.get("workspace_opened"):
             record_audit_event("development_workspace_opened", actor="local_user",
                                target=payload.tool_id, outcome="success")
