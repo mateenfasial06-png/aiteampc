@@ -323,8 +323,8 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             skill_context="You are FALCON, an independent completion reviewer. Return only the requested JSON structure.",
         )
         review_text = review_raw.strip()
-        if review_text.startswith("\\x60\\x60\\x60"):
-            review_text = review_text.split("\\n", 1)[-1].removesuffix("\\x60\\x60\\x60").strip()
+        if review_text.startswith(chr(96) * 3):
+            review_text = review_text.split("\n", 1)[-1].removesuffix(chr(96) * 3).strip()
         review = json.loads(review_text)
         if (not isinstance(review, dict) or set(review) != {"verdict", "summary", "gaps"}
                 or review["verdict"] not in {"complete", "needs_attention"}
