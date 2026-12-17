@@ -65,11 +65,23 @@ def is_due(run_at: str, now: datetime | None = None) -> bool:
     return scheduled.astimezone(timezone.utc) <= current.astimezone(timezone.utc)
 
 
-def next_occurrence(run_at: str, recurrence: str) -> str | None:
+def next_occurrence(run_at: str, recurrence: str, timezone_name: str,
+                    now: datetime | None = None) -> str | None:
     if recurrence == "once":
         return None
+    if recurrence not in ALLOWED_RECURRENCES:
+        raise ValueError("Unsupported recurrence.")
+    try:
+        zone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("Stored schedule timezone is invalid.") from exc
     scheduled = datetime.fromisoformat(run_at.replace("Z", "+00:00"))
     if scheduled.tzinfo is None:
         raise ValueError("Stored schedule time must include a timezone offset.")
+    local = scheduled.astimezone(zone)
+    current = (now or datetime.now(timezone.utc)).astimezone(zone)
     delta = timedelta(days=1 if recurrence == "daily" else 7)
-    return (scheduled + delta).isoformat()
+    # Skip missed occurrences after downtime while preserving the scheduled local wall-clock time.
+    while local <= current:
+        local = local + delta
+    return local.isoformat()
