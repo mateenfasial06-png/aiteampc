@@ -188,3 +188,11 @@
 - The API preserves credential-like request rejection and maps provider/validation/state errors to appropriate HTTP responses.
 - All three owner actions are explicitly allowlisted and blocked during Emergency Stop. Specialist agents cannot call these owner actions through the owner dispatcher.
 - Static source inspection only; consolidated tests, runtime YAML parse, FastAPI route-table verification and actual Windows verification remain pending.
+
+
+## 18. Browser screenshot analysis owner-dispatch migration
+
+- Browser screenshot analysis now runs as the registered and explicitly owner-allowlisted `browser.analyze_visible_page` action.
+- The registered handler owns the fresh recognized-browser capture, Gemini-only image analysis, and one-use vision-target registration. The API route now dispatches the action and records the audit event; it no longer calls those adapters directly.
+- Existing PNG/base64/prompt/size validation and screenshot-bound, single-use visual-target click safeguards are preserved. Analysis remains suggestion-only and cannot perform a browser action.
+- Static verification only. Automated tests, runtime YAML parsing, FastAPI route-table verification, external provider execution and Windows browser verification remain pending.
