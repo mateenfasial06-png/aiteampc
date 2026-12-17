@@ -203,3 +203,10 @@ The later Phase 1 implementation supersedes earlier pending statements in the in
 - Scheduled-job creation, decisions, pause/resume/cancel and confirmed plan creation are registered owner actions with explicit allowlisting.
 - A backend polling loop transitions approved due jobs to `awaiting_confirmation` only. It does not autonomously create or execute plans. The owner must confirm the occurrence; generated FALCON plans separately require normal approval and enqueue.
 - Schedule listing is read-only. Runtime and Windows behavior remain unverified until the consolidated final test phase.
+
+
+## Follow-up: scheduler and voice owner actions
+
+- Scheduler create/decision/pause/resume/cancel/process-due/run-confirmed actions are owner-allowlisted and dispatched through the central owner registry. Due processing only requests confirmation; it does not auto-run a plan.
+- Voice transcription, local speech output and stop are also owner-allowlisted. Voice stop is a narrowly enumerated Emergency Stop-safe action; transcription is an explicit user request that sends the selected WAV audio to Groq Whisper, and local speech output uses Windows SAPI.
+- These routes require the local session middleware. Runtime route registration, microphone/device behavior, speech behavior and Windows verification are deferred to consolidated final testing.
