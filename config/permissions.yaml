@@ -127,3 +127,10 @@ owner_actions:
     - type_text
     - press_key
     - scroll
+  workspace:
+    - select_workspace
+  filesystem:
+    - propose_file_edit
+    - decide_file_change
+    - apply_approved_edit
+    - propose_restore
