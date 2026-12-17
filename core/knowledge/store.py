@@ -113,10 +113,12 @@ class KnowledgeStore:
 
     def update(self, record_id: str, *, title: str, content: str,
                source_uri: str = "", source_type: str = "user",
-               tags: list[str] | None = None) -> dict:
+               tags: list[str] | None = None, expected_version: int | None = None) -> dict:
         current = self.get(record_id)
         if current.get("archived_at"):
             raise RuntimeError("Archived knowledge records must be restored before editing.")
+        if expected_version is not None and expected_version != current["version"]:
+            raise RuntimeError("Knowledge record changed since it was opened; refresh before editing.")
         clean_title, clean_content = title.strip(), content.strip()
         clean_source, clean_type = source_uri.strip(), source_type.strip()
         clean_tags = self._validate_tags(tags or [])
@@ -140,9 +142,9 @@ class KnowledgeStore:
             )
             cursor = connection.execute(
                 """UPDATE knowledge_records SET title=?,content=?,source_uri=?,source_type=?,
-                   tags_json=?,version=version+1,updated_at=? WHERE id=? AND archived_at IS NULL""",
+                   tags_json=?,version=version+1,updated_at=? WHERE id=? AND archived_at IS NULL AND version=?""",
                 (clean_title, clean_content, clean_source, clean_type,
-                 json.dumps(clean_tags, ensure_ascii=False), now, record_id),
+                 json.dumps(clean_tags, ensure_ascii=False), now, record_id, current["version"]),
             )
             if cursor.rowcount != 1:
                 raise RuntimeError("Knowledge record changed before update.")
