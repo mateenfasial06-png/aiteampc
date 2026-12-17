@@ -1,6 +1,6 @@
 # AI Army — Full Skill Catalogue
 
-**Status:** Approved scope; 213 declarative packages implemented across 12 departments. Runtime activation and validation are implemented; domain-specific integrations and final verification remain in progress.  
+**Status:** Approved scope; 213 declarative packages implemented across 12 departments; all package purposes, workflows, instructions, quality checks and deliverables are now skill-specific at version 1.1.0. Runtime activation and validation are implemented; domain-specific integrations and final verification remain in progress.  
 **Rule:** A skill is not a model or an agent. It is a versioned package of instructions, workflow, tools, permissions and quality checks loaded into an agent's task context.
 
 ## 1. Standard skill package
