@@ -13,6 +13,7 @@ from core.skills.registry import build_skill_context
 from core.knowledge.store import KnowledgeStore
 from core.memory.store import MemoryStore
 from core.projects.store import ProjectStore
+from core.models.routing import task_type_for_agent
 
 MAX_ATTEMPTS = 1  # Approved policy: no automatic model retries.
 MAX_RESULT_CHARS = 8000
@@ -446,7 +447,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                     result_text = chat_completion(
                         run["provider"], run["provider_slot"], run["model"], prompt, step["agent_id"],
                         skill_context=system,
-                        task_type="structured_review",
+                        task_type=task_type_for_agent(step["agent_id"]),
                     )
                     if not isinstance(result_text, str) or not result_text.strip():
                         raise ValueError("Agent returned an empty result.")
