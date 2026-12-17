@@ -60,7 +60,8 @@ def _reply(
             "https://api.groq.com/openai/v1/chat/completions",
             {"Authorization": f"Bearer {key}"},
             {"model": model, "messages": messages, "temperature": 0.4, "max_tokens": max_output_tokens},
-        , timeout=timeout)
+            timeout=timeout,
+        )
         return data["choices"][0]["message"]["content"]
     if provider == "gemini":
         contents = [
@@ -72,7 +73,12 @@ def _reply(
         ]
         contents.append({"role": "user", "parts": [{"text": message}]})
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-        data = _request(url, {}, {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents, "generationConfig": {"maxOutputTokens": max_output_tokens}} , timeout=timeout)
+        data = _request(
+            url, {},
+            {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
+             "generationConfig": {"maxOutputTokens": max_output_tokens}},
+            timeout=timeout,
+        )
         return data["candidates"][0]["content"]["parts"][0]["text"]
     raise ValueError("Provider must be groq or gemini.")
 
@@ -115,8 +121,9 @@ def analyze_image(provider: str, slot: int, model: str, prompt: str, image_base6
             {"text": prompt.strip()},
             {"inline_data": {"mime_type": "image/png", "data": image_base64}},
         ]}],
-        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
-    })
+        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json",
+                             "maxOutputTokens": route["max_output_tokens"]},
+    }, timeout=route["timeout_seconds"])
     try:
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(text)
