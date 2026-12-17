@@ -498,13 +498,19 @@ def run_pc_scan() -> dict:
 
 @app.post("/api/v1/system/emergency-stop", tags=["system"])
 def emergency_stop() -> dict[str, bool | str]:
-    desktop_control.disable()
-    terminal_runner.cancel_all()
-    run_engine.latch_emergency_stop()
-    run_engine.cancel_all_runs()
     core = getattr(app.state, "core", None)
     if core is not None:
+        # One authoritative stop handler disables the desktop, cancels terminal
+        # work and FALCON runs, then latches the shared policy. Core runtime
+        # cancellation is retained for workers managed outside the run engine.
+        execute_registered_tool("system", "emergency_stop", agent_id="orion")
         core.emergency_stop()
+    else:
+        # Defensive fallback for startup/shutdown edge cases before core lifespan.
+        desktop_control.disable()
+        terminal_runner.cancel_all()
+        run_engine.latch_emergency_stop()
+        run_engine.cancel_all_runs()
     state = activate_emergency_stop()
     record_audit_event("emergency_stop_activated", actor="local_user", outcome="success")
     return {"message": "Emergency stop activated.", **state}
