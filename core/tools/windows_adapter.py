@@ -19,6 +19,7 @@ from core.tools.registry import ToolRegistry
 from core.memory.store import MemoryStore
 from core.knowledge.store import KnowledgeStore
 from core.projects.store import ProjectStore
+from core.trading.paper import PaperTradingStore
 from core.tools import process_manager
 from core.skills.registry import resolve_agent_skills, set_skill_package_enabled
 
@@ -126,6 +127,19 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         lambda a: MemoryStore().archive(str(a["memory_id"]), actor_agent_id="user"))
     add("memory", "restore_scoped", "memory_manager",
         lambda a: MemoryStore().restore(str(a["memory_id"]), actor_agent_id="user"))
+
+    # TITAN paper ledger: local simulation only; no exchange or brokerage connections.
+    add("paper_trading", "create_portfolio", "finance_analysis_only", lambda a: PaperTradingStore().create_portfolio(
+        name=str(a["name"]), base_currency=str(a["base_currency"]), initial_cash=a["initial_cash"],
+    ))
+    add("paper_trading", "record_trade", "finance_analysis_only", lambda a: {
+        **PaperTradingStore().record_trade(
+            portfolio_id=str(a["portfolio_id"]), symbol=str(a["symbol"]), side=str(a["side"]),
+            quantity=a["quantity"], price=a["price"], fee=a.get("fee", 0),
+            trade_currency=str(a["trade_currency"]), notes=str(a.get("notes", "")),
+        ),
+        "simulation_only": True,
+    })
 
     # Skill package activation is an owner-controlled local configuration action.
     add("skills", "set_enabled", "system_security", lambda a: set_skill_package_enabled(
