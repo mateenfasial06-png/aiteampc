@@ -196,3 +196,10 @@ The later Phase 1 implementation supersedes earlier pending statements in the in
 - Browser workflow save and event-record mutations now use registered owner actions with explicit allowlist entries. Read routes remain read-only.
 - User-triggered PC inventory scanning and local report persistence now use a registered owner action and explicit owner allowlist entry.
 - These changes are source-inspected only; runtime YAML validation, Python compilation, API route-table checks, automated tests and Windows behavior remain unverified.
+
+
+## Follow-up: durable scheduler controls
+
+- Scheduled-job creation, decisions, pause/resume/cancel and confirmed plan creation are registered owner actions with explicit allowlisting.
+- A backend polling loop transitions approved due jobs to `awaiting_confirmation` only. It does not autonomously create or execute plans. The owner must confirm the occurrence; generated FALCON plans separately require normal approval and enqueue.
+- Schedule listing is read-only. Runtime and Windows behavior remain unverified until the consolidated final test phase.
