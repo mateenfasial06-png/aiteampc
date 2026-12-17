@@ -453,3 +453,10 @@
 - Concurrent/replayed confirmation requests cannot both create a plan. On a handled creation failure, the occurrence returns to `awaiting_confirmation` for an explicit retry.
 - Recurring jobs still only advance their next due time after a confirmed plan is successfully created; generated plans remain separately pending owner approval.
 - A hard process crash during the external model/plan call can still leave an occurrence in `processing`; restart recovery and an explicit interrupted-occurrence review action remain release tasks.
+
+
+## 48. Scheduler restart recovery
+
+- Backend startup now finds scheduler occurrences left in `processing` by a hard process interruption and marks them `interrupted` with an audit warning.
+- Interrupted occurrences are never automatically replayed because the previous model call may already have created a plan before the crash.
+- The owner can inspect the occurrence and cancel it; a fresh schedule can be created deliberately. This avoids silent duplicate plan generation.
