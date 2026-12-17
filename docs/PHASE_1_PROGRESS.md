@@ -297,3 +297,11 @@
 - Provider request payloads now apply the configured output-token budgets and timeout. Vision uses its own bounded budget.
 - Automatic provider fallback and silent switching remain disabled. The user-selected provider is either accepted under policy or rejected; missing keys and provider errors are not hidden by an automatic switch.
 - This increment wires policy into provider execution, but model/provider compatibility, quotas, network failures and Windows behavior remain for consolidated final testing.
+
+
+## 30. Project-bound FALCON execution context
+
+- Added migration 19 to persist a project ID on FALCON plans and every run step.
+- Plan creation can now target a local project. FALCON may only assign specialists already assigned to that project; plan enqueue repeats the assignment check to prevent stale or altered assignments from bypassing project scope.
+- Run workers recheck the specialist's current project assignment before execution and load only that project's scoped memory alongside the agent's other visible memory scopes.
+- Plans without a project remain supported for general tasks and scheduled jobs. Project IDs are optional and no arbitrary filesystem root is accepted from the plan API.
