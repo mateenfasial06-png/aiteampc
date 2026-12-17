@@ -75,6 +75,40 @@ def transcribe_audio(audio_base64: str, provider: str = "groq", slot: int = 1,
             "audio_saved": False, "requires_user_review": True}
 
 
+def list_installed_voices() -> dict:
+    """List installed Windows SAPI voices without installing or changing anything."""
+    if os.name != "nt":
+        raise RuntimeError("Installed speech voices are available on Windows only.")
+    script = (
+        "Add-Type -AssemblyName System.Speech; "
+        "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+        "$items=@($s.GetInstalledVoices() | ForEach-Object { "
+        "[PSCustomObject]@{name=$_.VoiceInfo.Name;gender=[string]$_.VoiceInfo.Gender;culture=$_.VoiceInfo.Culture.Name} "
+        "}); $s.Dispose(); ConvertTo-Json -InputObject $items -Compress"
+    )
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, text=True, timeout=10,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode != 0:
+        raise RuntimeError("Could not enumerate installed Windows speech voices.")
+    import json
+    try:
+        items = json.loads(result.stdout or "[]")
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Windows speech voice list was not valid JSON.") from exc
+    if isinstance(items, dict):
+        items = [items]
+    if not isinstance(items, list):
+        raise RuntimeError("Windows speech voice list has an invalid shape.")
+    return {"voices": [
+        {"name": str(item.get("name", ""))[:100], "gender": str(item.get("gender", ""))[:20],
+         "culture": str(item.get("culture", ""))[:20]}
+        for item in items if isinstance(item, dict) and item.get("name")
+    ], "preferred_gender": "Male when installed; otherwise Windows default."}
+
+
 def speak_text(text: str, voice_name: str | None = None) -> dict:
     """Speak text locally with Windows SAPI; text is not sent to a hosted TTS service."""
     global _speech_process
@@ -93,7 +127,9 @@ def speak_text(text: str, voice_name: str | None = None) -> dict:
         "Add-Type -AssemblyName System.Speech; "
         "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer; "
         "if($voice){$v=$s.GetInstalledVoices() | Where-Object {$_.VoiceInfo.Name -eq $voice} | Select-Object -First 1; "
-        "if(-not $v){throw 'Requested voice is not installed.'}; $s.SelectVoice($voice)}; "
+        "if(-not $v){throw 'Requested voice is not installed.'}; $s.SelectVoice($voice)} "
+        "else {$m=$s.GetInstalledVoices() | Where-Object {$_.VoiceInfo.Gender -eq 'Male'} | Select-Object -First 1; "
+        "if($m){$s.SelectVoice($m.VoiceInfo.Name)}}; "
         "$s.Speak($text); $s.Dispose()"
     )
     with _speech_lock:
