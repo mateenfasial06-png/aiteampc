@@ -346,8 +346,11 @@ def list_skill_packages(agent_id: str | None = None, department: str | None = No
     if agent_id and agent_id not in get_agent_ids():
         raise HTTPException(status_code=422, detail="Unknown agent_id.")
     try:
-        return get_skill_packages(agent_id=agent_id, department=department,
-                                  include_disabled=include_disabled)
+        packages = get_skill_packages(agent_id=agent_id, department=department,
+                                       include_disabled=include_disabled)
+        summary_fields = ("id", "name", "version", "department", "owner_agent",
+                          "purpose", "risk_class", "enabled", "executable")
+        return [{key: item[key] for key in summary_fields} for item in packages]
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
