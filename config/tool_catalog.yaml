@@ -5,7 +5,7 @@ tools:
     actions: [capture_screen, inspect_visible_window]
     risk: read_only
   desktop:
-    actions: [list_windows, focus_window, move_mouse, click, type_text, press_key, hotkey, scroll]
+    actions: [list_windows, focus_window, move_mouse, click, type_text, press_key, hotkey, scroll, navigate_public_https]
     risk: controlled_local_interaction
   browser:
     actions: [list_browser_windows, focus_browser, capture_browser, navigate_public_https, analyze_visible_page, click_visual_target]
