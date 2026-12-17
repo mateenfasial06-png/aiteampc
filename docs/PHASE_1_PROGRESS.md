@@ -445,3 +445,11 @@
 - Memory update, archive, restore and delete now preserve the previous version in the revision table before mutating/removing the current row. Existing version increments remain intact.
 - Added owner-readable `GET /api/v1/memory/scoped/{memory_id}/versions` with a bounded limit; revision reads apply the same memory-scope write-ownership check and expose stored snapshots plus actor/change metadata.
 - Revision snapshots remain local; no content is copied into audit metadata. This is source implementation only; consolidated migration, privacy and recovery tests remain deferred.
+
+
+## 47. Scheduler confirmation idempotency
+
+- Confirmed scheduled-plan creation now atomically claims an occurrence by moving it from `awaiting_confirmation` to `processing` before generating a plan.
+- Concurrent/replayed confirmation requests cannot both create a plan. On a handled creation failure, the occurrence returns to `awaiting_confirmation` for an explicit retry.
+- Recurring jobs still only advance their next due time after a confirmed plan is successfully created; generated plans remain separately pending owner approval.
+- A hard process crash during the external model/plan call can still leave an occurrence in `processing`; restart recovery and an explicit interrupted-occurrence review action remain release tasks.
