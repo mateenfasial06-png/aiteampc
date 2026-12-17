@@ -23,6 +23,26 @@ _EMPTY = {
     ("processes", "list_ai_army_processes"),
 }
 
+_SCHEMA_ACTIONS = {
+    ("desktop", "focus_window"), ("desktop", "switch_application"),
+    ("desktop", "move_mouse"), ("desktop", "click"), ("desktop", "type_text"),
+    ("desktop", "press_key"), ("desktop", "hotkey"), ("desktop", "scroll"),
+    ("desktop", "navigate_public_https"),
+    ("browser", "focus_browser"), ("browser", "navigate_public_https"),
+    ("browser", "click"), ("browser", "click_visual_target"),
+    ("browser", "type_text"), ("browser", "press_key"), ("browser", "scroll"),
+    ("applications", "launch_editor"),
+    ("filesystem", "read_workspace_file"), ("filesystem", "propose_file_edit"),
+    ("filesystem", "apply_approved_edit"), ("filesystem", "propose_restore"),
+    ("terminal", "propose_command"), ("terminal", "run_approved_command"),
+    ("system", "read_resource_usage"), ("processes", "inspect_process"),
+}
+
+
+def has_tool_schema(tool: str, action: str) -> bool:
+    return (tool, action) in _EMPTY or (tool, action) in _SCHEMA_ACTIONS
+
+
 _ALLOWED_KEYS = {
     "enter", "tab", "esc", "escape", "backspace", "delete", "space",
     "up", "down", "left", "right", "home", "end", "pageup", "pagedown",
