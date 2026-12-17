@@ -390,3 +390,5 @@
 - Source type and source reference remain stored with each memory record. These metadata fields are included in the owner memory review API; secret rejection and versioned edits remain in force.
 
 - Scoped memory creation now atomically skips exact active duplicates within the same scope/owner/project boundary and records a metadata-only audit event; archived entries do not block a new active record.
+
+- Agent chat and FALCON run steps now select model task budgets by canonical role: FALCON planning, AXEL coding, ARES/TITAN/HUNTER research, specialist review for PC/creative/security roles, and MAXIMUS conversation. Provider choices remain explicit and no automatic fallback is enabled.
