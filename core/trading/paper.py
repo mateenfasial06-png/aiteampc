@@ -179,11 +179,15 @@ class PaperTradingStore:
             raise ValueError("Symbol contains unsupported characters.")
         if currency != portfolio["base_currency"]:
             raise ValueError("Mark currency must match the portfolio base currency.")
-        trades = self.list_trades(portfolio_id, limit=500)
+        with get_connection() as connection:
+            trades = connection.execute(
+                """SELECT side,quantity FROM paper_trades
+                   WHERE portfolio_id=? AND symbol=? ORDER BY created_at,id""",
+                (portfolio_id, clean_symbol),
+            ).fetchall()
         held = _ZERO
-        for item in reversed(trades):
-            if item["symbol"] == clean_symbol:
-                held += Decimal(item["quantity"]) if item["side"] == "buy" else -Decimal(item["quantity"])
+        for item in trades:
+            held += Decimal(item["quantity"]) if item["side"] == "buy" else -Decimal(item["quantity"])
         if held <= 0:
             raise ValueError("A mark price can only be set for an open long position.")
         now = datetime.now(timezone.utc).isoformat()
