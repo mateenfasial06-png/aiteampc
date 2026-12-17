@@ -194,3 +194,4 @@ owner_actions:
   paper_trading:
     - create_portfolio
     - record_trade
+    - set_mark_price
