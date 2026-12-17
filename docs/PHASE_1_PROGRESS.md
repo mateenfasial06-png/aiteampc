@@ -437,3 +437,11 @@
 - MAXIMUS final review now receives safely parsed structured specialist outputs alongside output-schema validation status/errors. Malformed stored JSON is represented as an evidence warning rather than crashing review preparation.
 - A run cannot receive a complete verdict when a declared skill output schema failed validation; the review is downgraded to partial and the affected steps are recorded as gaps.
 - Consolidated testing remains deferred until the implementation phases are complete.
+
+
+## 46. Scoped-memory revision history
+
+- Added migration 27 with durable, immutable pre-change snapshots keyed by memory ID and version.
+- Memory update, archive, restore and delete now preserve the previous version in the revision table before mutating/removing the current row. Existing version increments remain intact.
+- Added owner-readable `GET /api/v1/memory/scoped/{memory_id}/versions` with a bounded limit; revision reads apply the same memory-scope write-ownership check and expose stored snapshots plus actor/change metadata.
+- Revision snapshots remain local; no content is copied into audit metadata. This is source implementation only; consolidated migration, privacy and recovery tests remain deferred.
