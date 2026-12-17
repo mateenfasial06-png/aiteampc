@@ -147,3 +147,7 @@ owner_actions:
     - create
     - update_status
     - delete
+  orchestration:
+    - start_run
+    - resume_run
+    - cancel_run
