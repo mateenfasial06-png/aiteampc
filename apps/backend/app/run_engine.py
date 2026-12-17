@@ -471,16 +471,15 @@ def _execute_run(run_id: str, cancel_event: threading.Event, start_step_index: i
                            updated_at=excluded.updated_at, resumed_at=NULL""",
                         (run_id, step["id"], handoff_status, pending_requests, now, now),
                     )
-                else:
-                    next_step = connection.execute(
-                        "SELECT id FROM run_steps WHERE run_id=? AND step_index=?",
-                        (run_id, step["step_index"] + 1),
-                    ).fetchone()
-                    if next_step:
-                        connection.execute(
-                            "UPDATE run_steps SET status='queued', updated_at=? WHERE id=? AND status='blocked'",
-                            (now, next_step["id"]),
-                        )
+                next_step = connection.execute(
+                    "SELECT id FROM run_steps WHERE run_id=? AND step_index=?",
+                    (run_id, step["step_index"] + 1),
+                ).fetchone()
+                if next_step:
+                    connection.execute(
+                        "UPDATE run_steps SET status='queued', updated_at=? WHERE id=? AND status='blocked'",
+                        (now, next_step["id"]),
+                    )
                 connection.execute("UPDATE task_runs SET updated_at=? WHERE id=? AND status='running'", (now, run_id))
             if pending_requests:
                 record_audit_event("task_run_paused_for_approval", actor="falcon", target=run_id,
