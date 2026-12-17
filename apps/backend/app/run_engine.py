@@ -132,6 +132,9 @@ def recover_interrupted_runs() -> int:
                    updated_at=? WHERE run_id=? AND status='running'""",
                 (now, run_id),
             )
+    for row in rows:
+        record_audit_event("task_run_interrupted", actor="system", target=row["id"], outcome="failure",
+                           metadata={"recovery": "explicit_user_resume_required"})
     return len(rows)
 
 
