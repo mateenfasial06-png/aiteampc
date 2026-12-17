@@ -649,7 +649,7 @@ def read_workspace_file(payload: WorkspaceReadPayload) -> dict:
 @app.post("/api/v1/workspace/propose-edit", tags=["workspace"])
 def propose_workspace_edit(payload: WorkspaceEditPayload) -> dict:
     try:
-        return file_editor.propose_edit(payload.path, payload.content)
+        return execute_registered_tool("filesystem", "propose_file_edit", {"relative_path": payload.path, "new_content": payload.content}, agent_id="axel")
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -697,7 +697,7 @@ def apply_workspace_change(change_id: str) -> dict:
 @app.post("/api/v1/workspace/changes/{change_id}/propose-restore", tags=["workspace"])
 def propose_workspace_restore(change_id: str) -> dict:
     try:
-        return file_editor.propose_restore(change_id)
+        return execute_registered_tool("filesystem", "propose_restore", {"change_id": change_id}, agent_id="axel")
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (RuntimeError, ValueError) as exc:
@@ -712,7 +712,7 @@ def list_terminal_commands() -> list[dict]:
 @app.post("/api/v1/terminal/propose", tags=["terminal"])
 def propose_terminal_command(payload: TerminalCommandProposalPayload) -> dict:
     try:
-        return terminal_runner.propose_command(payload.command_id)
+        return execute_registered_tool("terminal", "propose_command", {"command_id": payload.command_id}, agent_id="axel")
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -750,8 +750,7 @@ def run_terminal_command(command_id: str) -> dict:
 
 @app.post("/api/v1/terminal/cancel", tags=["terminal"])
 def cancel_terminal_commands() -> dict:
-    terminal_runner.cancel_all()
-    return {"cancelled": True}
+    return execute_registered_tool("terminal", "cancel_command", agent_id="axel")
 
 
 @app.get("/api/v1/development-tools", tags=["development"])
