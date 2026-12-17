@@ -1042,7 +1042,7 @@ def _submit_agent_tool_request(
     with get_connection() as connection:
         connection.execute(
             """INSERT INTO agent_tool_requests
-               (id, agent_id, tool_name, action, summary, arguments_json, task_id,
+               (id, agent_id, tool_name, action, summary, arguments_json, task_id, source_step_id,
                 status, execution_status, result_json, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', '{}', ?)""",
             (request_id, agent_id, tool_name, action, clean_summary, encoded,
@@ -1201,6 +1201,27 @@ def execute_approved_agent_tool_request(request_id: str) -> dict:
                 "UPDATE agent_tool_requests SET execution_status = 'failed', result_json = ?, executed_at = ? WHERE id = ? AND execution_status = 'executing'",
                 (json.dumps(failure, ensure_ascii=False), now_iso(), request_id),
             )
+            if source_step_id:
+                step = connection.execute(
+                    "SELECT id, agent_id, tool_results_json FROM run_steps WHERE id = ?",
+                    (source_step_id,),
+                ).fetchone()
+                if step and step["agent_id"] == agent_id:
+                    try:
+                        returned = json.loads(step["tool_results_json"] or "[]")
+                    except (TypeError, ValueError):
+                        returned = []
+                    if not isinstance(returned, list):
+                        returned = []
+                    returned.append({
+                        "request_id": request_id, "tool": tool_name, "action": action,
+                        "execution_status": "failed", "result": failure,
+                        "returned_at": now_iso(),
+                    })
+                    connection.execute(
+                        "UPDATE run_steps SET tool_results_json = ?, updated_at = ? WHERE id = ?",
+                        (json.dumps(returned[-20:], ensure_ascii=False, default=str), now_iso(), source_step_id),
+                    )
         record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
                            outcome="failure", metadata={"tool": tool_name, "action": action,
                            "error": failure["error"][:300]})
