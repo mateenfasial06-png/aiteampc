@@ -8,7 +8,7 @@ tools:
     actions: [list_windows, focus_window, move_mouse, click, type_text, press_key, hotkey, scroll, navigate_public_https]
     risk: controlled_local_interaction
   browser:
-    actions: [list_browser_windows, focus_browser, capture_browser, navigate_public_https, analyze_visible_page, click_visual_target]
+    actions: [list_browser_windows, focus_browser, capture_browser, navigate_public_https, analyze_visible_page, click_visual_target, click, type_text, press_key, scroll]
     risk: controlled_external_interface
   applications:
     actions: [discover_installed_editors, launch_editor, switch_application]
