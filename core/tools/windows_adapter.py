@@ -18,6 +18,7 @@ except ModuleNotFoundError:
 from core.tools.registry import ToolRegistry
 from core.memory.store import MemoryStore
 from core.knowledge.store import KnowledgeStore
+from core.projects.store import ProjectStore
 from core.tools import process_manager
 from core.skills.registry import resolve_agent_skills
 
@@ -123,6 +124,14 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         lambda a: MemoryStore().archive(str(a["memory_id"]), actor_agent_id="user"))
     add("memory", "restore_scoped", "memory_manager",
         lambda a: MemoryStore().restore(str(a["memory_id"]), actor_agent_id="user"))
+
+    # Project ownership and agent assignments remain local owner decisions.
+    add("projects", "create", "system_security", lambda a: ProjectStore().create(
+        name=str(a["name"]), description=str(a.get("description", "")), agent_ids=a.get("agent_ids", []),
+    ))
+    add("projects", "assign_agents", "system_security", lambda a: ProjectStore().assign_agents(
+        str(a["project_id"]), a.get("agent_ids", []),
+    ))
 
     # Owner-managed knowledge library. Agents receive read-only knowledge context.
     add("knowledge", "create", "system_security", lambda a: KnowledgeStore().create(
