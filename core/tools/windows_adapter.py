@@ -20,7 +20,7 @@ from core.memory.store import MemoryStore
 from core.knowledge.store import KnowledgeStore
 from core.projects.store import ProjectStore
 from core.tools import process_manager
-from core.skills.registry import resolve_agent_skills
+from core.skills.registry import resolve_agent_skills, set_skill_package_enabled
 
 
 def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> None:
@@ -126,6 +126,11 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         lambda a: MemoryStore().archive(str(a["memory_id"]), actor_agent_id="user"))
     add("memory", "restore_scoped", "memory_manager",
         lambda a: MemoryStore().restore(str(a["memory_id"]), actor_agent_id="user"))
+
+    # Skill package activation is an owner-controlled local configuration action.
+    add("skills", "set_enabled", "system_security", lambda a: set_skill_package_enabled(
+        str(a["skill_id"]), a["enabled"], actor="local_user",
+    ))
 
     # Project ownership and agent assignments remain local owner decisions.
     add("projects", "create", "system_security", lambda a: ProjectStore().create(
