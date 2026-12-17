@@ -412,3 +412,10 @@
 - Reworked all 213 declarative skill packages across all 12 departments from repeated department-wide templates into skill-name-specific purposes, workflows, instructions, quality checks and deliverables.
 - Bumped the built-in package content version to 1.1.0. Ownership, enabled/disabled overrides, memory-scope declarations, permission boundaries, object input/output schemas and non-executable policy are preserved.
 - Packages remain declarative guidance. They do not grant tools or execute arbitrary code; specialist work still flows through the approved model/runtime and central owner/tool policy.
+
+
+## 43. MAXIMUS intent routing foundation
+
+- Added deterministic, bounded intent classification for conversation, coding/project work, research, finance, paper trading, PC operation, e-commerce, marketing/creative, business workflows, productivity and system/security tasks.
+- Added a read-only `POST /api/v1/maximus/intent` endpoint returning suggested specialist/mode, confidence, matched signals, alternatives and explicit owner-approval boundaries.
+- Classification never creates a plan, executes a tool, changes settings or starts external work. Ambiguous requests fall back to MAXIMUS chat; multi-step specialist work still requires explicit FALCON plan creation and owner approval.
