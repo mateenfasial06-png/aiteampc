@@ -112,11 +112,12 @@ The following Phase 1 work has been committed to `main`:
 - Canonical nine-agent registry validation is shared by the API and core.
 - Tool permission evaluation binds an agent to its configured permission profile.
 - Emergency Stop cancels queued/running orchestration runs and blocks state-changing tools; a narrow allowlist of read-only inspection remains available.
-- Desktop/browser inspection, focus, PC inventory, editor discovery and workspace read routes now call the central Tool Registry.
+- Desktop/browser inspection, focus, public HTTPS navigation, PC inventory, editor discovery, workspace reads and safe file/terminal proposals now call the central Tool Registry.
+- Dashboard website-navigation controls request a short-lived, exact-argument approval ticket before execution.
 - Core policy and approval-gate tests have been added; execution of the full test suite remains deferred to Phase 10 as requested.
 
 Still pending in Phase 1:
-- Migrate every remaining action-capable legacy route (desktop/browser interaction, navigation, file apply/restore, terminal execution and editor launch) through the same registry and exact approval-ticket flow.
+- Migrate every remaining action-capable legacy route (desktop/browser click/type/key/scroll, file apply/restore, terminal execution and editor launch) through the same registry and exact approval-ticket flow.
 - Ensure route-level request validation, bounded execution and audit semantics are consistent.
 - Reconcile the UI with the central approval flow before protected legacy routes are switched over.
 
