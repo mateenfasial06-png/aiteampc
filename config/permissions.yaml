@@ -121,6 +121,7 @@ owner_actions:
     - list_browser_windows
     - focus_browser
     - capture_browser
+    - analyze_visible_page
     - navigate_public_https
     - click
     - click_visual_target
