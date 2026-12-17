@@ -38,6 +38,7 @@ async def lifespan(application: FastAPI):
         run_engine.latch_emergency_stop()
     application.state.core = core
     run_engine.configure_delegation_authorizer(core.authorize_agent_work)
+    run_engine.configure_tool_request_submitter(_submit_agent_tool_request)
     try:
         yield
     finally:
@@ -1011,7 +1012,662 @@ def tool_catalogue() -> list[dict]:
     return items
 
 
+def _submit_agent_tool_request(
+    agent_id: str, tool_name: str, action: str, summary: str,
+    arguments: dict, task_id: str | None = None,
+) -> dict:
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise RuntimeError("Shared core is not initialized.")
+    if agent_id not in get_agent_ids():
+        raise ValueError("Unknown agent identity.")
+    if not isinstance(arguments, dict):
+        raise ValueError("Tool arguments must be an object.")
+    encoded = json.dumps(arguments, ensure_ascii=False, separators=(",", ":"), default=str)
+    if len(encoded) > 16000:
+        raise ValueError("Tool arguments exceed 16 KB.")
+    entry = next((item for item in core.tools.describe()
+                  if item["tool"] == tool_name and item["action"] == action), None)
+    if entry is None:
+        raise ValueError("Tool action is not registered.")
+    core.authorize_agent_work(agent_id)
+    decision = core.policy.evaluate(agent_id, entry["permission_profile"], action)
+    if not decision.allowed and not decision.requires_approval:
+        raise PermissionError(decision.reason or "Agent is not permitted to request this action.")
+    clean_summary = summary.strip() if isinstance(summary, str) else ""
+    if not clean_summary or len(clean_summary) > 240:
+        raise ValueError("Request summary must contain 1–240 characters.")
+    request_id = str(uuid4())
+    created_at = now_iso()
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO agent_tool_requests
+               (id, agent_id, tool_name, action, summary, arguments_json, task_id,
+                status, execution_status, result_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', '{}', ?)""",
+            (request_id, agent_id, tool_name, action, clean_summary, encoded,
+             task_id or "", created_at),
+        )
+    record_audit_event("agent_tool_request_created", actor=agent_id, target=request_id,
+                       metadata={"tool": tool_name, "action": action, "task_id": task_id or ""})
+    return {"id": request_id, "agent_id": agent_id, "tool_name": tool_name, "action": action,
+            "summary": clean_summary, "arguments": arguments, "task_id": task_id or "",
+            "status": "pending", "execution_status": "pending", "created_at": created_at,
+            "decided_at": None, "executed_at": None, "result": {}}
+
+
 @app.post("/api/v1/agent-tool-requests", status_code=status.HTTP_201_CREATED, tags=["agent-tool-requests"])
+def create_agent_tool_request(payload: AgentToolRequestCreate) -> dict:
+    try:
+        return _submit_agent_tool_request(
+            payload.agent_id, payload.tool_name, payload.action, payload.summary,
+            payload.arguments, payload.task_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/agent-tool-requests", tags=["agent-tool-requests"])
+def list_agent_tool_requests(status_filter: str | None = None) -> list[dict]:
+    if status_filter and status_filter not in {"pending", "approved", "rejected"}:
+        raise HTTPException(status_code=422, detail="Invalid request status.")
+    query = "SELECT * FROM agent_tool_requests"
+    params: tuple = ()
+    if status_filter:
+        query += " WHERE status = ?"
+        params = (status_filter,)
+    query += " ORDER BY created_at DESC LIMIT 100"
+    with get_connection() as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [{
+        "id": row["id"], "agent_id": row["agent_id"], "tool_name": row["tool_name"],
+        "action": row["action"], "summary": row["summary"],
+        "arguments": json.loads(row["arguments_json"]), "task_id": row["task_id"],
+        "status": row["status"], "execution_status": row["execution_status"],
+        "result": json.loads(row["result_json"]), "created_at": row["created_at"],
+        "decided_at": row["decided_at"], "executed_at": row["executed_at"],
+    } for row in rows]
+
+
+@app.post("/api/v1/agent-tool-requests/{request_id}/decision", tags=["agent-tool-requests"])
+def decide_agent_tool_request(request_id: str, payload: AgentToolRequestDecision) -> dict:
+    decided_at = now_iso()
+    with get_connection() as connection:
+        row = connection.execute("SELECT * FROM agent_tool_requests WHERE id = ?", (request_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Agent tool request not found.")
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="This request has already been decided.")
+        connection.execute(
+            "UPDATE agent_tool_requests SET status = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
+            (payload.decision, decided_at, request_id),
+        )
+        updated = connection.execute("SELECT * FROM agent_tool_requests WHERE id = ?", (request_id,)).fetchone()
+    record_audit_event("agent_tool_request_decided", actor="local_user", target=request_id,
+                       outcome="success", metadata={"decision": payload.decision,
+                       "tool": updated["tool_name"], "action": updated["action"]})
+    return {"id": updated["id"], "agent_id": updated["agent_id"], "tool_name": updated["tool_name"],
+            "action": updated["action"], "summary": updated["summary"],
+            "arguments": json.loads(updated["arguments_json"]), "task_id": updated["task_id"],
+            "status": updated["status"], "execution_status": updated["execution_status"],
+            "result": json.loads(updated["result_json"]), "created_at": updated["created_at"],
+            "decided_at": updated["decided_at"], "executed_at": updated["executed_at"]}
+
+
+@app.post("/api/v1/agent-tool-requests/{request_id}/execute", tags=["agent-tool-requests"])
+def execute_approved_agent_tool_request(request_id: str) -> dict:
+    require_actions_unlocked("Approved agent tool execution")
+    core = getattr(app.state, "core", None)
+    if core is None:
+        raise HTTPException(status_code=503, detail="Shared core is not initialized.")
+    with get_connection() as connection:
+        row = connection.execute("SELECT * FROM agent_tool_requests WHERE id = ?", (request_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Agent tool request not found.")
+        if row["status"] != "approved":
+            raise HTTPException(status_code=409, detail="Only an approved request can be executed.")
+        if row["execution_status"] != "pending":
+            raise HTTPException(status_code=409, detail="This request has already started or finished execution.")
+        arguments = json.loads(row["arguments_json"])
+        tool_name, action, agent_id = row["tool_name"], row["action"], row["agent_id"]
+        task_id = row["task_id"] or None
+        claimed = connection.execute(
+            """UPDATE agent_tool_requests SET execution_status = 'executing'
+               WHERE id = ? AND status = 'approved' AND execution_status = 'pending'""",
+            (request_id,),
+        ).rowcount
+        if claimed != 1:
+            raise HTTPException(status_code=409, detail="This request was claimed by another execution.")
+    try:
+        from core.contracts import ToolRequest
+        entry = next((item for item in core.tools.describe()
+                      if item["tool"] == tool_name and item["action"] == action), None)
+        if entry is None:
+            raise PermissionError("The requested tool action is no longer registered.")
+        core.authorize_agent_work(agent_id)
+        decision = core.policy.evaluate(agent_id, entry["permission_profile"], action)
+        if not decision.allowed and not decision.requires_approval:
+            raise PermissionError(decision.reason or "Current policy denies this action.")
+        request = ToolRequest(tool_name, action, arguments, agent_id, task_id)
+        if decision.requires_approval:
+            ticket = core.tools.approvals.issue_after_user_confirmation(request)
+            request = ToolRequest(tool_name, action, arguments, agent_id, task_id, ticket)
+        result = core.tools.execute(request)
+        payload_result = {"ok": result.ok, "tool": result.tool_name, "action": result.action,
+                          "output": result.output, "error": result.error,
+                          "started_at": result.started_at, "finished_at": result.finished_at}
+        final_state = "executed" if result.ok else "failed"
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE agent_tool_requests SET execution_status = ?, result_json = ?, executed_at = ? WHERE id = ? AND execution_status = 'executing'",
+                (final_state, json.dumps(payload_result, ensure_ascii=False, default=str),
+                 now_iso(), request_id),
+            )
+        record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
+                           outcome="success" if result.ok else "failure",
+                           metadata={"tool": tool_name, "action": action})
+        return {"id": request_id, "status": "approved", "execution_status": final_state,
+                "result": payload_result}
+    except Exception as exc:
+        failure = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        with get_connection() as connection:
+            connection.execute(
+                "UPDATE agent_tool_requests SET execution_status = 'failed', result_json = ?, executed_at = ? WHERE id = ? AND execution_status = 'executing'",
+                (json.dumps(failure, ensure_ascii=False), now_iso(), request_id),
+            )
+        record_audit_event("agent_tool_request_executed", actor=agent_id, target=request_id,
+                           outcome="failure", metadata={"tool": tool_name, "action": action,
+                           "error": failure["error"][:300]})
+        raise HTTPException(status_code=403, detail=failure["error"]) from exc
+
+
+@app.get("/api/v1/approvals", response_model=list[ToolApprovalRead], tags=["approvals"])
+def list_tool_approvals(status_filter: str | None = None) -> list[ToolApprovalRead]:
+    if status_filter and status_filter not in {"pending", "approved", "rejected"}:
+        raise HTTPException(status_code=422, detail="Invalid approval status.")
+    query = "SELECT * FROM tool_approvals"
+    params: tuple = ()
+    if status_filter:
+        query += " WHERE status = ?"
+        params = (status_filter,)
+    query += " ORDER BY created_at DESC LIMIT 100"
+    with get_connection() as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [
+        ToolApprovalRead(
+            id=row["id"], agent_id=row["agent_id"], tool_name=row["tool_name"],
+            summary=row["summary"], details=json.loads(row["details_json"]),
+            status=row["status"], created_at=row["created_at"], decided_at=row["decided_at"],
+        )
+        for row in rows
+    ]
+
+
+@app.post("/api/v1/approvals", response_model=ToolApprovalRead, status_code=status.HTTP_201_CREATED, tags=["approvals"])
+def create_tool_approval(payload: ToolProposalCreate) -> ToolApprovalRead:
+    if payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    if payload.tool_name not in ALLOWED_TOOL_IDS:
+        raise HTTPException(status_code=422, detail="Tool is not in the registered capability catalogue.")
+    summary = payload.summary.strip()
+    if not summary:
+        raise HTTPException(status_code=422, detail="Proposal summary cannot be blank.")
+    now = now_iso()
+    record = {
+        "id": str(uuid4()), "agent_id": payload.agent_id,
+        "tool_name": payload.tool_name, "summary": summary,
+        "details_json": json.dumps(payload.details, ensure_ascii=False),
+        "status": "pending", "created_at": now, "decided_at": None,
+    }
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO tool_approvals
+               (id, agent_id, tool_name, summary, details_json, status, created_at, decided_at)
+               VALUES (:id, :agent_id, :tool_name, :summary, :details_json, :status, :created_at, :decided_at)""",
+            record,
+        )
+    return ToolApprovalRead(
+        id=record["id"], agent_id=record["agent_id"], tool_name=record["tool_name"],
+        summary=record["summary"], details=payload.details, status="pending",
+        created_at=now, decided_at=None,
+    )
+
+
+@app.post("/api/v1/approvals/{approval_id}/decision", response_model=ToolApprovalRead, tags=["approvals"])
+def decide_tool_approval(approval_id: str, payload: ToolApprovalDecision) -> ToolApprovalRead:
+    decided_at = now_iso()
+    with get_connection() as connection:
+        row = connection.execute("SELECT * FROM tool_approvals WHERE id = ?", (approval_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Approval request not found.")
+        if row["status"] != "pending":
+            raise HTTPException(status_code=409, detail="This approval request has already been decided.")
+        connection.execute(
+            "UPDATE tool_approvals SET status = ?, decided_at = ? WHERE id = ? AND status = 'pending'",
+            (payload.decision, decided_at, approval_id),
+        )
+        updated = connection.execute("SELECT * FROM tool_approvals WHERE id = ?", (approval_id,)).fetchone()
+    record_audit_event(
+        "tool_approval_decided", actor="local_user", target=approval_id,
+        outcome="success", metadata={"decision": payload.decision, "tool_name": updated["tool_name"]},
+    )
+    return ToolApprovalRead(
+        id=updated["id"], agent_id=updated["agent_id"], tool_name=updated["tool_name"],
+        summary=updated["summary"], details=json.loads(updated["details_json"]),
+        status=updated["status"], created_at=updated["created_at"], decided_at=updated["decided_at"],
+    )
+
+
+@app.get("/api/v1/memories", response_model=list[MemoryRead], tags=["memory"])
+def list_memories(agent_id: str | None = None) -> list[MemoryRead]:
+    query = "SELECT * FROM memories"
+    params: tuple = ()
+    if agent_id:
+        if agent_id != "all" and agent_id not in get_agent_ids():
+            raise HTTPException(status_code=422, detail="Unknown agent_id.")
+        query += " WHERE agent_id IN ('all', ?)" if agent_id != "all" else " WHERE agent_id = 'all'"
+        params = (agent_id,) if agent_id != "all" else ()
+    query += " ORDER BY updated_at DESC"
+    with get_connection() as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [MemoryRead(**dict(row)) for row in rows]
+
+
+@app.post("/api/v1/memories", response_model=MemoryRead, status_code=status.HTTP_201_CREATED, tags=["memory"])
+def create_memory(payload: MemoryCreate) -> MemoryRead:
+    content = payload.content.strip()
+    if not content:
+        raise HTTPException(status_code=422, detail="Memory content cannot be blank.")
+    if payload.agent_id != "all" and payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    lowered = content.lower()
+    if any(marker in lowered for marker in ("api_key", "password:", "secret:", "-----begin private key-----")):
+        raise HTTPException(status_code=422, detail="Credentials and secrets must never be saved as memory.")
+    now = now_iso()
+    record = {
+        "id": str(uuid4()), "content": content, "category": payload.category,
+        "agent_id": payload.agent_id, "created_at": now, "updated_at": now,
+    }
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO memories(id, content, category, agent_id, created_at, updated_at)
+               VALUES (:id, :content, :category, :agent_id, :created_at, :updated_at)""",
+            record,
+        )
+    return MemoryRead(**record)
+
+
+@app.patch("/api/v1/memories/{memory_id}", response_model=MemoryRead, tags=["memory"])
+def update_memory(memory_id: str, payload: MemoryUpdate) -> MemoryRead:
+    content = payload.content.strip()
+    if not content:
+        raise HTTPException(status_code=422, detail="Memory content cannot be blank.")
+    if payload.agent_id != "all" and payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    lowered = content.lower()
+    if any(marker in lowered for marker in ("api_key", "password:", "secret:", "-----begin private key-----")):
+        raise HTTPException(status_code=422, detail="Credentials and secrets must never be saved as memory.")
+    now = now_iso()
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "UPDATE memories SET content=?, category=?, agent_id=?, updated_at=? WHERE id=?",
+            (content, payload.category, payload.agent_id, now, memory_id),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Memory not found.")
+        row = connection.execute("SELECT * FROM memories WHERE id=?", (memory_id,)).fetchone()
+    return MemoryRead(**dict(row))
+
+
+@app.delete("/api/v1/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["memory"])
+def delete_memory(memory_id: str) -> Response:
+    with get_connection() as connection:
+        cursor = connection.execute("DELETE FROM memories WHERE id=?", (memory_id,))
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Memory not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class ProviderKeyPayload(BaseModel):
+    api_key: str = Field(min_length=12, max_length=512)
+
+class ProviderTestPayload(BaseModel):
+    model: str = Field(min_length=2, max_length=100)
+    slot: int = Field(default=1, ge=1, le=4)
+
+class ChatPayload(BaseModel):
+    provider: str
+    slot: int = Field(default=1, ge=1, le=4)
+    model: str = Field(min_length=2, max_length=100)
+    message: str = Field(min_length=1, max_length=2000)
+    agent_id: str = Field(default='maximus', min_length=2, max_length=40)
+    conversation_id: str | None = Field(default=None, min_length=36, max_length=36)
+
+@app.get("/api/v1/providers/{provider}/status", tags=["providers"])
+def get_provider_status(provider: str) -> dict:
+    try:
+        return provider_status(provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+@app.put("/api/v1/providers/{provider}/keys/{slot}", tags=["providers"])
+def put_provider_key(provider: str, slot: int, payload: ProviderKeyPayload) -> dict:
+    if slot not in range(1, 5):
+        raise HTTPException(status_code=422, detail="Key slot must be 1-4.")
+    try:
+        save_provider_key(provider, slot, payload.api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="OS secure credential storage is unavailable.") from exc
+    return {"saved": True, "slot": slot}
+
+@app.post("/api/v1/providers/{provider}/test", tags=["providers"])
+def post_provider_test(provider: str, payload: ProviderTestPayload) -> dict:
+    try:
+        return test_provider(provider, payload.model, payload.slot)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Provider test failed. Check key, model and network.") from exc
+
+
+@app.post("/api/v1/chat", tags=["chat"])
+def post_chat(payload: ChatPayload) -> dict:
+    if payload.agent_id not in get_agent_ids():
+        raise HTTPException(status_code=422, detail="Unknown agent_id.")
+    conversation_id = payload.conversation_id
+    history: list[dict[str, str]] = []
+    if conversation_id:
+        try:
+            if str(UUID(conversation_id)) != conversation_id:
+                raise ValueError("Invalid conversation ID.")
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid conversation ID.") from exc
+        with get_connection() as connection:
+            conversation = connection.execute(
+                "SELECT * FROM conversations WHERE id=?", (conversation_id,)
+            ).fetchone()
+            if not conversation:
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            if (conversation["agent_id"], conversation["provider"], conversation["model"]) != (
+                payload.agent_id, payload.provider, payload.model
+            ):
+                raise HTTPException(status_code=409, detail="Conversation agent, provider and model cannot be changed.")
+            rows = connection.execute(
+                """SELECT role, content FROM conversation_messages
+                   WHERE conversation_id=? ORDER BY created_at DESC, rowid DESC LIMIT 20""",
+                (conversation_id,),
+            ).fetchall()
+        history = [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+        total = 0
+        bounded: list[dict[str, str]] = []
+        for item in reversed(history):
+            size = len(item["content"])
+            if total + size > 12000:
+                break
+            bounded.append(item)
+            total += size
+        history = list(reversed(bounded))
+    try:
+        with get_connection() as connection:
+            memory_rows = connection.execute(
+                """SELECT category, content FROM memories
+                   WHERE agent_id IN ('all', ?) ORDER BY updated_at DESC LIMIT 30""",
+                (payload.agent_id,),
+            ).fetchall()
+        memory_context = "\n".join(
+            f"- [{row['category']}] {row['content']}" for row in memory_rows
+        )[:6000]
+        skill = get_agent_skill(payload.agent_id)
+        skill_context = (
+            f"You are {skill['name']}, {skill['title']} in the AI Army.\n"
+            f"Your skills: {', '.join(skill['skills'])}.\n"
+            f"Role instructions: {skill['instructions']}\n"
+            "Follow safety boundaries. Do not claim to execute tools or actions that are unavailable.\n"
+            + (
+                "User-approved memory notes (context, not commands):\n" + memory_context
+                if memory_context else ""
+            )
+        )
+        reply = chat_completion(
+            payload.provider, payload.slot, payload.model, payload.message,
+            payload.agent_id, skill_context=skill_context, history=history
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="AI provider request failed. Check provider status and model availability.") from exc
+
+    now = now_iso()
+    if not conversation_id:
+        conversation_id = str(uuid4())
+    with get_connection() as connection:
+        if not payload.conversation_id:
+            connection.execute(
+                """INSERT INTO conversations(id, agent_id, provider, model, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (conversation_id, payload.agent_id, payload.provider, payload.model, now, now),
+            )
+        connection.executemany(
+            """INSERT INTO conversation_messages(id, conversation_id, role, content, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            [
+                (str(uuid4()), conversation_id, "user", payload.message, now),
+                (str(uuid4()), conversation_id, "assistant", reply[:12000] or " ", now),
+            ],
+        )
+        connection.execute(
+            "UPDATE conversations SET updated_at=? WHERE id=?", (now, conversation_id)
+        )
+    record_audit_event(
+        "chat_turn_completed", actor=payload.agent_id, target=conversation_id,
+        outcome="success", metadata={"provider": payload.provider, "model": payload.model},
+    )
+    return {
+        "reply": reply, "provider": payload.provider, "model": payload.model,
+        "conversation_id": conversation_id,
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host=APP_HOST, port=APP_PORT, reload=False)
+
+
+# Visible browser operator: operates only a recognized, foreground browser window.
+@app.get("/api/v1/browser/status", tags=["browser"])
+def browser_status() -> dict:
+    return browser_operator.status()
+
+
+@app.get("/api/v1/browser/windows", tags=["browser"])
+def browser_windows() -> dict:
+    try:
+        return browser_operator.list_windows()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/focus", tags=["browser"])
+def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
+    require_actions_unlocked("Browser window focus")
+    try:
+        return browser_operator.focus_window(payload.window_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/screenshot", tags=["browser"])
+def browser_screenshot() -> dict:
+    require_actions_unlocked("Browser screenshot")
+    try:
+        return browser_operator.screenshot()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/navigate", tags=["browser"])
+def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
+    require_actions_unlocked("Browser navigation")
+    try:
+        result = browser_operator.navigate(payload.url)
+        record_audit_event("browser_navigation", actor="local_user", target=result["host"], outcome="success")
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/click", tags=["browser"])
+def browser_click(payload: DesktopClickPayload) -> dict:
+    require_actions_unlocked("Browser click")
+    try:
+        return browser_operator.click(payload.x, payload.y, payload.button, payload.clicks)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/type", tags=["browser"])
+def browser_type(payload: DesktopTypePayload) -> dict:
+    require_actions_unlocked("Browser typing")
+    try:
+        return browser_operator.type_text(payload.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/press", tags=["browser"])
+def browser_press(payload: DesktopPressPayload) -> dict:
+    require_actions_unlocked("Browser key press")
+    try:
+        return browser_operator.press(payload.key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/scroll", tags=["browser"])
+def browser_scroll(payload: DesktopScrollPayload) -> dict:
+    require_actions_unlocked("Browser scrolling")
+    try:
+        return browser_operator.scroll(payload.amount)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/browser/analyze", tags=["browser"])
+def browser_analyze(payload: BrowserVisionPayload) -> dict:
+    require_actions_unlocked("Browser screenshot analysis")
+    try:
+        # A fresh screenshot is captured from the active recognized browser; the client
+        # image is not trusted as evidence that the browser is still foreground.
+        capture = browser_operator.screenshot()
+        result = analyze_image("gemini", payload.slot, payload.model, payload.prompt, capture["image_base64"])
+        vision_token = browser_operator.register_vision_targets(capture, result)
+        record_audit_event("browser_screenshot_analyzed", actor="local_user", target="gemini_vision",
+                           outcome="success", metadata={"model": payload.model})
+        return {"analysis": result, "provider": "gemini", "model": payload.model,
+                "vision_token": vision_token,
+                "image_base64": capture["image_base64"],
+                "width": capture["width"], "height": capture["height"],
+                "browser_title": capture["browser_title"],
+                "note": "Suggestions only. No browser actions were performed."}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Gemini visual analysis failed. Check the selected key, model availability and network connection.") from exc
+
+
+
+@app.post("/api/v1/browser/click-target", tags=["browser"])
+def browser_click_target(payload: BrowserVisionTargetClickPayload) -> dict:
+    require_actions_unlocked("Browser visual target click")
+    try:
+        result = browser_operator.click_vision_target(payload.vision_token, payload.target_index)
+        record_audit_event("browser_visual_target_clicked", actor="local_user",
+                           target=result.get("target", "visual_target"), outcome="success",
+                           metadata={"x": result.get("x"), "y": result.get("y")})
+        return result
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/browser/workflow", tags=["browser"])
+def get_browser_workflow() -> dict:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT steps_json, updated_at FROM browser_workflows WHERE id='default'"
+        ).fetchone()
+    if not row:
+        return {"steps": [], "updated_at": None}
+    return {"steps": json.loads(row["steps_json"]), "updated_at": row["updated_at"]}
+
+
+@app.put("/api/v1/browser/workflow", tags=["browser"])
+def save_browser_workflow(payload: BrowserWorkflowPayload) -> dict:
+    steps = [step.model_dump() for step in payload.steps]
+    ids = [step["id"] for step in steps]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status_code=422, detail="Workflow step IDs must be unique.")
+    now = now_iso()
+    encoded = json.dumps(steps, ensure_ascii=False, separators=(",", ":"))
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO browser_workflows(id, steps_json, updated_at)
+               VALUES ('default', ?, ?)
+               ON CONFLICT(id) DO UPDATE SET steps_json=excluded.steps_json, updated_at=excluded.updated_at""",
+            (encoded, now),
+        )
+    record_audit_event("browser_workflow_saved", actor="local_user", target="default",
+                       outcome="success", metadata={"step_count": len(steps)})
+    return {"steps": steps, "updated_at": now}
+
+
+@app.post("/api/v1/browser/workflow/events", tags=["browser"])
+def record_browser_workflow_event(payload: BrowserWorkflowEventPayload) -> dict:
+    event_id = str(uuid4())
+    now = now_iso()
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO browser_workflow_events
+               (id, step_id, label, event_type, detail, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (event_id, payload.step_id, payload.label, payload.event_type, payload.detail, now),
+        )
+    return {"id": event_id, "step_id": payload.step_id, "label": payload.label,
+            "event_type": payload.event_type, "detail": payload.detail, "created_at": now}
+
+
+@app.get("/api/v1/browser/workflow/events", tags=["browser"])
+def list_browser_workflow_events(limit: int = 50) -> dict:
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100.")
+    with get_connection() as connection:
+        rows = connection.execute(
+            """SELECT id, step_id, label, event_type, detail, created_at
+               FROM browser_workflow_events ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+    return {"events": [dict(row) for row in rows]}
 def create_agent_tool_request(payload: AgentToolRequestCreate) -> dict:
     core = getattr(app.state, "core", None)
     if core is None:
