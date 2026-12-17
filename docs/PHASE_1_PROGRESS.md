@@ -288,3 +288,12 @@
 - Skill context now includes the package instructions, workflow, checks, deliverables, risk class and exclusions. The registry requires the full instruction/deliverable metadata rather than accepting only a name and generic prompt.
 - FALCON now receives a bounded, relevance-ranked selection of up to 50 candidate packages rather than the entire catalogue on every planning request. It still may select only exact IDs and the assigned agent's own packages.
 - All 213 packages remain declarative and non-executable. Tool permissions continue to come exclusively from the central permission policy and registry.
+
+
+## 29. Model routing policy connected to provider execution
+
+- Added an explicit task-route resolver for conversation, planning, coding, research, structured review and vision tasks.
+- Chat requests must use a provider allowed for the selected task. FALCON planning uses the planning route; delegated specialist work uses the structured-review route; screenshot analysis uses the Gemini-only vision route.
+- Provider request payloads now apply the configured output-token budgets and timeout. Vision uses its own bounded budget.
+- Automatic provider fallback and silent switching remain disabled. The user-selected provider is either accepted under policy or rejected; missing keys and provider errors are not hidden by an automatic switch.
+- This increment wires policy into provider execution, but model/provider compatibility, quotas, network failures and Windows behavior remain for consolidated final testing.
