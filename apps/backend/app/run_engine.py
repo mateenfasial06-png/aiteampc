@@ -258,6 +258,12 @@ def resume_run(run_id: str) -> dict:
                 raise ValueError("Task run not found.")
             if run["status"] != "running" or not handoff or handoff["status"] != "ready":
                 raise RuntimeError("This run has no ready approval handoff to resume.")
+            active = connection.execute(
+                "SELECT COUNT(*) AS total FROM task_runs WHERE status='running' AND id<>?",
+                (run_id,),
+            ).fetchone()
+            if active and active["total"]:
+                raise RuntimeError("Only one FALCON run may be active at a time.")
             next_step = connection.execute(
                 "SELECT id, step_index FROM run_steps WHERE run_id=? AND status='queued' ORDER BY step_index LIMIT 1",
                 (run_id,),
