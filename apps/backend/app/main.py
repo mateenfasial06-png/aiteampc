@@ -501,6 +501,16 @@ def get_knowledge(record_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.get("/api/v1/knowledge/{record_id}/versions", tags=["knowledge"])
+def list_knowledge_versions(record_id: str, limit: int = 50) -> list[dict]:
+    try:
+        return KnowledgeStore().list_versions(record_id, limit=limit)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.patch("/api/v1/knowledge/{record_id}", tags=["knowledge"])
 def update_knowledge(record_id: str, payload: KnowledgeUpdatePayload) -> dict:
     try:
