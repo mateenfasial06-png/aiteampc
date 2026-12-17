@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from core.tools.execution_budget import check_tool_deadline
+
 try:
     import psutil
 except ImportError:  # Keep the API importable before optional dependency installation.
@@ -91,10 +93,12 @@ def _installed_software_inventory(limit: int = 500) -> list[dict[str, str | None
     )
     found: dict[str, dict[str, str | None]] = {}
     for root, path in locations:
+        check_tool_deadline()
         try:
             with winreg.OpenKey(root, path, 0, winreg.KEY_READ) as parent:
                 count = winreg.QueryInfoKey(parent)[0]
-                for index in range(count):
+                for index in range(min(count, limit * 2)):
+                    check_tool_deadline()
                     try:
                         child_name = winreg.EnumKey(parent, index)
                         with winreg.OpenKey(parent, child_name, 0, winreg.KEY_READ) as child:
@@ -120,6 +124,7 @@ def _installed_software_inventory(limit: int = 500) -> list[dict[str, str | None
 
 def scan_pc() -> dict[str, Any]:
     """Return a read-only, local hardware capability snapshot."""
+    check_tool_deadline()
     now = datetime.now(timezone.utc).isoformat()
     win = _windows_inventory() if os.name == "nt" else {}
     os_info = win.get("OS") or {}
@@ -138,6 +143,7 @@ def scan_pc() -> dict[str, Any]:
         }
         cpu_percent = _safe_round(psutil.cpu_percent(interval=0.25))
         for part in psutil.disk_partitions(all=False):
+            check_tool_deadline()
             # Report only fixed local drive capacity; never enumerate files.
             try:
                 usage = psutil.disk_usage(part.mountpoint)
