@@ -334,3 +334,10 @@
 - Aligned FALCON specialist execution with the approved zero-retry policy: a failed provider call is reported instead of silently retried.
 - Limited the system to one active FALCON run at a time, including resumed handoffs. Waiting approval handoffs remain persisted and prevent another run from starting until resolved/cancelled.
 - Bounded the queued run count to ten and each active execution segment to a 15-minute wall-clock budget. Provider request timeouts and shared model concurrency remain separately enforced.
+
+
+## 35. Voice preference and installed voice discovery
+
+- Added a read-only Windows SAPI voice inventory endpoint with name, gender and culture metadata.
+- When no voice is explicitly selected, local speech output now prefers an installed male voice if Windows reports one; otherwise it uses the Windows default. Explicit voice selection still validates against installed voices.
+- No voice packages are downloaded or installed automatically.
