@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import DATA_DIR
+from core.tools.execution_budget import check_tool_deadline
 
 _lock = threading.RLock()
 _root: Path | None = None
@@ -83,11 +84,13 @@ def _get_root() -> Path:
 
 
 def list_workspace_files(max_entries: int = 500, max_depth: int = 4) -> dict[str, Any]:
+    check_tool_deadline()
     root = _get_root()
     entries: list[dict[str, Any]] = []
     truncated = False
 
     def walk(folder: Path, depth: int) -> None:
+        check_tool_deadline()
         nonlocal truncated
         if depth > max_depth or len(entries) >= max_entries:
             truncated = True
@@ -97,6 +100,7 @@ def list_workspace_files(max_entries: int = 500, max_depth: int = 4) -> dict[str
         except OSError:
             return
         for child in children:
+            check_tool_deadline()
             if len(entries) >= max_entries:
                 truncated = True
                 return
@@ -120,6 +124,7 @@ def list_workspace_files(max_entries: int = 500, max_depth: int = 4) -> dict[str
 
 
 def _validated_target(relative_path: str) -> tuple[Path, Path]:
+    check_tool_deadline()
     root = _get_root()
     if not relative_path or len(relative_path) > 500:
         raise ValueError("Provide a valid relative file path.")
@@ -135,6 +140,7 @@ def _validated_target(relative_path: str) -> tuple[Path, Path]:
     target = root.joinpath(requested)
     cursor = root
     for part in requested.parts:
+        check_tool_deadline()
         cursor = cursor / part
         if cursor.is_symlink():
             raise ValueError("Symbolic links are not accessible in the workspace.")
@@ -154,6 +160,7 @@ def read_workspace_text(relative_path: str) -> dict[str, Any]:
         if size > 200_000:
             raise ValueError("File is larger than the 200 KB preview limit.")
         content = resolved.read_text(encoding="utf-8")
+        check_tool_deadline()
     except UnicodeDecodeError as exc:
         raise ValueError("This file is not valid UTF-8 text.") from exc
     except OSError as exc:
