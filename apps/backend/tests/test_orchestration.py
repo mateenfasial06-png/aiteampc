@@ -29,8 +29,31 @@ def test_falcon_plan_parses_and_validates_registered_agent_ids(monkeypatch):
         for i in range(9)
     ]}),
     '{"steps":[{"title":"   ","agent_id":"axel","objective":"Review"}]}',
+    '{"steps":[{"title":"Review","agent_id":"axel","objective":"Review","unexpected":"field"}]}',
 ])
 def test_falcon_rejects_malformed_or_unsafe_plan_output(monkeypatch, raw):
     monkeypatch.setattr(orchestration, "chat_completion", lambda *args, **kwargs: raw)
     with pytest.raises(ValueError):
         orchestration.generate_plan("groq", 1, "test-model", "Do safe work.")
+
+
+
+def test_falcon_plan_rejects_duplicate_titles(monkeypatch):
+    monkeypatch.setattr(
+        orchestration, "chat_completion",
+        lambda *args, **kwargs: json.dumps({"steps": [
+            {"title": "Review code", "agent_id": "axel", "objective": "Inspect source."},
+            {"title": "review CODE", "agent_id": "ares", "objective": "Check references."},
+        ]}),
+    )
+    with pytest.raises(ValueError, match="duplicate step titles"):
+        orchestration.generate_plan("groq", 1, "test-model", "Review my project.")
+
+
+def test_falcon_plan_rejects_request_over_limit(monkeypatch):
+    monkeypatch.setattr(
+        orchestration, "chat_completion",
+        lambda *args, **kwargs: pytest.fail("Provider must not be called for oversized input."),
+    )
+    with pytest.raises(ValueError, match="1-4000"):
+        orchestration.generate_plan("groq", 1, "test-model", "x" * 4001)
