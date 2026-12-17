@@ -135,6 +135,19 @@ def register_windows_tools(registry: ToolRegistry, agent_authorizer=None) -> Non
         str(a["project_id"]), a.get("agent_ids", []),
     ))
 
+    # Local conversation retention controls; deletion is explicit and owner-only.
+    def delete_conversation(args: dict[str, Any]) -> dict:
+        conversation_id = str(args["conversation_id"])
+        with database.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM conversations WHERE id=?", (conversation_id,))
+        if cursor.rowcount != 1:
+            raise LookupError("Conversation not found.")
+        database.record_audit_event("conversation_deleted", actor="local_user", target=conversation_id,
+                                    outcome="success")
+        return {"deleted": True, "conversation_id": conversation_id}
+
+    add("conversations", "delete", "personal_assistant", delete_conversation)
+
     # Owner-managed knowledge library. Agents receive read-only knowledge context.
     add("knowledge", "create", "system_security", lambda a: KnowledgeStore().create(
         title=str(a["title"]), content=str(a["content"]), source_uri=str(a.get("source_uri", "")),
