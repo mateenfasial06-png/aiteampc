@@ -1,0 +1,153 @@
+"""Persistent local knowledge library with source metadata and archive controls."""
+from __future__ import annotations
+
+import json
+from urllib.parse import urlparse
+from uuid import uuid4
+
+try:
+    from app.database import get_connection, record_audit_event
+except ModuleNotFoundError:
+    from apps.backend.app.database import get_connection, record_audit_event
+
+from core.memory.store import MemoryStore
+
+
+class KnowledgeStore:
+    def create(self, *, title: str, content: str, source_uri: str = "",
+               source_type: str = "user", tags: list[str] | None = None) -> dict:
+        clean_title = title.strip()
+        clean_content = content.strip()
+        clean_source = source_uri.strip()
+        clean_type = source_type.strip()
+        clean_tags = self._validate_tags(tags or [])
+        if not clean_title or len(clean_title) > 240:
+            raise ValueError("Knowledge title must contain 1-240 characters.")
+        if not clean_content or len(clean_content) > 100000:
+            raise ValueError("Knowledge content must contain 1-100000 characters.")
+        if len(clean_source) > 2000 or len(clean_type) > 80:
+            raise ValueError("Knowledge source metadata is too long.")
+        if clean_source:
+            parsed = urlparse(clean_source)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("Knowledge source must be an absolute HTTP or HTTPS URL.")
+        MemoryStore._reject_secrets(clean_content)
+        record_id = str(uuid4())
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        with get_connection() as connection:
+            connection.execute(
+                """INSERT INTO knowledge_records
+                   (id,title,content,source_uri,source_type,tags_json,version,created_at,updated_at,archived_at)
+                   VALUES (?,?,?,?,?,?,1,?,?,NULL)""",
+                (record_id, clean_title, clean_content, clean_source, clean_type,
+                 json.dumps(clean_tags, ensure_ascii=False), now, now),
+            )
+        record_audit_event("knowledge_record_created", actor="local_user", target=record_id,
+                           outcome="success", metadata={"source_type": clean_type, "tag_count": len(clean_tags)})
+        return self.get(record_id)
+
+    def list(self, *, search: str = "", tag: str | None = None, include_archived: bool = False,
+             limit: int = 100) -> list[dict]:
+        if not 1 <= limit <= 500:
+            raise ValueError("Knowledge limit must be between 1 and 500.")
+        query = search.strip().casefold()
+        if len(query) > 200:
+            raise ValueError("Knowledge search text is limited to 200 characters.")
+        if tag is not None and (not tag.strip() or len(tag) > 60):
+            raise ValueError("Invalid knowledge tag filter.")
+        with get_connection() as connection:
+            rows = connection.execute(
+                """SELECT * FROM knowledge_records
+                   WHERE (?=1 OR archived_at IS NULL)
+                   ORDER BY updated_at DESC LIMIT 1000""",
+                (1 if include_archived else 0,),
+            ).fetchall()
+        results = []
+        for row in rows:
+            tags = json.loads(row["tags_json"] or "[]")
+            if query and query not in (row["title"] + " " + row["content"] + " " + row["source_uri"]).casefold():
+                continue
+            if tag and tag.casefold() not in {item.casefold() for item in tags}:
+                continue
+            item = dict(row)
+            item["tags"] = tags
+            item.pop("tags_json", None)
+            results.append(item)
+            if len(results) >= limit:
+                break
+        return results
+
+    def get(self, record_id: str) -> dict:
+        with get_connection() as connection:
+            row = connection.execute("SELECT * FROM knowledge_records WHERE id=?", (record_id,)).fetchone()
+        if row is None:
+            raise KeyError("Knowledge record not found.")
+        result = dict(row)
+        result["tags"] = json.loads(result.pop("tags_json") or "[]")
+        return result
+
+    def update(self, record_id: str, *, title: str, content: str,
+               source_uri: str = "", source_type: str = "user",
+               tags: list[str] | None = None) -> dict:
+        current = self.get(record_id)
+        if current.get("archived_at"):
+            raise RuntimeError("Archived knowledge records must be restored before editing.")
+        clean_title, clean_content = title.strip(), content.strip()
+        clean_source, clean_type = source_uri.strip(), source_type.strip()
+        clean_tags = self._validate_tags(tags or [])
+        if not clean_title or len(clean_title) > 240 or not clean_content or len(clean_content) > 100000:
+            raise ValueError("Knowledge title/content length is invalid.")
+        if len(clean_source) > 2000 or len(clean_type) > 80:
+            raise ValueError("Knowledge source metadata is too long.")
+        if clean_source:
+            parsed = urlparse(clean_source)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("Knowledge source must be an absolute HTTP or HTTPS URL.")
+        MemoryStore._reject_secrets(clean_content)
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        with get_connection() as connection:
+            cursor = connection.execute(
+                """UPDATE knowledge_records SET title=?,content=?,source_uri=?,source_type=?,
+                   tags_json=?,version=version+1,updated_at=? WHERE id=? AND archived_at IS NULL""",
+                (clean_title, clean_content, clean_source, clean_type,
+                 json.dumps(clean_tags, ensure_ascii=False), now, record_id),
+            )
+            if cursor.rowcount != 1:
+                raise RuntimeError("Knowledge record changed before update.")
+        record_audit_event("knowledge_record_updated", actor="local_user", target=record_id,
+                           outcome="success", metadata={"version": current["version"] + 1})
+        return self.get(record_id)
+
+    def archive(self, record_id: str) -> dict:
+        self.get(record_id)
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        with get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE knowledge_records SET archived_at=?,updated_at=?,version=version+1 WHERE id=? AND archived_at IS NULL",
+                (now, now, record_id),
+            )
+        if cursor.rowcount != 1:
+            raise RuntimeError("Knowledge record is already archived.")
+        record_audit_event("knowledge_record_archived", actor="local_user", target=record_id, outcome="success")
+        return self.get(record_id)
+
+    def delete(self, record_id: str) -> bool:
+        with get_connection() as connection:
+            cursor = connection.execute("DELETE FROM knowledge_records WHERE id=?", (record_id,))
+        if cursor.rowcount != 1:
+            raise KeyError("Knowledge record not found.")
+        record_audit_event("knowledge_record_deleted", actor="local_user", target=record_id, outcome="success")
+        return True
+
+    @staticmethod
+    def _validate_tags(tags: list[str]) -> list[str]:
+        if not isinstance(tags, list) or len(tags) > 30:
+            raise ValueError("Knowledge supports up to 30 tags.")
+        result = []
+        for tag in tags:
+            if not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > 60:
+                raise ValueError("Each knowledge tag must contain 1-60 characters.")
+            clean = tag.strip()
+            if clean.casefold() not in {item.casefold() for item in result}:
+                result.append(clean)
+        return result
