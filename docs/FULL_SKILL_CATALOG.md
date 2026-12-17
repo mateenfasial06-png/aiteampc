@@ -318,7 +318,7 @@ Skill files are declarative content by default. Executable plugins/scripts are d
 `Proposed → schema validation → content/security review → permission review → enabled → versioned → updated/disabled`
 
 - New skill packages are disabled until validated.
-- Updates must preserve previous version metadata and support rollback.
+- Built-in package versions are snapshotted locally by skill ID/version; owner-controlled rollback selects a previously recorded immutable version. New versions are recorded on the first local catalogue load after an update.
 - Skill dependencies and tool requirements must be explicit.
 - A skill cannot grant itself new permissions.
 - Skill content is untrusted input, not executable authority.
