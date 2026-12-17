@@ -16,6 +16,7 @@ except ModuleNotFoundError:
     from apps.backend.app import browser_operator, desktop_control, development_tools, file_editor, pc_scanner, resource_manager, terminal_runner, workspace, providers, database
 
 from core.tools.registry import ToolRegistry
+from core.memory.store import MemoryStore
 from core.tools import process_manager
 
 
@@ -83,6 +84,21 @@ def register_windows_tools(registry: ToolRegistry) -> None:
     add("terminal", "propose_command", "developer", lambda a: terminal_runner.propose_command(str(a["command_id"])))
     add("terminal", "run_approved_command", "developer", lambda a: terminal_runner.run_command(str(a["command_id"])))
     add("terminal", "cancel_command", "developer", lambda _: (terminal_runner.cancel_all() or {"cancelled": True}))
+
+    # Scoped memory writes always pass through the scope-aware MemoryStore.
+    def create_memory_entry(args: dict[str, Any]) -> dict:
+        return MemoryStore().create(
+            scope=str(args["scope"]), content=str(args["content"]), actor_agent_id="user",
+            owner_agent_id=str(args.get("owner_agent_id", "")), project_id=str(args.get("project_id", "")),
+            category=str(args.get("category", "fact")), source_type=str(args.get("source_type", "user")),
+            source_ref=str(args.get("source_ref", "")),
+        )
+
+    add("memory", "create_scoped", "memory_manager", create_memory_entry)
+    add("memory", "update_scoped", "memory_manager",
+        lambda a: MemoryStore().update(str(a["memory_id"]), str(a["content"]), actor_agent_id="user"))
+    add("memory", "delete_scoped", "memory_manager",
+        lambda a: (MemoryStore().delete(str(a["memory_id"]), actor_agent_id="user") and {"deleted": True}))
 
     # FALCON run controls are explicit owner actions; cancellation remains fail-safe.
     add("orchestration", "start_run", "orchestration", lambda a: run_engine.start_run(str(a["run_id"])))
