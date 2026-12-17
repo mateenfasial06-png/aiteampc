@@ -144,3 +144,11 @@
 - The authenticated local-session boundary remains in place; owner dispatch blocks these mutating/configuration actions during Emergency Stop.
 - Read-only workspace status/list/read and change-list routes remain direct read-only calls. Terminal and IDE migration is still pending.
 - Source inspection confirms route-to-registry registration and allowlisting. No automated tests, runtime YAML parse, FastAPI route-table verification or Windows PC test was performed.
+
+## 13. Terminal and IDE owner-dispatch migration
+
+- Migrated terminal command proposal, owner decision, execution and cancellation endpoints to registered owner actions.
+- Added and allowlisted the terminal decision action. Exact command allowlisting, persisted explicit approval, workspace binding, argv revalidation, bounded runtime/output, shell=False and process cancellation protections remain in the terminal adapter.
+- Emergency Stop blocks new proposals, decisions and execution, while terminal cancellation remains callable to stop running child processes.
+- Migrated development-editor launch to the registered applications.launch_editor action. IDE discovery remains read-only; launch still resolves a known discovered tool ID and validates the selected workspace.
+- Source-level verification only. No automated tests, YAML runtime parse, FastAPI route-table verification or actual Windows IDE/terminal run was performed.
