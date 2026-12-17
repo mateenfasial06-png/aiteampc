@@ -127,7 +127,7 @@ def execute_owner_tool(
     if allow_during_emergency_stop:
         if (tool_name, action) != ("desktop", "disable"):
             raise HTTPException(status_code=403, detail="Only the fail-safe desktop disable action may bypass Emergency Stop.")
-    elif (tool_name, action) not in {("terminal", "cancel_command"), ("orchestration", "cancel_run")}:
+    elif (tool_name, action) not in {("terminal", "cancel_command"), ("orchestration", "cancel_run"), ("voice", "stop")}:
         require_actions_unlocked(f"Owner action {tool_name}.{action}")
     core = getattr(app.state, "core", None)
     if core is None:
@@ -324,6 +324,32 @@ def get_skill_package(skill_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/voice/transcribe", tags=["voice"])
+def transcribe_voice(payload: VoiceTranscribePayload) -> dict:
+    """Transcribe a user-recorded push-to-talk WAV clip; audio is not retained."""
+    try:
+        return execute_owner_tool("voice", "transcribe", payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Voice transcription failed. Check the configured Groq key and audio format.") from exc
+
+
+@app.post("/api/v1/voice/speak", tags=["voice"])
+def speak_voice(payload: VoiceSpeakPayload) -> dict:
+    try:
+        return execute_owner_tool("voice", "speak", payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/voice/stop", tags=["voice"])
+def stop_voice() -> dict:
+    return execute_owner_tool("voice", "stop", {})
 
 
 @app.get("/api/v1/scheduler/jobs", tags=["scheduler"])
@@ -645,6 +671,19 @@ class BrowserWorkflowEventPayload(BaseModel):
     label: str = Field(min_length=1, max_length=80)
     event_type: str = Field(pattern="^(queued|clicked|blocked|cleared)$")
     detail: str = Field(default="", max_length=500)
+
+
+class VoiceTranscribePayload(BaseModel):
+    audio_base64: str = Field(min_length=60, max_length=11_000_000)
+    provider: str = Field(default="groq", pattern="^groq$")
+    slot: int = Field(default=1, ge=1, le=4)
+    model: str = Field(default="whisper-large-v3-turbo", pattern="^(whisper-large-v3-turbo|whisper-large-v3)$")
+    language: str | None = Field(default=None, max_length=12)
+
+
+class VoiceSpeakPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    voice_name: str | None = Field(default=None, max_length=80)
 
 
 class ScheduledJobCreatePayload(BaseModel):
