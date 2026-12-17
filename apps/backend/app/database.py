@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 def _utc_now() -> str:
@@ -252,6 +252,28 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_entries_scope_owner ON memory_entries(scope, owner_agent_id, project_id, updated_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (10, _utc_now()))
+        if 11 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_tool_requests (
+                    id TEXT PRIMARY KEY,
+                    agent_id TEXT NOT NULL,
+                    tool_name TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    summary TEXT NOT NULL CHECK(length(summary) BETWEEN 1 AND 240),
+                    arguments_json TEXT NOT NULL DEFAULT '{}',
+                    task_id TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK(status IN ('pending','approved','rejected')),
+                    execution_status TEXT NOT NULL DEFAULT 'pending'
+                        CHECK(execution_status IN ('pending','executing','executed','failed')),
+                    result_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL,
+                    decided_at TEXT,
+                    executed_at TEXT
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_tool_requests_status ON agent_tool_requests(status, execution_status, created_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (11, _utc_now()))
         connection.commit()
 
 
