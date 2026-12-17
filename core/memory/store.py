@@ -40,7 +40,10 @@ class MemoryStore:
             raise ValueError("Project memory requires a project ID.")
         if len(source_ref) > 1000 or len(source_type) > 80:
             raise ValueError("Memory metadata exceeds its size limit.")
+        memory_id = str(uuid4())
+        duplicate_id = None
         with get_connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             duplicate = connection.execute(
                 """SELECT id FROM memory_entries
                    WHERE scope=? AND owner_agent_id=? AND project_id=?
@@ -49,20 +52,21 @@ class MemoryStore:
                 (selected.value, owner_agent_id, project_id, value),
             ).fetchone()
             if duplicate:
-                record_audit_event("memory_duplicate_skipped", actor=actor_agent_id,
-                                   target=duplicate["id"], outcome="success",
-                                   metadata={"scope": selected.value, "category": category})
-                return self.get(duplicate["id"])
-        memory_id = str(uuid4())
-        with get_connection() as connection:
-            connection.execute(
-                """INSERT INTO memory_entries
-                   (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref,
-                    confidence, sensitivity, expires_at, version, created_at, updated_at, archived_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'), NULL)""",
-                (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref,
-                 confidence_value, sensitivity_value, expiry_value),
-            )
+                duplicate_id = duplicate["id"]
+            else:
+                connection.execute(
+                    """INSERT INTO memory_entries
+                       (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref,
+                        confidence, sensitivity, expires_at, version, created_at, updated_at, archived_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'), NULL)""",
+                    (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref,
+                     confidence_value, sensitivity_value, expiry_value),
+                )
+        if duplicate_id:
+            record_audit_event("memory_duplicate_skipped", actor=actor_agent_id,
+                               target=duplicate_id, outcome="success",
+                               metadata={"scope": selected.value, "category": category})
+            return self.get(duplicate_id)
         record_audit_event("memory_created", actor=actor_agent_id, target=memory_id,
                            outcome="success", metadata={"scope": selected.value, "category": category})
         return self.get(memory_id)
