@@ -9,6 +9,7 @@ from typing import Any
 from core.contracts import ToolRequest, ToolResult, utc_now
 from core.permissions.approvals import ApprovalGate
 from core.permissions.policy import PolicyEngine
+from core.tools.execution_budget import budget_for, check_tool_deadline, tool_deadline
 from core.tools.validation import MAX_RESULT_BYTES, has_tool_schema, validate_tool_arguments
 
 ToolHandler = Callable[[dict[str, Any]], Any]
@@ -79,7 +80,10 @@ class ToolRegistry:
 
         started_at = utc_now()
         try:
-            output = handler(validated_arguments)
+            with tool_deadline(budget_for(request.tool_name)):
+                check_tool_deadline()
+                output = handler(validated_arguments)
+                check_tool_deadline()
             # Tool outputs must be finite JSON data and remain below the IPC/API cap.
             try:
                 encoded = json.dumps(
