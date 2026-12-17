@@ -341,3 +341,9 @@
 - Added a read-only Windows SAPI voice inventory endpoint with name, gender and culture metadata.
 - When no voice is explicitly selected, local speech output now prefers an installed male voice if Windows reports one; otherwise it uses the Windows default. Explicit voice selection still validates against installed voices.
 - No voice packages are downloaded or installed automatically.
+
+
+## 36. Project workspace continuity safeguards
+
+- FALCON plan creation and enqueue now require the selected project workspace to remain the active local workspace.
+- Specialist execution repeats the workspace and assignment checks before loading project-scoped memory or starting the model step. If the owner changes the selected workspace or removes the specialist assignment, the run fails closed rather than operating against a stale project context.
