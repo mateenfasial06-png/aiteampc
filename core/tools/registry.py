@@ -34,7 +34,7 @@ class ToolRegistry:
             raise PermissionError("An explicit local-owner action is required.")
         if allow_during_emergency_stop and (tool_name, action) != ("desktop", "disable"):
             raise PermissionError("Only desktop.disable may use the Emergency Stop safety exception.")
-        emergency_safe_actions = {("terminal", "cancel_command"), ("orchestration", "cancel_run")}
+        emergency_safe_actions = {("terminal", "cancel_command"), ("orchestration", "cancel_run"), ("voice", "stop")}
         if self.policy.emergency_stop and not allow_during_emergency_stop and (tool_name, action) not in emergency_safe_actions:
             raise PermissionError("Emergency Stop is active.")
         if not self.policy.authorize_owner_action(tool_name, action):
