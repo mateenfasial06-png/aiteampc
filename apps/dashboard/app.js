@@ -359,15 +359,54 @@ function setApprovalFeedback(message,kind=""){
 async function loadApprovals(){
  if(!apiAvailable){setApprovalFeedback("Local backend is offline. Start AI Army on your PC first.","error");return}
  try{
-  const [items,catalogue]=await Promise.all([apiRequest("/approvals?status_filter=pending"),apiRequest("/tools/catalogue")]);
+  const [items,catalogue,agentRequests]=await Promise.all([
+   apiRequest("/approvals?status_filter=pending"),
+   apiRequest("/tools/catalogue"),
+   apiRequest("/agent-tool-requests")
+  ]);
   const list=$("#approvalList");
-  if(!items.length)list.innerHTML='<div class="empty-state"><span class="empty-icon">✓</span><strong>No pending approvals</strong><small>Nothing is waiting for your decision.</small></div>';
+  if(!items.length)list.innerHTML='<div class="empty-state"><span class="empty-icon">✓</span><strong>No pending legacy approvals</strong><small>Nothing is waiting for your decision.</small></div>';
   else list.innerHTML=items.map(item=>'<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">'+escapeHtml(item.agent_id.toUpperCase())+'</span><span class="approval-status pending">PENDING</span></div><h4>'+escapeHtml(item.summary)+'</h4><p class="approval-tool">'+escapeHtml(item.tool_name)+'</p><pre>'+escapeHtml(JSON.stringify(item.details||{},null,2))+'</pre><div class="approval-actions"><button class="primary-btn" type="button" data-approval-decision="approved" data-approval-id="'+escapeHtml(item.id)+'">Approve</button><button class="small-btn" type="button" data-approval-decision="rejected" data-approval-id="'+escapeHtml(item.id)+'">Reject</button></div></article>').join("");
+  const requestList=$("#agentToolRequestList");
+  const visibleRequests=agentRequests.slice(0,40);
+  if(!visibleRequests.length)requestList.innerHTML='<div class="empty-state"><strong>No agent requests yet</strong><small>FALCON specialist tool proposals will be listed here.</small></div>';
+  else requestList.innerHTML=visibleRequests.map(item=>{
+   const state=item.execution_status==="executed"?"EXECUTED":item.execution_status==="failed"?"FAILED":item.execution_status==="executing"?"EXECUTING":item.status.toUpperCase();
+   const decisionButtons=item.status==="pending"?'<button class="primary-btn" type="button" data-agent-request-decision="approved" data-agent-request-id="'+escapeHtml(item.id)+'">Approve</button><button class="small-btn" type="button" data-agent-request-decision="rejected" data-agent-request-id="'+escapeHtml(item.id)+'">Reject</button>':"";
+   const executeButton=item.status==="approved"&&item.execution_status==="pending"?'<button class="primary-btn" type="button" data-agent-request-execute="'+escapeHtml(item.id)+'">Execute approved action</button>':"";
+   const result=item.result&&Object.keys(item.result).length?'<pre>'+escapeHtml(JSON.stringify(item.result,null,2))+'</pre>':"";
+   return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">'+escapeHtml(item.agent_id.toUpperCase())+'</span><span class="approval-status '+(item.status==="pending"?"pending":"")+'">'+state+'</span></div><h4>'+escapeHtml(item.summary)+'</h4><p class="approval-tool">'+escapeHtml(item.tool_name+'.'+item.action)+'</p><pre>'+escapeHtml(JSON.stringify(item.arguments||{},null,2))+'</pre>'+result+'<div class="approval-actions">'+decisionButtons+executeButton+'</div></article>';
+  }).join("");
   $("#toolCatalogue").innerHTML=catalogue.map(item=>'<div class="tool-status-row"><span><strong>'+escapeHtml(item.name)+'</strong><small>'+escapeHtml(item.description)+'</small></span><b class="tool-state '+(item.status==="available_read_only"||item.status==="configured_read_only"||item.status==="available_opt_in"||item.status==="enabled"||item.status==="manual_browser"?"readonly":"disconnected")+'">'+(item.status==="configured_read_only"?"CONNECTED • READ ONLY":item.status==="available_read_only"?"READ ONLY":item.status==="enabled"?"ENABLED • LOCAL":item.status==="available_opt_in"?"AVAILABLE • OPT-IN":item.status==="manual_browser"?"BROWSER UI • PLANNED":"NOT CONNECTED")+'</b></div>').join("");
-  setApprovalFeedback(items.length+" pending proposal(s). Approval does not execute an action.","success");
- }catch(error){setApprovalFeedback("Could not load approvals. Check the local API.","error")}
+  setApprovalFeedback(items.length+" pending legacy approval(s); "+agentRequests.filter(x=>x.status==="pending").length+" pending agent request(s).","success");
+ }catch(error){setApprovalFeedback("Could not load approvals or agent requests. Check the local API.","error")}
 }
 $("#refreshApprovals")?.addEventListener("click",loadApprovals);
+$("#refreshAgentToolRequests")?.addEventListener("click",loadApprovals);
+$("#agentToolRequestList")?.addEventListener("click",async event=>{
+ const decisionButton=event.target.closest("[data-agent-request-decision]");
+ if(decisionButton){
+  const id=decisionButton.dataset.agentRequestId,decision=decisionButton.dataset.agentRequestDecision;
+  if(!window.confirm((decision==="approved"?"Approve":"Reject")+" this exact agent tool request? Approval does not execute it."))return;
+  decisionButton.disabled=true;
+  try{
+   await apiRequest("/agent-tool-requests/"+encodeURIComponent(id)+"/decision",{method:"POST",body:JSON.stringify({decision})});
+   await loadApprovals();setApprovalFeedback("Agent request decision saved. No tool has executed yet.","success");
+  }catch(error){decisionButton.disabled=false;setApprovalFeedback("Could not save this agent request decision.","error")}
+  return;
+ }
+ const executeButton=event.target.closest("[data-agent-request-execute]");
+ if(executeButton){
+  const id=executeButton.dataset.agentRequestExecute;
+  if(!window.confirm("Execute this approved tool action now? The action will run once and cannot be automatically retried."))return;
+  executeButton.disabled=true;
+  try{
+   const result=await apiRequest("/agent-tool-requests/"+encodeURIComponent(id)+"/execute",{method:"POST"});
+   await loadApprovals();
+   setApprovalFeedback("Execution finished: "+result.execution_status+". Review the saved result below.","success");
+  }catch(error){executeButton.disabled=false;setApprovalFeedback("Execution was blocked or failed. Refresh to inspect its recorded state.","error");await loadApprovals()}
+ }
+});
 $("#approvalList")?.addEventListener("click",async event=>{
  const button=event.target.closest("[data-approval-decision]");if(!button)return;
  const id=button.dataset.approvalId,decision=button.dataset.approvalDecision;
