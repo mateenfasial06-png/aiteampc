@@ -92,3 +92,13 @@
 3. Reconcile the multiple emergency-stop/cancellation states and preserve the strongest stop behavior.
 4. Update the dashboard only after the backend status contract is stable.
 5. Run the consolidated tests after the approved implementation set is complete.
+
+
+## 7. Central API route enforcement audit
+- Added `docs/PHASE_1_ROUTE_ENFORCEMENT_AUDIT.md` after inventorying the current FastAPI routes, central registry, Windows adapters and permission policy.
+- The audit identified 116 route decorator declarations but only 87 unique method/path pairs: 29 method/path pairs are duplicated in `main.py` (agent-tool requests, approvals, memories, providers, chat and browser routes). These duplicates must be removed before relying on route coverage.
+- Confirmed that the central registry is enforced by core tool execution and durable agent-tool execution, but most legacy direct-action API routes still call backend adapters directly. Their Emergency Stop guard is only a backstop, not full policy/approval enforcement.
+- Mapped desktop, browser, workspace, terminal, IDE, system inventory, provider configuration, task/plan/run, memory and browser-workflow routes to existing registrations or explicit gaps.
+- The audit deliberately did not label a route protected merely because a similarly named action exists in the registry; the route must actually dispatch through the registry or a documented owner-control service.
+- Next implementation order: remove duplicate route declarations; add owner-action enforcement distinct from agent identity; migrate desktop/browser actions; then workspace/terminal/IDE; finally control-plane, provider and memory mutations; add route-table coverage checks.
+- No application behavior was changed in this audit-only increment. No automated tests or Windows PC verification were run.
