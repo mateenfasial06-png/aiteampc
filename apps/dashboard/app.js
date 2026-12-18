@@ -387,7 +387,9 @@ function setMemoryFeedback(message,kind=""){
  const el=$("#memoryFeedback");if(!el)return;el.textContent=message;el.className="provider-feedback"+(kind?" "+kind:"");
 }
 function resetMemoryForm(){
- editingMemoryId=null;$("#memoryForm").reset();$("#memoryFormHeading").textContent="Save a note for your AI Army";$("#memorySaveButton").textContent="＋ Save memory";$("#memoryCancelEdit").hidden=true;
+ editingMemoryId=null;$("#memoryForm").reset();
+ ["#memoryCategory","#memoryScope","#memoryOwnerAgent","#memoryProject"].forEach(selector=>{const field=$(selector);if(field)field.disabled=false});
+ $("#memoryFormHeading").textContent="Save a note for your AI Army";$("#memorySaveButton").textContent="＋ Save memory";$("#memoryCancelEdit").hidden=true;
 }
 function renderMemories(items){
  const root=$("#memoryList");if(!root)return;
@@ -418,7 +420,7 @@ $("#memoryList").addEventListener("click",async event=>{
  const edit=event.target.closest("[data-edit-memory]");
  if(edit){
   try{const items=await apiRequest("/memory/scoped?agent_id=user");const item=items.find(x=>x.id===edit.dataset.editMemory);if(!item)return;
-   editingMemoryId=item.id;$("#memoryContent").value=item.content;$("#memoryCategory").value=item.category;$("#memoryScope").value=item.scope;$("#memoryOwnerAgent").value=item.owner_agent_id||"";$("#memoryProject").value=item.project_id||"";$("#memoryFormHeading").textContent="Edit approved memory";$("#memorySaveButton").textContent="Save changes";$("#memoryCancelEdit").hidden=false;$("#memoryContent").focus();
+   editingMemoryId=item.id;$("#memoryContent").value=item.content;$("#memoryCategory").value=item.category;$("#memoryScope").value=item.scope;$("#memoryOwnerAgent").value=item.owner_agent_id||"";$("#memoryProject").value=item.project_id||"";["#memoryCategory","#memoryScope","#memoryOwnerAgent","#memoryProject"].forEach(selector=>{const field=$(selector);if(field)field.disabled=true});$("#memoryFormHeading").textContent="Edit approved memory";$("#memorySaveButton").textContent="Save changes";$("#memoryCancelEdit").hidden=false;$("#memoryContent").focus();
   }catch{setMemoryFeedback("Could not open memory for editing.","error")}
   return;
  }
