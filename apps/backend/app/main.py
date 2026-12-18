@@ -1767,25 +1767,50 @@ def command_center_snapshot() -> dict:
         reminder_rows = connection.execute(
             "SELECT status, COUNT(*) AS total FROM reminders GROUP BY status"
         ).fetchall()
+        task_agent_rows = connection.execute(
+            "SELECT agent_id, status, COUNT(*) AS total FROM tasks GROUP BY agent_id, status"
+        ).fetchall()
+        run_agent_rows = connection.execute(
+            """SELECT rs.agent_id, rs.status, COUNT(*) AS total
+               FROM run_steps rs JOIN task_runs tr ON tr.id = rs.run_id
+               WHERE tr.status IN ('queued', 'running')
+               GROUP BY rs.agent_id, rs.status"""
+        ).fetchall()
         activity_rows = connection.execute(
             """SELECT event_type, actor, outcome, created_at
-               FROM audit_events ORDER BY created_at DESC LIMIT 8"""
+               FROM audit_events ORDER BY created_at DESC LIMIT 12"""
         ).fetchall()
     counts = lambda rows: {row["status"]: row["total"] for row in rows}
     task_counts, run_counts = counts(task_rows), counts(run_rows)
     approval_counts, reminder_counts = counts(approval_rows), counts(reminder_rows)
+    task_by_agent: dict[str, dict[str, int]] = {}
+    for row in task_agent_rows:
+        task_by_agent.setdefault(row["agent_id"], {})[row["status"]] = row["total"]
+    run_by_agent: dict[str, dict[str, int]] = {}
+    for row in run_agent_rows:
+        run_by_agent.setdefault(row["agent_id"], {})[row["status"]] = row["total"]
     profile = get_profile()
     safety = get_system_state()
     roster = get_agents()
-    agents = [
-        {
-            "id": item["id"],
+    agents = []
+    for item in roster:
+        agent_id = item["id"]
+        enabled = agent_id in profile["enabled_agents"]
+        task_state = task_by_agent.get(agent_id, {})
+        run_state = run_by_agent.get(agent_id, {})
+        running = run_state.get("running", 0)
+        queued = task_state.get("queued", 0) + run_state.get("queued", 0) + run_state.get("blocked", 0)
+        state = "disabled" if not enabled else "running" if running else "queued" if queued else "idle"
+        agents.append({
+            "id": agent_id,
             "name": item["name"],
-            "enabled": item["id"] in profile["enabled_agents"],
-            "role": item.get("role", item.get("title", "")),
-        }
-        for item in roster
-    ]
+            "role": item.get("role", ""),
+            "enabled": enabled,
+            "status": state,
+            "running_steps": running,
+            "queued_work": queued,
+            "completed_tasks": task_state.get("completed", 0),
+        })
     return {
         "generated_at": now_iso(),
         "connection": "local_api",
