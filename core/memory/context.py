@@ -11,10 +11,11 @@ MAX_CONTEXT_CHARS = 4000
 MAX_RECORD_CHARS = 600
 
 
-def _format_context(agent_id: str, allowed_scopes: set[str]) -> str:
+def _format_context(agent_id: str, allowed_scopes: set[str], project_id: str = "") -> str:
     try:
         from .store import MemoryStore
-        records = MemoryStore().list_for_agent(agent_id, limit=100)
+        assigned = {project_id} if project_id else set()
+        records = MemoryStore().list_for_agent(agent_id, assigned_project_ids=assigned, limit=100)
     except (OSError, RuntimeError, ValueError, sqlite3.Error):
         return ""
 
@@ -44,6 +45,28 @@ def planning_memory_context() -> str:
     return _format_context("falcon", {"user", "team_shared", "knowledge"})
 
 
-def specialist_memory_context(agent_id: str) -> str:
-    """Specialists receive only shared-team and source-aware knowledge memory."""
-    return _format_context(agent_id, {"team_shared", "knowledge"})
+def planning_project_memory_context(project_id: str) -> str:
+    """FALCON may inspect project memory only for a user-selected existing project."""
+    if not project_id:
+        return ""
+    try:
+        from core.projects.store import ProjectStore
+        ProjectStore().get(project_id)
+    except (KeyError, OSError, RuntimeError, ValueError, sqlite3.Error):
+        return ""
+    return _format_context("user", {"project"}, project_id=project_id)
+
+
+def specialist_memory_context(agent_id: str, project_id: str = "") -> str:
+    """Specialists receive project memory only when explicitly assigned to that project."""
+    allowed = {"team_shared", "knowledge"}
+    if project_id:
+        try:
+            from core.projects.store import ProjectStore
+            if project_id in ProjectStore().assigned_project_ids(agent_id):
+                allowed.add("project")
+            else:
+                project_id = ""
+        except (OSError, RuntimeError, ValueError, sqlite3.Error):
+            project_id = ""
+    return _format_context(agent_id, allowed, project_id=project_id)
