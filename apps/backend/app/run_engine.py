@@ -44,7 +44,7 @@ def _parse_specialist_handoff(raw: str) -> dict:
         raise ValueError("Specialist handoff was empty.")
     payload_text = raw.strip()
     if payload_text.startswith(chr(96) * 3):
-        payload_text = payload_text.split("\\n", 1)[-1].removesuffix(chr(96) * 3).strip()
+        payload_text = payload_text.split("\n", 1)[-1].removesuffix(chr(96) * 3).strip()
     try:
         payload = json.loads(payload_text)
     except json.JSONDecodeError as exc:
