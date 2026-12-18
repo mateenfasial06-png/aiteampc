@@ -1191,6 +1191,23 @@ async function loadCommandCenter(){
 }
 $("#refreshCommandCenter")?.addEventListener("click",loadCommandCenter);
 
+$("#maximusGoalForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const request=$("#maximusGoalRequest").value.trim();
+ const feedback=$("#maximusGoalFeedback"),button=$("#maximusGoalSubmit");
+ if(!request)return;
+ if(!apiAvailable){feedback.textContent="Start the local AI Army backend on your PC first.";return}
+ button.disabled=true;feedback.textContent="MAXIMUS is preparing your goal plan…";
+ try{
+  const plan=await apiRequest("/maximus/plan",{method:"POST",body:JSON.stringify({request,project_id:null})});
+  feedback.textContent="Draft created with "+plan.plan.length+" steps. Review and approve it in Task Manager.";
+  $("#maximusGoalRequest").value="";
+  await loadAgentPlans();
+  navigate("tasks");
+ }catch(error){feedback.textContent="Plan could not be created. Check MAXIMUS is enabled and your saved primary provider has an API key."}
+ finally{button.disabled=false}
+});
+
 function renderMaximusDecisions(data){
  const target=$("#maximusDecisionList");
  const items=data.recommendations||[];
