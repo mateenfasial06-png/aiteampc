@@ -1102,7 +1102,7 @@ $("#enableBrowserNotifications")?.addEventListener("click",async()=>{
  $("#reminderFeedback").textContent=permission==="granted"?"Browser notifications enabled.":"Browser notifications were not enabled.";
 });
 async function checkDueReminders(){
- if(!apiAvailable||document.hidden)return;
+ if(!apiAvailable)return;
  try{
   const due=await apiRequest("/reminders/due");
   for(const item of due){
