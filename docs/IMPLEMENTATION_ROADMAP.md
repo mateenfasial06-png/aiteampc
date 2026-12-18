@@ -329,3 +329,12 @@ Remaining Phase 5 limitations:
 - Added a live overview panel with queued task count, active FALCON run count, pending approvals, active reminders, agent availability, recent system activity and safety state.
 - Dashboard refreshes the snapshot on initial API connection, manual refresh, tab visibility return and a 10-second visible-tab polling interval. Backend offline/error states are displayed explicitly.
 - Added a regression test that seeds local tasks, approvals, reminders and audit activity and verifies the aggregate response, disabled-agent status and safety flag. Tests remain unexecuted pending final consolidated verification.
+
+
+### Live agent activity engine — 2026-12-18
+
+- Extended the local command-center snapshot with per-agent workload aggregates from the existing task and FALCON run-step tables.
+- Agent state is derived only from persisted data: disabled (profile setting), running (active run steps), queued (queued checklist tasks or queued/blocked run steps), or idle. It does not imply a continuously running autonomous agent process.
+- Each agent summary includes running step count, queued work count and completed checklist task count. No task titles, prompts, step outputs or private project content are exposed.
+- Expanded the dashboard roster into nine live status cards and increased the recent audit activity feed to twelve safe event summaries.
+- Added regression assertions for enabled/disabled and queued/idle/disabled agent state derivation. Tests remain deferred until the final consolidated test phase.
