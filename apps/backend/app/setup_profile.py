@@ -15,6 +15,7 @@ DEFAULT_PROFILE: dict[str, Any] = {
     "secondary_provider": "gemini",
     "enabled_agents": sorted(get_agent_ids()),
     "setup_completed": False,
+    "use_feedback_personalization": True,
 }
 
 def validate_profile(payload: dict[str, Any]) -> dict[str, Any]:
@@ -30,6 +31,7 @@ def validate_profile(payload: dict[str, Any]) -> dict[str, Any]:
     secondary = payload.get("secondary_provider", "gemini")
     enabled = payload.get("enabled_agents", sorted(get_agent_ids()))
     completed = payload.get("setup_completed", True)
+    use_feedback = payload.get("use_feedback_personalization", True)
     if not isinstance(name, str) or len(name.strip()) > 80:
         raise ValueError("Display name must be 0-80 characters.")
     if language not in {"roman_urdu", "english", "urdu"}:
@@ -47,6 +49,8 @@ def validate_profile(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Agent selections must be unique.")
     if not isinstance(completed, bool):
         raise ValueError("setup_completed must be a boolean.")
+    if not isinstance(use_feedback, bool):
+        raise ValueError("use_feedback_personalization must be a boolean.")
     return {
         "display_name": name.strip(),
         "language": language,
@@ -55,6 +59,7 @@ def validate_profile(payload: dict[str, Any]) -> dict[str, Any]:
         "secondary_provider": secondary,
         "enabled_agents": sorted(enabled),
         "setup_completed": completed,
+        "use_feedback_personalization": use_feedback,
     }
 
 def get_profile() -> dict[str, Any]:
