@@ -1242,6 +1242,39 @@ $("#maximusDecisionList")?.addEventListener("click",event=>{
  else{loadReminders();loadAgentPlans()}
 });
 
+function renderMaximusProgress(data){
+ const summary=$("#maximusProgressSummary"),target=$("#maximusProgressList");
+ const counts=data.counts||{};
+ summary.innerHTML=["queued","running","failed","completed"].map(key=>'<div class="maximus-progress-metric"><small>'+key.toUpperCase()+'</small><strong>'+Number(counts[key]||0)+'</strong></div>').join("");
+ const runs=data.runs||[];
+ if(!runs.length){target.innerHTML='<div class="empty-state"><strong>No FALCON runs yet</strong><small>Create and queue an approved plan to see progress here.</small></div>'}
+ else target.innerHTML=runs.map(run=>{
+  const status=["queued","running","failed","completed"].includes(run.status)?run.status:"unknown";
+  const pct=Math.max(0,Math.min(100,Number(run.progress_percent||0)));
+  const active=run.active_step?escapeHtml(run.active_step.agent_id.toUpperCase()+" • "+run.active_step.title):"No active specialist";
+  const next=run.next_step?escapeHtml(run.next_step.agent_id.toUpperCase()+" • "+run.next_step.title):"No pending step";
+  const age=run.stale_minutes===null?"Age unavailable":Number(run.stale_minutes)+" min since update";
+  const recovery=run.recovery_state==="interrupted"?" • INTERRUPTED / REVIEW":"";
+  return '<article class="maximus-progress-card status-'+status+'"><div class="maximus-progress-card-head"><strong>RUN '+escapeHtml(String(run.run_id).slice(0,8).toUpperCase())+'</strong><span>'+status.toUpperCase()+escapeHtml(recovery)+'</span></div><div class="maximus-progress-track"><i style="width:'+pct+'%"></i></div><div class="maximus-progress-meta"><span>'+Number(run.completed_steps||0)+' / '+Number(run.total_steps||0)+' steps • '+pct+'%</span><small>'+escapeHtml(age)+'</small></div><p><b>Active:</b> '+active+'</p><p><b>Next:</b> '+next+'</p>'+(run.needs_attention?'<div class="maximus-progress-warning">Needs review / check worker state</div>':'')+'<button class="small-btn" type="button" data-progress-open="tasks">Open Task Manager</button></article>';
+ }).join("");
+ const attention=data.attention||[];
+ if(attention.length)target.insertAdjacentHTML("afterbegin",'<div class="maximus-progress-attention"><strong>Attention needed</strong>'+attention.map(item=>'<p>'+escapeHtml(item.title)+': '+escapeHtml(item.reason)+'</p>').join("")+'</div>');
+ $("#maximusProgressNotice").textContent=data.notice||"Read-only progress snapshot.";
+}
+async function loadMaximusProgress(){
+ const button=$("#refreshMaximusProgress"),summary=$("#maximusProgressSummary"),target=$("#maximusProgressList");
+ if(!apiAvailable){summary.textContent="Local backend offline. Start AI Army on your PC.";return}
+ button.disabled=true;summary.textContent="Reading FALCON run state…";target.innerHTML="";
+ try{renderMaximusProgress(await apiRequest("/maximus/progress-intelligence"))}
+ catch(error){summary.textContent="Could not read run progress. Check MAXIMUS setup and local backend."}
+ finally{button.disabled=false}
+}
+$("#refreshMaximusProgress")?.addEventListener("click",loadMaximusProgress);
+$("#maximusProgressList")?.addEventListener("click",event=>{
+ if(!event.target.closest("[data-progress-open]"))return;
+ navigate("tasks");loadAgentRuns();
+});
+
 let commandCenterPoll=null;
 function startCommandCenterPolling(){
  if(commandCenterPoll)clearInterval(commandCenterPoll);
