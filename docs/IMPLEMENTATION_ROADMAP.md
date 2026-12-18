@@ -268,3 +268,22 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - The local Memory API exposes provenance/confidence/expiry/sensitivity metadata and a revision-history read endpoint. Audit records continue to store IDs and metadata only, never memory content.
 - Dashboard Memory Library displays source, confidence, sensitivity, expiry and revision number; supports setting those fields, reviewing revisions, and deleting notes. Expired records are visibly marked rather than silently removed.
 - Regression tests were updated/added for migration and restricted-memory prompt exclusion. Tests and runtime checks remain deliberately deferred to final consolidated verification.
+
+
+### Phase 5 — PC, browser and development workflow implementation update
+
+- Existing Windows desktop, browser, filesystem, terminal and editor actions are registered through the shared policy-controlled Tool Registry with fail-closed argument schemas, explicit approvals for consequential interactions and bounded execution.
+- Browser operation is restricted to a recognized foreground browser window. The adapter reads only visible screenshots/window metadata; it does not inspect DOM, page source, cookies, saved credentials or browser profiles.
+- Gemini visual target clicks use a short-lived, single-use token bound to the exact screenshot digest, dimensions, browser window ID and title. A changed screen/window or expired token blocks the click.
+- Browser navigation now independently rejects malformed URLs, non-HTTPS schemes, embedded credentials, local/private/reserved hosts and non-standard ports, in addition to the central registry validation.
+- Browser focus, screenshot capture, public-host navigation, manual clicks, text-entry length (never the text), key presses, scrolling, visual analysis and approved visual-target clicks now produce privacy-safe audit events. Full URLs and typed content are not written to audit metadata.
+- The browser workflow queue is capped at five steps, persisted locally and in SQLite, and requires a fresh visual analysis plus a separate approval for each target click. It is an owner-guided queue, not autonomous browser execution.
+- Supported IDE discovery is read-only and bounded to PATH, common install roots and Windows Start Menu shortcuts. Launch is restricted to a freshly rediscovered supported editor and the selected workspace.
+- The dashboard capability catalogue now reports the browser as available opt-in / enabled based on local desktop state. GitHub and Vercel remain visible-browser manual workflows; no direct app API connector is claimed.
+- Regression coverage was extended for malformed and non-standard browser ports. Tests remain unexecuted until Phase 10.
+
+Remaining Phase 5 limitations:
+- Browser automation remains visible-screen-only and owner-guided; there is no DOM automation, hidden-page inspection or unattended login.
+- A project can activate its bound folder, but the application still has one active workspace selection rather than independent simultaneous per-project filesystem sandboxes.
+- IDE launch and browser interactions still require a Windows PC session with the desktop operator explicitly enabled; no hosted dashboard can control the user's PC.
+- Phase 5 exit gate is not declared until final Windows integration verification.
