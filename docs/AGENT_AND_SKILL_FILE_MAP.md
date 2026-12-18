@@ -203,3 +203,11 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/main.py` owns GET `/api/v1/maximus/progress-intelligence`; it reads only run/step status metadata and omits prompts, objectives, outputs and errors.
 - `apps/dashboard/index.html`, `app.js` and `styles.css` own the FALCON Run Health panel, progress cards and manual Task Manager navigation.
 - `apps/backend/tests/test_maximus_progress.py` covers progress aggregation, stale/failed attention, privacy filtering and disabled-MAXIMUS access. Tests are deferred to final verification.
+
+
+### MAXIMUS Memory Intelligence ownership
+
+- `core/memory/context.py` owns token-based relevance ranking, recency tie-breaking, confidence provenance labels and bounded scope-safe context formatting.
+- `apps/backend/app/orchestration.py` supplies the current planning goal to owner/team/knowledge and selected-project memory retrieval.
+- `apps/backend/app/main.py` supplies the current user message to MAXIMUS and specialist memory retrieval.
+- `apps/backend/tests/test_memory_relevance.py` covers relevant-first retrieval and confirms private/project scope isolation. Tests are deferred to final verification.
