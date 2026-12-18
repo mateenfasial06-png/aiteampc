@@ -108,6 +108,48 @@ function renderTasks(){
  $("#recentTasks").innerHTML=tasks.length?tasks.slice(-3).reverse().map(row).join():'<span class="empty-icon">▤</span><strong>No tasks yet</strong><small>Create your first internal task to test the dashboard.</small>';
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+let loadedProjects=[];
+function selectedProjectAgentIds(){
+ const select=$("#projectAgents");
+ return select?[...select.selectedOptions].map(option=>option.value):[];
+}
+function renderProjects(){
+ const list=$("#projectList");if(!list)return;
+ const options=loadedProjects.map(project=>'<option value="'+escapeHtml(project.id)+'">'+escapeHtml(project.name)+'</option>').join("");
+ const planSelect=$("#falconProject"),memorySelect=$("#memoryProject");
+ if(planSelect){
+  const selected=planSelect.value;
+  planSelect.innerHTML='<option value="">General task — no project</option>'+options;
+  if(loadedProjects.some(project=>project.id===selected))planSelect.value=selected;
+ }
+ if(memorySelect){
+  const selected=memorySelect.value;
+  memorySelect.innerHTML='<option value="">Select project</option>'+options;
+  if(loadedProjects.some(project=>project.id===selected))memorySelect.value=selected;
+ }
+ if(!list)return;
+ if(!loadedProjects.length){list.innerHTML='<div class="empty-state"><strong>No projects yet</strong><small>Create a project and assign its agents.</small></div>';return}
+ list.innerHTML=loadedProjects.map(project=>'<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(project.name)+'</strong><span class="approval-status approved">'+escapeHtml(project.status.toUpperCase())+'</span></div><p class="approval-tool">'+escapeHtml(project.description||"No description")+'</p><p class="approval-tool">Assigned: '+escapeHtml(project.assigned_agents.map(id=>id.toUpperCase()).join(", ")||"No agents assigned")+'</p></article>').join("");
+}
+async function loadProjects(){
+ if(!apiAvailable)return;
+ try{loadedProjects=await apiRequest("/projects");renderProjects();}
+ catch(error){const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Could not load project registry. Check local backend."}
+}
+$("#projectForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!apiAvailable){$("#projectFeedback").textContent="Start the local PC backend first.";return}
+ const name=$("#projectName").value.trim(),description=$("#projectDescription").value.trim(),assigned_agents=selectedProjectAgentIds();
+ if(!name)return;
+ const button=$("#projectCreateButton");button.disabled=true;
+ try{
+  await apiRequest("/projects",{method:"POST",body:JSON.stringify({name,description,assigned_agents})});
+  $("#projectForm").reset();await loadProjects();
+  $("#projectFeedback").textContent="Project created. Its agent assignments are saved locally.";
+ }catch(error){$("#projectFeedback").textContent="Project could not be created. Check the name and agent assignments."}
+ finally{button.disabled=false}
+});
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
 function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();window.scrollTo({top:0,behavior:"smooth"})}
@@ -165,9 +207,10 @@ function renderAgentPlans(plans){
  const root=$("#falconPlanList");if(!root)return;
  if(!plans.length){root.innerHTML='<div class="empty-state"><strong>No FALCON plans yet</strong><small>Describe an outcome above to generate a draft plan.</small></div>';return}
  root.innerHTML=plans.map(plan=>{
+  const project=loadedProjects.find(item=>item.id===plan.project_id);
   const steps=plan.plan.map((step,index)=>'<li><strong>'+escapeHtml(step.title)+'</strong> <span class="approval-agent">'+escapeHtml(step.agent_id.toUpperCase())+'</span><p class="approval-tool">'+escapeHtml(step.objective)+'</p></li>').join("");
   const actions=plan.status==="pending"?'<div class="approval-actions"><button class="small-btn" data-plan-decision="approved" data-plan-id="'+escapeHtml(plan.id)+'">Approve plan</button><button class="small-btn" data-plan-decision="rejected" data-plan-id="'+escapeHtml(plan.id)+'">Reject</button></div>':(plan.status==="approved"?'<div class="approval-actions"><button class="small-btn" data-plan-enqueue="'+escapeHtml(plan.id)+'">Queue approved plan</button></div>':"");
-  return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">FALCON • '+escapeHtml(plan.provider.toUpperCase())+'</span><span class="approval-status '+escapeHtml(plan.status)+'">'+escapeHtml(plan.status.toUpperCase())+'</span></div><h4>'+escapeHtml(plan.request)+'</h4><p class="approval-tool">'+escapeHtml(plan.model)+' • '+plan.plan.length+' planned steps</p><ol>'+steps+'</ol>'+actions+(plan.status==="approved"?'<p class="security-footnote">Plan approved for review only. No tasks or PC actions have been executed.</p>':"")+'</article>';
+  return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">FALCON • '+escapeHtml(plan.provider.toUpperCase())+'</span><span class="approval-status '+escapeHtml(plan.status)+'">'+escapeHtml(plan.status.toUpperCase())+'</span></div><h4>'+escapeHtml(plan.request)+'</h4><p class="approval-tool">'+escapeHtml(plan.model)+' • '+plan.plan.length+' planned steps'+(project?' • Project: '+escapeHtml(project.name):' • General task')+'</p><ol>'+steps+'</ol>'+actions+(plan.status==="approved"?'<p class="security-footnote">Plan approved for review only. No tasks or PC actions have been executed.</p>':"")+'</article>';
  }).join("");
 }
 async function loadAgentPlans(){
@@ -228,8 +271,9 @@ $("#falconPlanForm")?.addEventListener("submit",async event=>{
  if(!apiAvailable){feedback.textContent="Start the local PC app and save a provider key first.";return}
  button.disabled=true;feedback.textContent="FALCON is preparing a draft plan…";
  try{
-  const plan=await apiRequest("/plans",{method:"POST",body:JSON.stringify({request,provider,slot,model})});
-  feedback.textContent="Draft plan created. Review each step before approving.";
+  const project_id=$("#falconProject")?.value||null;
+  const plan=await apiRequest("/plans",{method:"POST",body:JSON.stringify({request,provider,slot,model,project_id})});
+  feedback.textContent="Draft plan created. Review each step and project assignment before approving.";
   $("#falconPlanRequest").value="";
   const plans=await apiRequest("/plans");renderAgentPlans(plans);
  }catch(error){feedback.textContent="Plan generation failed. Check provider key, model and request; do not include secrets."}
@@ -253,7 +297,8 @@ $("#commanderButton").addEventListener("click",()=>openAgentPanel("maximus"));
 $("#chatClose").addEventListener("click",()=>$("#agentChatPanel").classList.remove("open"));
 $$(".nav-item").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
 renderAgentDock();
-refreshFromApi();
+refreshFromApi().then(()=>loadProjects());
+
 
 
 // AI provider controls. API secrets are only sent to the local backend; never saved in browser storage.
@@ -330,20 +375,22 @@ function resetMemoryForm(){
 function renderMemories(items){
  const root=$("#memoryList");if(!root)return;
  if(!items.length){root.innerHTML='<div class="empty-state"><span class="empty-icon">▧</span><strong>No saved memories yet</strong><small>Add a note above when you want the agents to remember it.</small></div>';return}
- root.innerHTML=items.map(m=>'<article class="memory-card"><div class="memory-card-top"><span class="memory-category">'+escapeHtml(m.category.toUpperCase())+'</span><span class="memory-scope">'+escapeHtml(m.agent_id==="all"?"ALL AGENTS":m.agent_id.toUpperCase())+'</span></div><p>'+escapeHtml(m.content)+'</p><div class="memory-card-bottom"><small>Updated '+escapeHtml(new Date(m.updated_at).toLocaleString())+'</small><div><button class="small-btn" type="button" data-edit-memory="'+escapeHtml(m.id)+'">Edit</button><button class="small-btn memory-delete" type="button" data-delete-memory="'+escapeHtml(m.id)+'">Delete</button></div></div></article>').join("");
+ root.innerHTML=items.map(m=>'<article class="memory-card"><div class="memory-card-top"><span class="memory-category">'+escapeHtml(m.category.toUpperCase())+'</span><span class="memory-scope">'+escapeHtml(m.scope.toUpperCase()+(m.owner_agent_id?" • "+m.owner_agent_id.toUpperCase():"")+(m.project_id?" • PROJECT":""))+'</span></div><p>'+escapeHtml(m.content)+'</p><div class="memory-card-bottom"><small>Updated '+escapeHtml(new Date(m.updated_at).toLocaleString())+'</small><div><button class="small-btn" type="button" data-edit-memory="'+escapeHtml(m.id)+'">Edit</button><button class="small-btn memory-delete" type="button" data-delete-memory="'+escapeHtml(m.id)+'">Delete</button></div></div></article>').join("");
 }
 async function loadMemories(){
  if(!apiAvailable){setMemoryFeedback("Local backend is offline. Start AI Army on your PC first.","error");return}
- try{const items=await apiRequest("/memories");renderMemories(items);setMemoryFeedback(items.length+" saved memory item(s) loaded from this PC.","success")}
+ try{const items=await apiRequest("/memory/scoped?agent_id=user");renderMemories(items);setMemoryFeedback(items.length+" scoped memory item(s) loaded from this PC.","success")}
  catch(error){setMemoryFeedback("Could not load local memories. Check the backend.","error")}
 }
 $("#memoryForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!apiAvailable){setMemoryFeedback("Start the local PC app before saving memory.","error");return}
- const payload={content:$("#memoryContent").value.trim(),category:$("#memoryCategory").value,agent_id:$("#memoryAgent").value};
+ const payload={content:$("#memoryContent").value.trim(),category:$("#memoryCategory").value,scope:$("#memoryScope").value,owner_agent_id:$("#memoryOwnerAgent").value,project_id:$("#memoryProject").value,source_type:"user"};
  if(!payload.content)return;
+ if(payload.scope==="agent_private"&&!payload.owner_agent_id){setMemoryFeedback("Select the owner agent for private memory.","error");return}
+ if(payload.scope==="project"&&!payload.project_id){setMemoryFeedback("Select a project for project memory.","error");return}
  const button=$("#memorySaveButton");button.disabled=true;
  try{
-  await apiRequest(editingMemoryId?"/memories/"+encodeURIComponent(editingMemoryId):"/memories",{method:editingMemoryId?"PATCH":"POST",body:JSON.stringify(payload)});
+  await apiRequest(editingMemoryId?"/memory/scoped/"+encodeURIComponent(editingMemoryId):"/memory/scoped",{method:editingMemoryId?"PATCH":"POST",body:JSON.stringify(editingMemoryId?{content:payload.content}:payload)});
   resetMemoryForm();await loadMemories();setMemoryFeedback("Memory saved locally. No external service received it.","success");
  }catch(error){setMemoryFeedback("Memory was not saved. Check the note and local backend.","error")}
  finally{button.disabled=false}
@@ -353,15 +400,15 @@ $("#refreshMemories").addEventListener("click",loadMemories);
 $("#memoryList").addEventListener("click",async event=>{
  const edit=event.target.closest("[data-edit-memory]");
  if(edit){
-  try{const items=await apiRequest("/memories");const item=items.find(x=>x.id===edit.dataset.editMemory);if(!item)return;
-   editingMemoryId=item.id;$("#memoryContent").value=item.content;$("#memoryCategory").value=item.category;$("#memoryAgent").value=item.agent_id;$("#memoryFormHeading").textContent="Edit approved memory";$("#memorySaveButton").textContent="Save changes";$("#memoryCancelEdit").hidden=false;$("#memoryContent").focus();
+  try{const items=await apiRequest("/memory/scoped?agent_id=user");const item=items.find(x=>x.id===edit.dataset.editMemory);if(!item)return;
+   editingMemoryId=item.id;$("#memoryContent").value=item.content;$("#memoryCategory").value=item.category;$("#memoryScope").value=item.scope;$("#memoryOwnerAgent").value=item.owner_agent_id||"";$("#memoryProject").value=item.project_id||"";$("#memoryFormHeading").textContent="Edit approved memory";$("#memorySaveButton").textContent="Save changes";$("#memoryCancelEdit").hidden=false;$("#memoryContent").focus();
   }catch{setMemoryFeedback("Could not open memory for editing.","error")}
   return;
  }
  const del=event.target.closest("[data-delete-memory]");
  if(del){
   if(!window.confirm("Delete this saved memory from this PC?"))return;
-  try{await apiRequest("/memories/"+encodeURIComponent(del.dataset.deleteMemory),{method:"DELETE"});if(editingMemoryId===del.dataset.deleteMemory)resetMemoryForm();await loadMemories();setMemoryFeedback("Memory deleted from local storage.","success")}
+  try{await apiRequest("/memory/scoped/"+encodeURIComponent(del.dataset.deleteMemory),{method:"DELETE"});if(editingMemoryId===del.dataset.deleteMemory)resetMemoryForm();await loadMemories();setMemoryFeedback("Memory deleted from local storage.","success")}
   catch{setMemoryFeedback("Could not delete this memory.","error")}
  }
 });
