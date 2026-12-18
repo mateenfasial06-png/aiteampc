@@ -47,3 +47,23 @@ def test_memory_context_is_bounded_to_twelve_records_and_four_thousand_chars(mon
 
     assert len(context) <= 4000
     assert context.count("- [") <= 12
+
+
+
+def test_specialist_receives_project_memory_only_when_assigned(monkeypatch):
+    from core.projects.store import ProjectStore
+
+    rows = [
+        {"scope": "project", "category": "project", "source_type": "user", "content": "Project-only architecture decision."},
+        {"scope": "team_shared", "category": "fact", "source_type": "task", "content": "Shared team rule."},
+    ]
+    monkeypatch.setattr(MemoryStore, "list_for_agent", lambda self, agent_id, **kwargs: rows)
+    monkeypatch.setattr(ProjectStore, "assigned_project_ids", lambda self, agent_id: {"project-1"} if agent_id == "axel" else set())
+
+    assigned = specialist_memory_context("axel", "project-1")
+    unassigned = specialist_memory_context("hunter", "project-1")
+
+    assert "Project-only architecture decision." in assigned
+    assert "Project-only architecture decision." not in unassigned
+    assert "Shared team rule." in assigned
+    assert "Shared team rule." in unassigned
