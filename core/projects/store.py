@@ -87,6 +87,29 @@ class ProjectStore:
                 raise KeyError("Project not found.")
         return self.get(project_id)
 
+    def bind_workspace(self, project_id: str, workspace_path: str) -> dict:
+        clean_path = workspace_path.strip()
+        if not clean_path or len(clean_path) > 1000:
+            raise ValueError("Select a valid local workspace folder first.")
+        with get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE projects SET workspace_path=?, updated_at=datetime('now') WHERE id=?",
+                (clean_path, project_id),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError("Project not found.")
+        return self.get(project_id)
+
+    def unbind_workspace(self, project_id: str) -> dict:
+        with get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE projects SET workspace_path=NULL, updated_at=datetime('now') WHERE id=?",
+                (project_id,),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError("Project not found.")
+        return self.get(project_id)
+
     def validate_agents_assigned(self, project_id: str, agent_ids: set[str]) -> None:
         project = self.get(project_id)
         missing = sorted(agent_ids - set(project["assigned_agents"]))
