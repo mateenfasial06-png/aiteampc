@@ -10,6 +10,7 @@ from .schemas import AgentPlanStep
 from .skill_loader import get_agent_skill
 from core.agents.catalog import load_catalog
 from core.orchestration.router import load_routing_policy
+from core.memory.context import planning_memory_context
 
 MAX_PLAN_STEPS = 8
 MAX_REQUEST_CHARS = 4000
