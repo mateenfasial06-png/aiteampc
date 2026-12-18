@@ -260,3 +260,12 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .notification-item-actions .dismiss-notification{color:var(--muted)}
 .notification-badge.priority-alert{background:var(--red);box-shadow:0 0 0 3px rgba(251,113,133,.13),0 0 16px rgba(251,113,133,.35)}
 @media(max-width:760px){.notification-item{grid-template-columns:28px minmax(0,1fr)}.notification-item-actions{grid-column:2;justify-content:flex-start}.notification-actions{flex-wrap:wrap}}
+
+
+.agent-message-tools{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.agent-message-history{margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.agent-message-list{display:grid;gap:12px;padding-left:22px}
+.agent-message-list>li{padding:10px 0;border-bottom:1px solid var(--line)}
+.agent-message-list p{font-size:12px;line-height:1.6;color:var(--text)}
+.agent-message-list ul{padding-left:18px;color:var(--muted);font-size:11px}
+.agent-message-list small{font:9px var(--mono);color:var(--cyan)}
