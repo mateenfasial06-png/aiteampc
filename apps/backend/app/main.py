@@ -1751,6 +1751,80 @@ def remove_reminder(reminder_id: str) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+
+
+@app.get("/api/v1/notifications", tags=["notifications"])
+def list_notifications(limit: int = 40) -> dict:
+    """Build a unified, privacy-conscious notification feed from local records."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100.")
+    now = now_iso()
+    items: list[dict] = []
+    with get_connection() as connection:
+        approvals = connection.execute(
+            """SELECT id, agent_id, summary, created_at FROM tool_approvals
+               WHERE status='pending' ORDER BY created_at DESC LIMIT 30"""
+        ).fetchall()
+        runs = connection.execute(
+            """SELECT id, status, updated_at FROM task_runs
+               WHERE status IN ('failed','completed')
+               ORDER BY updated_at DESC LIMIT 16"""
+        ).fetchall()
+        tasks = connection.execute(
+            """SELECT id, title, updated_at FROM tasks
+               WHERE status='completed' ORDER BY updated_at DESC LIMIT 12"""
+        ).fetchall()
+        due = connection.execute(
+            """SELECT id, title, due_at FROM reminders
+               WHERE status='active' AND due_at<=?
+                 AND (last_notified_at='' OR last_notified_at<due_at)
+               ORDER BY due_at ASC LIMIT 20""", (now,)
+        ).fetchall()
+        safety_events = connection.execute(
+            """SELECT id, event_type, actor, outcome, created_at
+               FROM audit_events
+               WHERE outcome IN ('denied','failure') OR event_type LIKE '%emergency%'
+               ORDER BY created_at DESC LIMIT 12"""
+        ).fetchall()
+    for row in approvals:
+        items.append({
+            "id": "approval:" + row["id"], "kind": "approval", "severity": "warning",
+            "title": "Approval required", "description": row["summary"],
+            "created_at": row["created_at"], "action_view": "security",
+        })
+    for row in runs:
+        failed = row["status"] == "failed"
+        items.append({
+            "id": "run:" + row["id"], "kind": "run_" + row["status"],
+            "severity": "danger" if failed else "success",
+            "title": "FALCON run " + row["status"],
+            "description": "Run " + row["id"][:8] + (" needs review." if failed else " finished successfully."),
+            "created_at": row["updated_at"], "action_view": "tasks",
+        })
+    for row in tasks:
+        items.append({
+            "id": "task:" + row["id"], "kind": "task_completed", "severity": "success",
+            "title": "Task completed", "description": row["title"],
+            "created_at": row["updated_at"], "action_view": "tasks",
+        })
+    for row in due:
+        items.append({
+            "id": "reminder:" + row["id"], "kind": "reminder_due", "severity": "warning",
+            "title": "Reminder due", "description": row["title"],
+            "created_at": row["due_at"], "action_view": "tasks",
+        })
+    for row in safety_events:
+        items.append({
+            "id": "audit:" + row["id"], "kind": "security_event",
+            "severity": "danger" if row["outcome"] in {"denied", "failure"} else "warning",
+            "title": "Security event: " + row["event_type"].replace("_", " "),
+            "description": row["actor"] + " • " + row["outcome"],
+            "created_at": row["created_at"], "action_view": "security",
+        })
+    items.sort(key=lambda item: item["created_at"], reverse=True)
+    return {"generated_at": now, "total": len(items[:limit]), "items": items[:limit]}
+
+
 @app.get("/api/v1/command-center", tags=["command-center"])
 def command_center_snapshot() -> dict:
     """Return a privacy-safe live summary for the local owner dashboard."""
