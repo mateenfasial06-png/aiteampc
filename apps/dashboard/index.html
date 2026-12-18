@@ -241,8 +241,9 @@
       <section class="page" id="view-notifications">
         <div class="page-heading"><p class="eyebrow">SYSTEM EVENTS • LOCAL FEED</p><h1>Notification <em>Center</em></h1><p class="muted">Approvals, run outcomes, completed tasks, due reminders and important safety events.</p></div>
         <section class="panel notification-center-panel">
-          <div class="panel-heading"><div><p class="eyebrow">LIVE LOCAL ACTIVITY</p><h3>All notifications <span id="notificationTotal" class="notification-total">0</span></h3></div><button class="small-btn" id="refreshNotifications" type="button">Refresh ↻</button></div>
+          <div class="panel-heading"><div><p class="eyebrow">LIVE LOCAL ACTIVITY</p><h3>All notifications <span id="notificationTotal" class="notification-total">0</span></h3></div><div class="notification-actions"><button class="small-btn" id="markAllNotificationsRead" type="button">Mark all read</button><button class="small-btn" id="refreshNotifications" type="button">Refresh ↻</button></div></div>
           <div class="notification-legend"><span><i class="legend-danger"></i> Needs attention</span><span><i class="legend-warning"></i> Action required</span><span><i class="legend-success"></i> Completed</span></div>
+          <div id="notificationSummary" class="notification-summary">Unread: 0 • High priority: 0</div>
           <div id="notificationFeedback" class="provider-feedback" aria-live="polite">Connect the local backend to load notifications.</div>
           <div id="notificationList" class="notification-list"><div class="empty-state"><strong>No notifications loaded</strong><small>System events will appear here.</small></div></div>
           <p class="security-footnote">Feed is generated from local SQLite records. It does not expose API keys, task prompts, tool arguments or private run outputs. Opening an item takes you to the relevant dashboard section; it does not approve or execute an action.</p>
