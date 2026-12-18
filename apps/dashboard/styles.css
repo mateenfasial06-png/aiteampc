@@ -269,3 +269,10 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .agent-message-list p{font-size:12px;line-height:1.6;color:var(--text)}
 .agent-message-list ul{padding-left:18px;color:var(--muted);font-size:11px}
 .agent-message-list small{font:9px var(--mono);color:var(--cyan)}
+
+
+.maximus-briefing{margin-top:10px;padding:14px;border:1px solid #31506b;border-radius:10px;background:linear-gradient(145deg,#132238,#101827)}
+.maximus-briefing-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.maximus-briefing-head strong{font:10px var(--mono);letter-spacing:1px;color:var(--cyan)}
+.maximus-briefing-head small{font:9px var(--mono);color:var(--muted)}
+.maximus-briefing-content{font-size:12px;line-height:1.8;white-space:normal;overflow-wrap:anywhere;color:var(--text)}
