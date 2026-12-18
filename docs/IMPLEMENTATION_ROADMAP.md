@@ -389,3 +389,12 @@ Remaining Phase 5 limitations:
 - Memory is explicitly framed as untrusted context, never instructions, so saved notes cannot override current user intent or system policy.
 - Added regression coverage for MAXIMUS's allowed scopes, own-private isolation, restricted-memory exclusion and project-memory exclusion.
 - Tests and runtime checks remain deferred until the final consolidated verification phase.
+
+
+### MAXIMUS Decision Engine — 2026-12-18
+
+- Added authenticated local GET /api/v1/maximus/decision-briefing. It derives a bounded priority list from failed FALCON runs, pending approvals, due reminders, queued tasks, active runs and Emergency Stop state.
+- Recommendations are deterministically ranked critical/high/medium/low and carry safe dashboard destinations. Run/task/reminder titles are bounded before display.
+- The endpoint refuses use when MAXIMUS is disabled and follows the saved owner language/response-style metadata.
+- Added a dashboard panel with an explicit Analyze priorities action and review links. It does not automatically start, approve, delete, send or change anything.
+- This first decision engine is intentionally rules-based and read-only; it is not yet an LLM-powered autonomous planner. Tests are added but not run before the final consolidated verification phase.
