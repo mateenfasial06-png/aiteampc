@@ -68,6 +68,7 @@ class MemoryStore:
             raise ValueError("Memory category is not registered.")
         if len(source_ref) > 1000 or len(category) > 80 or len(source_type) > 80:
             raise ValueError("Memory metadata exceeds its size limit.")
+        self._reject_secrets(source_ref)
         if confidence is not None and (isinstance(confidence, bool) or not 0 <= confidence <= 1):
             raise ValueError("Confidence must be between 0 and 1.")
         if sensitivity not in ALLOWED_SENSITIVITY:
