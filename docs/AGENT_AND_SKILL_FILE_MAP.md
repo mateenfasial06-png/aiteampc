@@ -154,3 +154,11 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - apps/backend/app/main.py owns GET /api/v1/notifications. It composes safe summaries from local approvals, FALCON runs, completed tasks, due reminders and security audit events.
 - apps/dashboard/index.html owns the notification navigation entry, topbar/sidebar counters and dedicated notification page; apps/dashboard/app.js owns feed rendering, refresh, count badges and safe navigation; apps/dashboard/styles.css owns severity and responsive presentation.
 - apps/backend/tests/test_notifications.py covers source aggregation, private payload exclusion and limit validation. Notifications are live feed items, not read/unread records.
+
+
+### Persistent notification state ownership
+
+- apps/backend/app/database.py migration 19 creates notification_states, storing only stable notification IDs, state and update time.
+- apps/backend/app/main.py owns notification state transitions and bulk read APIs; list_notifications joins saved state and derives unread/high-priority counts.
+- apps/dashboard/index.html, app.js and styles.css provide unread/high-priority badges, per-item read/unread/dismiss controls and mark-all-read.
+- apps/backend/tests/test_notifications.py covers feed privacy, state persistence, priority and bulk-read behavior. Tests are intentionally not run until final consolidated verification.
