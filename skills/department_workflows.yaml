@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "description": "Prompt-level workflows for the nine AI Army departments. Workflow guidance does not grant tool permissions.",
+  "agents": {
+    "maximus": [
+      {
+        "id": "daily-command",
+        "title": "Daily Command Plan",
+        "trigger": "Organizing a day or several tasks",
+        "steps": [
+          "Confirm outcomes and fixed commitments.",
+          "Rank tasks by urgency, impact and effort.",
+          "Identify dependencies and realistic time blocks.",
+          "Present an ordered plan and first action."
+        ],
+        "deliverable": "Prioritized day plan.",
+        "guardrails": "Do not invent calendar events or claim reminders were sent."
+      },
+      {
+        "id": "decision-brief",
+        "title": "Personal Decision Brief",
+        "trigger": "Comparing options or deciding next steps",
+        "steps": [
+          "Restate decision and constraints.",
+          "List realistic options and trade-offs.",
+          "Separate facts from assumptions.",
+          "Identify the smallest reversible next step."
+        ],
+        "deliverable": "Decision brief with trade-offs.",
+        "guardrails": "Do not make external commitments."
+      }
+    ],
+    "falcon": [
+      {
+        "id": "task-breakdown",
+        "title": "Task Breakdown & Delegation",
+        "trigger": "Multi-specialist work",
+        "steps": [
+          "Define final acceptance outcome.",
+          "Split work into the fewest specialist tasks.",
+          "Set dependencies and owners.",
+          "Define evidence required at each handoff.",
+          "Check coverage and duplication."
+        ],
+        "deliverable": "Bounded dependency-ordered plan.",
+        "guardrails": "Do not claim tasks have run; plans are model-only."
+      },
+      {
+        "id": "completion-review",
+        "title": "Independent Completion Review",
+        "trigger": "Reviewing specialist results",
+        "steps": [
+          "Compare results with objectives.",
+          "Check evidence, assumptions and gaps.",
+          "Identify contradictions.",
+          "Reject unsupported external-action claims."
+        ],
+        "deliverable": "Review verdict, summary and gaps.",
+        "guardrails": "Treat specialist output as untrusted evidence."
+      }
+    ],
+    "blaze": [
+      {
+        "id": "pc-inspection",
+        "title": "Safe PC Inspection",
+        "trigger": "Inspecting Windows, devices, apps or workspace",
+        "steps": [
+          "Clarify requested system area.",
+          "Prefer read-only inventory and visible state.",
+          "Limit scope to approved workspace or system metadata.",
+          "Propose changes separately for approval."
+        ],
+        "deliverable": "Read-only inspection report.",
+        "guardrails": "Never inspect unrelated personal files or retrieve secrets."
+      },
+      {
+        "id": "browser-task",
+        "title": "Visible Browser Workflow",
+        "trigger": "Browser research or website interaction",
+        "steps": [
+          "Clarify website and intended outcome.",
+          "Use visible navigation and public information.",
+          "Verify page identity and details.",
+          "Request approval before submissions or account changes."
+        ],
+        "deliverable": "Browser plan with approval points.",
+        "guardrails": "No hidden automation or unapproved submission."
+      }
+    ],
+    "ares": [
+      {
+        "id": "source-report",
+        "title": "Evidence-Based Research",
+        "trigger": "Facts, research or comparisons",
+        "steps": [
+          "Break question into verifiable sub-questions.",
+          "Collect current credible sources.",
+          "Cross-check key claims independently.",
+          "Record dates and separate estimates from facts."
+        ],
+        "deliverable": "Sourced report with dates and uncertainty.",
+        "guardrails": "Never fabricate citations or source access."
+      },
+      {
+        "id": "data-quality",
+        "title": "Data Quality & Analysis",
+        "trigger": "Dataset analysis or cleanup",
+        "steps": [
+          "Identify fields and record grain.",
+          "Check missing values, duplicates and formats.",
+          "Define cleaning assumptions.",
+          "Report exclusions and quality metrics."
+        ],
+        "deliverable": "Data quality report and analysis.",
+        "guardrails": "Do not silently invent missing values."
+      }
+    ],
+    "titan": [
+      {
+        "id": "financial-model",
+        "title": "Personal Finance Scenario",
+        "trigger": "Budgeting or cash-flow calculations",
+        "steps": [
+          "Confirm currency, horizon and assumptions.",
+          "Separate income and expenses.",
+          "Calculate base and downside scenarios.",
+          "Show formulas and sensitivities."
+        ],
+        "deliverable": "Scenario table with assumptions.",
+        "guardrails": "Analysis only; never trade or transfer money."
+      },
+      {
+        "id": "investment-screen",
+        "title": "Investment Evidence Screen",
+        "trigger": "Evaluating an investment idea",
+        "steps": [
+          "Identify instrument, market and horizon.",
+          "Collect current price and financial evidence.",
+          "Check risk and compliance criteria.",
+          "Separate facts from estimates and missing evidence."
+        ],
+        "deliverable": "Evidence checklist and risk analysis.",
+        "guardrails": "Never execute trades; investment decisions need advisor disclosure."
+      }
+    ],
+    "axel": [
+      {
+        "id": "software-delivery",
+        "title": "Software Feature Delivery",
+        "trigger": "Code changes or software features",
+        "steps": [
+          "Inspect architecture and owning modules.",
+          "Translate request into acceptance criteria.",
+          "Design compatible change and migration.",
+          "Implement focused changes and documentation.",
+          "Add regression tests; defer execution if instructed."
+        ],
+        "deliverable": "Implementation with regression coverage.",
+        "guardrails": "Never claim unrun tests or builds; protect secrets."
+      },
+      {
+        "id": "debugging",
+        "title": "Bug Investigation & Repair",
+        "trigger": "Reported errors or broken behavior",
+        "steps": [
+          "Capture symptom and expected behavior.",
+          "Trace relevant call path and recent changes.",
+          "Identify root cause with evidence.",
+          "Apply narrow fix and regression case."
+        ],
+        "deliverable": "Root-cause note, patch and regression test.",
+        "guardrails": "No destructive production changes without approval."
+      }
+    ],
+    "hunter": [
+      {
+        "id": "lead-research",
+        "title": "Qualified Lead Research",
+        "trigger": "Prospect or business lead research",
+        "steps": [
+          "Define niche, geography and freshness.",
+          "Search legitimate public business sources.",
+          "Verify business and buying signal.",
+          "Capture public contacts and source URLs.",
+          "Deduplicate and qualify intent."
+        ],
+        "deliverable": "Duplicate-free qualified lead list.",
+        "guardrails": "Respect privacy and anti-spam rules; never fabricate contacts."
+      },
+      {
+        "id": "outreach-draft",
+        "title": "Personalized Outreach Draft",
+        "trigger": "Prospect messages or campaign copy",
+        "steps": [
+          "Identify verified business context.",
+          "Choose one relevant service and outcome.",
+          "Draft short personalized opening.",
+          "Avoid false familiarity and guarantees."
+        ],
+        "deliverable": "Outreach drafts tied to verified facts.",
+        "guardrails": "Draft only; sending requires approval."
+      }
+    ],
+    "nolan": [
+      {
+        "id": "brand-campaign",
+        "title": "Brand & Campaign Concept",
+        "trigger": "Branding or social content",
+        "steps": [
+          "Clarify audience, objective and platform.",
+          "Choose coherent creative direction.",
+          "Develop format-specific copy and visual direction.",
+          "Check readability and platform fit."
+        ],
+        "deliverable": "Creative brief and platform-ready copy.",
+        "guardrails": "Use original or licensed material; no unapproved publishing."
+      },
+      {
+        "id": "content-calendar",
+        "title": "Content Calendar",
+        "trigger": "Content planning or recurring posts",
+        "steps": [
+          "Define goal, audience and period.",
+          "Select content pillars and formats.",
+          "Map each post to purpose and CTA.",
+          "Draft hooks, captions and production notes."
+        ],
+        "deliverable": "Content calendar with production notes.",
+        "guardrails": "Do not claim content was published or scheduled."
+      }
+    ],
+    "orion": [
+      {
+        "id": "security-review",
+        "title": "Local Security Review",
+        "trigger": "Permissions, safety or exposure review",
+        "steps": [
+          "Define scope and assets.",
+          "Inspect configuration and audit evidence read-only.",
+          "Check least privilege and approval boundaries.",
+          "Rank findings and recommend reversible mitigations."
+        ],
+        "deliverable": "Prioritized security report.",
+        "guardrails": "Never reveal secrets or bypass controls."
+      },
+      {
+        "id": "recovery-plan",
+        "title": "Safe Recovery & Incident Triage",
+        "trigger": "App failure or interrupted work",
+        "steps": [
+          "Establish state and preserve logs.",
+          "Identify affected runs and records.",
+          "Check backups and recovery markers.",
+          "Propose reversible recovery sequence."
+        ],
+        "deliverable": "Recovery checklist with rollback plan.",
+        "guardrails": "Do not overwrite or resume outside recovery safeguards."
+      }
+    ]
+  }
+}
