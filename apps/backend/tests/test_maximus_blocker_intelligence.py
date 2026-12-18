@@ -65,7 +65,7 @@ def test_blocker_intelligence_finds_dependency_and_failed_step_without_leaking_e
     _plan(database, "dependency-plan")
     _plan(database, "failed-plan")
     _run(database, "dependency-run", "dependency-plan", "running", now)
-    _step(database, "dep-done", "dependency-run", 0, "completed")
+    _step(database, "dep-done", "dependency-run", 0, "running")
     _step(database, "dep-blocked", "dependency-run", 1, "blocked", dependency="dep-done")
     _run(database, "failed-run", "failed-plan", "failed", now)
     _step(database, "failed-step", "failed-run", 0, "failed",
@@ -77,7 +77,7 @@ def test_blocker_intelligence_finds_dependency_and_failed_step_without_leaking_e
     failed = reports["failed-run"]["blockers"][0]
 
     assert dependency["type"] == "blocked_dependency"
-    assert dependency["dependency_state"] == "completed" or dependency["reason"]
+    assert dependency["dependency_state"] == "running"
     assert failed["type"] == "failed_step"
     assert failed["category"] == "provider_auth"
     assert "API_KEY_SECRET_DO_NOT_LEAK" not in str(result)
