@@ -419,14 +419,18 @@ function setMemoryFeedback(message,kind=""){
  const el=$("#memoryFeedback");if(!el)return;el.textContent=message;el.className="provider-feedback"+(kind?" "+kind:"");
 }
 function resetMemoryForm(){
- editingMemoryId=null;$("#memoryForm").reset();
+ editingMemoryId=null;$("#memoryForm").reset();$("#memorySourceType").value="user";
  ["#memoryCategory","#memoryScope","#memoryOwnerAgent","#memoryProject"].forEach(selector=>{const field=$(selector);if(field)field.disabled=false});
  $("#memoryFormHeading").textContent="Save a note for your AI Army";$("#memorySaveButton").textContent="＋ Save memory";$("#memoryCancelEdit").hidden=true;
 }
 function renderMemories(items){
  const root=$("#memoryList");if(!root)return;
  if(!items.length){root.innerHTML='<div class="empty-state"><span class="empty-icon">▧</span><strong>No saved memories yet</strong><small>Add a note above when you want the agents to remember it.</small></div>';return}
- root.innerHTML=items.map(m=>'<article class="memory-card"><div class="memory-card-top"><span class="memory-category">'+escapeHtml(m.category.toUpperCase())+'</span><span class="memory-scope">'+escapeHtml(m.scope.toUpperCase()+(m.owner_agent_id?" • "+m.owner_agent_id.toUpperCase():"")+(m.project_id?" • PROJECT":""))+'</span></div><p>'+escapeHtml(m.content)+'</p><div class="memory-card-bottom"><small>Updated '+escapeHtml(new Date(m.updated_at).toLocaleString())+'</small><div><button class="small-btn" type="button" data-edit-memory="'+escapeHtml(m.id)+'">Edit</button><button class="small-btn memory-delete" type="button" data-delete-memory="'+escapeHtml(m.id)+'">Delete</button></div></div></article>').join("");
+ root.innerHTML=items.map(m=>{
+  const expired=m.expires_at&&new Date(m.expires_at)<=new Date();
+  const confidence=m.confidence==null?"Unknown":Math.round(m.confidence*100)+"%";
+  return '<article class="memory-card"><div class="memory-card-top"><span class="memory-category">'+escapeHtml(m.category.toUpperCase())+'</span><span class="memory-scope">'+escapeHtml(m.scope.toUpperCase()+(m.owner_agent_id?" • "+m.owner_agent_id.toUpperCase():"")+(m.project_id?" • PROJECT":""))+'</span></div><p>'+escapeHtml(m.content)+'</p><div class="memory-meta"><span>Source: '+escapeHtml(m.source_type||"legacy")+'</span><span>Confidence: '+escapeHtml(confidence)+'</span><span>Sensitivity: '+escapeHtml((m.sensitivity||"normal").toUpperCase())+'</span><span>Expires: '+escapeHtml(m.expires_at?new Date(m.expires_at).toLocaleDateString():"Never")+'</span></div>'+(expired?'<span class="memory-expired">EXPIRED • excluded from agent context</span>':'')+'<div class="memory-card-bottom"><small>Updated '+escapeHtml(new Date(m.updated_at).toLocaleString())+' • v'+escapeHtml(String(m.version))+'</small><div><button class="small-btn" type="button" data-memory-history="'+escapeHtml(m.id)+'">History</button><button class="small-btn" type="button" data-edit-memory="'+escapeHtml(m.id)+'">Edit</button><button class="small-btn memory-delete" type="button" data-delete-memory="'+escapeHtml(m.id)+'">Delete</button></div></div></article>';
+ }).join("");
 }
 async function loadMemories(){
  if(!apiAvailable){setMemoryFeedback("Local backend is offline. Start AI Army on your PC first.","error");return}
@@ -435,13 +439,15 @@ async function loadMemories(){
 }
 $("#memoryForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!apiAvailable){setMemoryFeedback("Start the local PC app before saving memory.","error");return}
- const payload={content:$("#memoryContent").value.trim(),category:$("#memoryCategory").value,scope:$("#memoryScope").value,owner_agent_id:$("#memoryOwnerAgent").value,project_id:$("#memoryProject").value,source_type:"user"};
+ const confidenceValue=$("#memoryConfidence").value;
+ const expiryDate=$("#memoryExpiresAt").value;
+ const payload={content:$("#memoryContent").value.trim(),category:$("#memoryCategory").value,scope:$("#memoryScope").value,owner_agent_id:$("#memoryOwnerAgent").value,project_id:$("#memoryProject").value,source_type:$("#memorySourceType").value.trim()||"user",source_ref:$("#memorySourceRef").value.trim(),confidence:confidenceValue===""?null:Number(confidenceValue)/100,expires_at:expiryDate?new Date(expiryDate+"T23:59:59Z").toISOString():"",sensitivity:$("#memorySensitivity").value};
  if(!payload.content)return;
  if(payload.scope==="agent_private"&&!payload.owner_agent_id){setMemoryFeedback("Select the owner agent for private memory.","error");return}
  if(payload.scope==="project"&&!payload.project_id){setMemoryFeedback("Select a project for project memory.","error");return}
  const button=$("#memorySaveButton");button.disabled=true;
  try{
-  await apiRequest(editingMemoryId?"/memory/scoped/"+encodeURIComponent(editingMemoryId):"/memory/scoped",{method:editingMemoryId?"PATCH":"POST",body:JSON.stringify(editingMemoryId?{content:payload.content}:payload)});
+  await apiRequest(editingMemoryId?"/memory/scoped/"+encodeURIComponent(editingMemoryId):"/memory/scoped",{method:editingMemoryId?"PATCH":"POST",body:JSON.stringify(editingMemoryId?{content:payload.content,confidence:payload.confidence,expires_at:payload.expires_at,source_type:payload.source_type,source_ref:payload.source_ref,sensitivity:payload.sensitivity}:payload)});
   resetMemoryForm();await loadMemories();setMemoryFeedback("Memory saved locally. No external service received it.","success");
  }catch(error){setMemoryFeedback("Memory was not saved. Check the note and local backend.","error")}
  finally{button.disabled=false}
@@ -452,8 +458,14 @@ $("#memoryList").addEventListener("click",async event=>{
  const edit=event.target.closest("[data-edit-memory]");
  if(edit){
   try{const items=await apiRequest("/memory/scoped?agent_id=user");const item=items.find(x=>x.id===edit.dataset.editMemory);if(!item)return;
-   editingMemoryId=item.id;$("#memoryContent").value=item.content;$("#memoryCategory").value=item.category;$("#memoryScope").value=item.scope;$("#memoryOwnerAgent").value=item.owner_agent_id||"";$("#memoryProject").value=item.project_id||"";["#memoryCategory","#memoryScope","#memoryOwnerAgent","#memoryProject"].forEach(selector=>{const field=$(selector);if(field)field.disabled=true});$("#memoryFormHeading").textContent="Edit approved memory";$("#memorySaveButton").textContent="Save changes";$("#memoryCancelEdit").hidden=false;$("#memoryContent").focus();
+   editingMemoryId=item.id;$("#memoryContent").value=item.content;$("#memoryCategory").value=item.category;$("#memoryScope").value=item.scope;$("#memoryOwnerAgent").value=item.owner_agent_id||"";$("#memoryProject").value=item.project_id||"";$("#memoryConfidence").value=item.confidence==null?"":Math.round(item.confidence*100);$("#memorySourceType").value=item.source_type||"legacy";$("#memorySourceRef").value=item.source_ref||"";$("#memoryExpiresAt").value=item.expires_at?new Date(item.expires_at).toISOString().slice(0,10):"";$("#memorySensitivity").value=item.sensitivity||"normal";["#memoryCategory","#memoryScope","#memoryOwnerAgent","#memoryProject"].forEach(selector=>{const field=$(selector);if(field)field.disabled=true});$("#memoryFormHeading").textContent="Edit approved memory";$("#memorySaveButton").textContent="Save changes";$("#memoryCancelEdit").hidden=false;$("#memoryContent").focus();
   }catch{setMemoryFeedback("Could not open memory for editing.","error")}
+  return;
+ }
+ const history=event.target.closest("[data-memory-history]");
+ if(history){
+  try{const rows=await apiRequest("/memory/scoped/"+encodeURIComponent(history.dataset.memoryHistory)+"/history");const summary=rows.map(v=>"v"+v.version+" • "+new Date(v.created_at).toLocaleString()+" • "+v.content).join("\n\n");window.alert(summary||"No revision history available.");}
+  catch{setMemoryFeedback("Could not load memory history.","error")}
   return;
  }
  const del=event.target.closest("[data-delete-memory]");
