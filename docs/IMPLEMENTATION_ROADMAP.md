@@ -446,3 +446,13 @@ Remaining Phase 5 limitations:
 - Added owner-only local API `GET /api/v1/memory/quality` and a Memory Library review panel with an explicit Scan button.
 - No automatic merge, overwrite, confidence change, expiry change or deletion is performed. Existing memory records and revision history remain intact.
 - Added five analyzer regression tests. Tests/build/runtime remain deferred to final consolidated verification.
+
+
+### MAXIMUS Personalization & FALCON Owner Preferences — 2026-12-18
+
+- Added an owner-controlled `use_feedback_personalization` setting (enabled by default) in the local setup profile and dashboard.
+- When enabled, MAXIMUS receives only explicit, unexpired owner-scoped feedback saved from written plan-review feedback (`category=feedback`, `source_type=plan_feedback`). Agent-private, team-shared, inferred, restricted and expired records are excluded. Retrieval is bounded to six notes / 1,800 characters and is labelled untrusted reference context.
+- The toggle controls use of this feedback in MAXIMUS chat and final briefings. Turning it off stops this feedback context from being supplied; it does not delete saved notes.
+- FALCON planning now receives the owner's saved language and response-style preferences for plan titles/objectives.
+- Both plan-creation routes pass the enabled-agent allowlist into orchestration. Disabled specialists are filtered from the routing map and rejected if returned; FALCON must be enabled to coordinate.
+- Added regression tests for explicit feedback scope, toggle validation, language/style prompting and disabled-agent routing. Tests/build/runtime remain deferred to final consolidated verification.
