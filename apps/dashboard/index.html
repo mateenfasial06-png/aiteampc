@@ -96,6 +96,13 @@
           <p class="security-footnote" id="maximusProgressNotice">Read-only analysis. No run will be resumed, cancelled, approved or started automatically.</p>
         </section>
 
+        <section class="panel maximus-blocker-panel" aria-live="polite">
+          <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • BLOCKER INTELLIGENCE</p><h3>Why Is Work Stuck?</h3><p class="muted">Likely dependency, provider, worker and safety blockers with a safe next step.</p></div><button class="primary-btn" id="refreshMaximusBlockers" type="button">Diagnose blockers</button></div>
+          <div id="maximusBlockerSummary" class="maximus-blocker-summary"><span class="muted">Run a read-only diagnosis when ready.</span></div>
+          <div id="maximusBlockerList" class="maximus-blocker-list"></div>
+          <p class="security-footnote" id="maximusBlockerNotice">Heuristic diagnosis only. No dependency is unlocked and no run is resumed, started or changed.</p>
+        </section>
+
         <section class="panel maximus-work-manager-panel" aria-live="polite">
           <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • WORK MANAGER</p><h3>My Next Actions</h3><p class="muted">One prioritized queue for plan reviews, approved runs, blocked work and reminders.</p></div><button class="primary-btn" id="refreshMaximusWorkManager" type="button">Refresh work queue</button></div>
           <div id="maximusWorkManagerSummary" class="maximus-work-summary"><span class="muted">Refresh to build your current work queue.</span></div>
