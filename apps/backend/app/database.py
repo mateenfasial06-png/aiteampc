@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 
 def _utc_now() -> str:
@@ -314,6 +314,27 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
         if 16 not in applied:
             connection.execute("ALTER TABLE projects ADD COLUMN workspace_path TEXT")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (16, _utc_now()))
+        if 17 not in applied:
+            connection.execute("ALTER TABLE memory_entries ADD COLUMN confidence REAL CHECK(confidence IS NULL OR (confidence >= 0 AND confidence <= 1))")
+            connection.execute("ALTER TABLE memory_entries ADD COLUMN expires_at TEXT")
+            connection.execute("ALTER TABLE memory_entries ADD COLUMN sensitivity TEXT NOT NULL DEFAULT 'normal' CHECK(sensitivity IN ('normal','personal','restricted'))")
+            connection.execute("""CREATE TABLE IF NOT EXISTS memory_versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                memory_id TEXT NOT NULL REFERENCES memory_entries(id) ON DELETE CASCADE,
+                version INTEGER NOT NULL CHECK(version >= 1),
+                scope TEXT NOT NULL, owner_agent_id TEXT NOT NULL DEFAULT '',
+                project_id TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
+                category TEXT NOT NULL, source_type TEXT NOT NULL, source_ref TEXT NOT NULL DEFAULT '',
+                confidence REAL, expires_at TEXT, sensitivity TEXT NOT NULL DEFAULT 'normal',
+                created_at TEXT NOT NULL, UNIQUE(memory_id, version)
+            )""")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_memory_versions_memory ON memory_versions(memory_id, version DESC)")
+            connection.execute("""INSERT OR IGNORE INTO memory_versions
+                (memory_id, version, scope, owner_agent_id, project_id, content, category,
+                 source_type, source_ref, confidence, expires_at, sensitivity, created_at)
+                SELECT id, version, scope, owner_agent_id, project_id, content, category,
+                       source_type, source_ref, NULL, NULL, 'normal', updated_at FROM memory_entries""")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (17, _utc_now()))
         connection.commit()
 
 
