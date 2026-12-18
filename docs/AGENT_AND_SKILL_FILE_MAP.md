@@ -115,3 +115,12 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/run_engine.py` owns specialist response validation and serialization. A specialist result must contain bounded findings, assumptions, uncertainties, evidence limits and a completion note before persistence or downstream handoff.
 - `apps/backend/tests/test_specialist_handoff.py` covers the response contract and malformed-output rejection. The suite is intentionally deferred until consolidated testing.
 - This evidence contract is for model-only reasoning. It does not grant a specialist browser, PC, terminal, messaging, payment or external API access.
+
+
+### First-run setup and owner profile ownership
+
+- apps/backend/app/setup_profile.py owns validation and persistence for the single local owner profile, using the existing system_state table. It does not store provider secrets.
+- apps/backend/app/main.py exposes the authenticated /api/v1/setup/profile and /api/v1/setup/status routes, applies saved language/style preferences to direct agent chat, and rejects chat requests for owner-disabled agents.
+- apps/dashboard/index.html, app.js and styles.css own the first-run setup panel and profile controls inside AI Core & Settings.
+- Provider API keys remain owned by apps/backend/app/providers.py and the OS keyring credential store; the setup profile only stores provider priority.
+- apps/backend/tests/test_setup_profile.py owns focused profile validation regression coverage. Tests are intentionally not run before final consolidated verification.
