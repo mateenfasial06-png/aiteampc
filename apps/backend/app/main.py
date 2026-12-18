@@ -22,7 +22,7 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, ProjectCreate, ProjectAssignmentsUpdate, ProjectRead
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, ProjectCreate, ProjectAssignmentsUpdate, ProjectStatusUpdate, ProjectRead
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
@@ -233,6 +233,19 @@ def update_project_assignments(project_id: str, payload: ProjectAssignmentsUpdat
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     record_audit_event("project_assignments_updated", actor="local_user", target=project_id,
                        metadata={"assigned_agents": project["assigned_agents"]})
+    return ProjectRead(**project)
+
+
+@app.patch("/api/v1/projects/{project_id}/status", response_model=ProjectRead, tags=["projects"])
+def update_project_status(project_id: str, payload: ProjectStatusUpdate) -> ProjectRead:
+    try:
+        project = ProjectStore().set_status(project_id, payload.status)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_audit_event("project_status_updated", actor="local_user", target=project_id,
+                       metadata={"status": payload.status})
     return ProjectRead(**project)
 
 
