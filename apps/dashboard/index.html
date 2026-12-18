@@ -96,6 +96,13 @@
           <p class="security-footnote" id="maximusProgressNotice">Read-only analysis. No run will be resumed, cancelled, approved or started automatically.</p>
         </section>
 
+        <section class="panel maximus-recovery-panel" aria-live="polite">
+          <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • RECOVERY ADVISOR</p><h3>Can This Run Be Safely Resumed?</h3><p class="muted">Checks restart recovery rules, approval, dependency state, project assignment and safety latch.</p></div><button class="primary-btn" id="refreshMaximusRecovery" type="button">Check recovery</button></div>
+          <div id="maximusRecoverySummary" class="maximus-recovery-summary"><span class="muted">Run a read-only eligibility check for interrupted runs.</span></div>
+          <div id="maximusRecoveryList" class="maximus-recovery-list"></div>
+          <p class="security-footnote" id="maximusRecoveryNotice">Eligibility is a snapshot only. The existing Resume control remains an explicit user action and re-checks all gates.</p>
+        </section>
+
         <section class="panel maximus-blocker-panel" aria-live="polite">
           <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • BLOCKER INTELLIGENCE</p><h3>Why Is Work Stuck?</h3><p class="muted">Likely dependency, provider, worker and safety blockers with a safe next step.</p></div><button class="primary-btn" id="refreshMaximusBlockers" type="button">Diagnose blockers</button></div>
           <div id="maximusBlockerSummary" class="maximus-blocker-summary"><span class="muted">Run a read-only diagnosis when ready.</span></div>
