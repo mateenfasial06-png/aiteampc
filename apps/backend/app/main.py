@@ -524,6 +524,38 @@ def list_task_runs() -> list[dict]:
     return [get_task_run(row["id"]) for row in ids]
 
 
+@app.get("/api/v1/runs/{run_id}/messages", tags=["orchestration"])
+def list_agent_messages(run_id: str, limit: int = 100) -> dict:
+    """Read the structured, persisted agent-to-agent handoff history for one run."""
+    if limit < 1 or limit > 200:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 200.")
+    with get_connection() as connection:
+        run = connection.execute("SELECT id FROM task_runs WHERE id=?", (run_id,)).fetchone()
+        if not run:
+            raise HTTPException(status_code=404, detail="Task run not found.")
+        rows = connection.execute(
+            """SELECT id, step_id, sender_agent_id, recipient_agent_id,
+                      message_type, payload_json, created_at
+               FROM agent_messages WHERE run_id=?
+               ORDER BY created_at ASC, rowid ASC LIMIT ?""",
+            (run_id, limit),
+        ).fetchall()
+    messages = []
+    for row in rows:
+        try:
+            payload = json.loads(row["payload_json"])
+        except (TypeError, json.JSONDecodeError):
+            payload = {"error": "Stored message payload is invalid."}
+        messages.append({
+            "id": row["id"], "step_id": row["step_id"],
+            "sender_agent_id": row["sender_agent_id"],
+            "recipient_agent_id": row["recipient_agent_id"],
+            "message_type": row["message_type"], "payload": payload,
+            "created_at": row["created_at"],
+        })
+    return {"run_id": run_id, "total": len(messages), "messages": messages}
+
+
 @app.post("/api/v1/runs/{run_id}/start", tags=["orchestration"])
 def start_task_run(run_id: str) -> dict:
     try:
