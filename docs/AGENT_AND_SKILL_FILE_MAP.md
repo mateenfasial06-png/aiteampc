@@ -88,3 +88,13 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `core/memory/context.py` performs bounded prompt retrieval. Project-scope notes are only included for agents assigned to the selected project.
 - `apps/dashboard/index.html` and `apps/dashboard/app.js` own project selection, assignment editing and scoped memory controls.
 - A project record does not yet grant access to a filesystem path. Workspace-root binding and per-project file access remain a later, separately approved implementation.
+
+
+## Department workflow registry — 2026-12-18
+
+- Added `skills/department_workflows.yaml` as the single prompt-level playbook catalogue for all nine canonical agents. Each department has two workflow templates with an ID, trigger, bounded steps, expected deliverable and explicit guardrails.
+- `apps/backend/app/skill_loader.py` validates the nine-agent roster, workflow IDs, field lengths, step counts and required contract fields. The existing skill loader remains the sole access point; no parallel agent runtime was added.
+- `GET /api/v1/skills` now returns validated workflow definitions, and `GET /api/v1/skills/{agent_id}` returns one agent's skill and workflow contract.
+- FALCON receives workflow names in its specialist routing map. Specialist run prompts receive the assigned agent's workflow definitions and are instructed to choose the best fit. This is prompt guidance only; tool permissions still come only from central permission and Tool Registry layers.
+- The Agents dashboard displays all nine departments and their workflows, including steps, deliverables and guardrails.
+- Added focused regression coverage for roster completeness, workflow contract validation and API exposure. Tests have not been run; consolidated verification remains deferred until implementation is complete.
