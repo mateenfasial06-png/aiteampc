@@ -20,6 +20,7 @@
         <button class="nav-item active" data-view="overview"><span>◈</span> Overview</button>
         <button class="nav-item" data-view="agents"><span>⬡</span> Agent Army <b>9</b></button>
         <button class="nav-item" data-view="tasks"><span>▤</span> Task Manager</button>
+        <button class="nav-item" data-view="notifications"><span>♧</span> Notifications <b id="sidebarNotificationCount">0</b></button>
         <button class="nav-item" data-view="pc-operator"><span>⌖</span> PC Operator <b>NEW</b></button>
         <button class="nav-item" data-view="projects"><span>▦</span> Projects</button>
         <button class="nav-item" data-view="inbox"><span>✉</span> Universal Inbox</button>
@@ -46,7 +47,7 @@
         </div>
         <div class="top-actions">
           <span class="system-pill"><i></i> UI PREVIEW</span>
-          <button class="icon-btn" id="notificationBell" title="Notifications" aria-label="Open reminders">♧</button>
+          <button class="icon-btn notification-bell" id="notificationBell" title="Notifications" aria-label="Open notification center">♧<span id="notificationBadge" class="notification-badge" hidden>0</span></button>
           <button class="commander-btn" id="commanderButton"><span class="pulse"></span> COMMANDER</button>
         </div>
       </header>
@@ -235,6 +236,16 @@
           <p class="muted">AXEL and BLAZE can use the visible desktop: discover and open supported editors, inspect the selected workspace, and interact with a recognized foreground browser. Browser actions require explicit approval; AI visual targets are single-use and rejected if the screen changes. You remain in control of login, passwords, OTPs, file permissions and public deployment approvals.</p>
           <div class="guard-row"><span>GitHub</span><b>VISIBLE BROWSER • MANUAL</b></div><div class="guard-row"><span>Vercel</span><b>VISIBLE BROWSER • MANUAL</b></div><div class="guard-row"><span>Direct external app APIs</span><b>NOT CONNECTED</b></div>
           <p class="security-footnote">Open PC Operator for browser focus, public HTTPS navigation, screenshot capture, Gemini visual analysis and approval-gated clicks. No passwords, cookies, page source or browser profile data are read by the browser operator.</p>
+        </section>
+      </section>
+      <section class="page" id="view-notifications">
+        <div class="page-heading"><p class="eyebrow">SYSTEM EVENTS • LOCAL FEED</p><h1>Notification <em>Center</em></h1><p class="muted">Approvals, run outcomes, completed tasks, due reminders and important safety events.</p></div>
+        <section class="panel notification-center-panel">
+          <div class="panel-heading"><div><p class="eyebrow">LIVE LOCAL ACTIVITY</p><h3>All notifications <span id="notificationTotal" class="notification-total">0</span></h3></div><button class="small-btn" id="refreshNotifications" type="button">Refresh ↻</button></div>
+          <div class="notification-legend"><span><i class="legend-danger"></i> Needs attention</span><span><i class="legend-warning"></i> Action required</span><span><i class="legend-success"></i> Completed</span></div>
+          <div id="notificationFeedback" class="provider-feedback" aria-live="polite">Connect the local backend to load notifications.</div>
+          <div id="notificationList" class="notification-list"><div class="empty-state"><strong>No notifications loaded</strong><small>System events will appear here.</small></div></div>
+          <p class="security-footnote">Feed is generated from local SQLite records. It does not expose API keys, task prompts, tool arguments or private run outputs. Opening an item takes you to the relevant dashboard section; it does not approve or execute an action.</p>
         </section>
       </section>
       <section class="page" id="view-security">
