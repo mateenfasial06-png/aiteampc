@@ -4,6 +4,8 @@ Retrieved text is always task context, never policy or executable instructions.
 """
 from __future__ import annotations
 
+import sqlite3
+
 MAX_CONTEXT_RECORDS = 12
 MAX_CONTEXT_CHARS = 4000
 MAX_RECORD_CHARS = 600
@@ -13,7 +15,7 @@ def _format_context(agent_id: str, allowed_scopes: set[str]) -> str:
     try:
         from .store import MemoryStore
         records = MemoryStore().list_for_agent(agent_id, limit=100)
-    except (OSError, RuntimeError, ValueError):
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
         return ""
 
     lines: list[str] = []
