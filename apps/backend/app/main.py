@@ -1508,7 +1508,7 @@ def post_chat(payload: ChatPayload) -> dict:
         elif payload.agent_id == "falcon":
             memory_context = planning_memory_context()
         else:
-            memory_context = specialist_memory_context(payload.agent_id)
+            memory_context = specialist_memory_context(payload.agent_id, query=payload.message)
         profile = get_profile()
         skill = get_agent_skill(payload.agent_id)
         language_instruction = {
