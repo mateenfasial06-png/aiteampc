@@ -53,4 +53,6 @@ def test_command_center_snapshot_aggregates_local_state(tmp_path, monkeypatch):
     assert snapshot["reminders"]["active"] == 1
     assert snapshot["safety"]["emergency_stop"] is True
     assert [agent["enabled"] for agent in snapshot["agents"]] == [True, True, False]
+    assert [agent["status"] for agent in snapshot["agents"]] == ["queued", "idle", "disabled"]
+    assert snapshot["agents"][0]["queued_work"] == 1
     assert snapshot["activity"][0]["event_type"] == "task_created"
