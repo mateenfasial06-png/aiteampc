@@ -1835,7 +1835,8 @@ def list_notifications(limit: int = 40) -> dict:
         item["priority"] = "high" if item["severity"] == "danger" else "medium" if item["severity"] == "warning" else "low"
         visible_items.append(item)
     priority_order = {"high": 0, "medium": 1, "low": 2}
-    visible_items.sort(key=lambda item: (priority_order[item["priority"]], item["created_at"]))
+    visible_items.sort(key=lambda item: item["created_at"], reverse=True)
+    visible_items.sort(key=lambda item: priority_order[item["priority"]])
     unread_count = sum(1 for item in visible_items if item["state"] == "unread")
     high_priority_unread = sum(1 for item in visible_items if item["state"] == "unread" and item["priority"] == "high")
     selected = visible_items[:limit]
