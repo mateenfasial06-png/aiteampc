@@ -163,3 +163,4 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - apps/dashboard/index.html, app.js and styles.css provide unread/high-priority badges, per-item read/unread/dismiss controls and mark-all-read.
 - apps/backend/tests/test_notifications.py covers feed privacy, state persistence, priority and bulk-read behavior. Tests are intentionally not run until final consolidated verification.
 - Reminder notification IDs include the due timestamp so each recurrence can independently become unread; state updates validate that the source remains eligible for the current feed.
+- Emergency-stop audit events are high-priority alerts even when the stop itself was successfully activated.
