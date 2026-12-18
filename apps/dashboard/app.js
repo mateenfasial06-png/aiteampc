@@ -383,6 +383,7 @@ async function sendMaximusMessage(event){
   const result=await apiRequest('/chat',{method:'POST',body:JSON.stringify({provider:provider,slot:slot,model:model,message:message,agent_id:selectedAgentId,conversation_id:maximusConversationId})});
   maximusConversationId=result.conversation_id||null;
   pending.textContent=result.reply;
+  if(document.querySelector('#speakMaximusReplies')?.checked) speakMaximusReply(result.reply);
   document.querySelector('#runtimeSummary').textContent='MULTI-TURN CHAT READY';
  }catch(error){pending.textContent='Could not reach AI provider. Confirm local backend, saved key slot and model.'}
  finally{send.disabled=false;input.focus()}
@@ -1039,3 +1040,84 @@ $("#refreshSetupStatus")?.addEventListener("click",loadSetupProfile);
 $("#setupPcScan")?.addEventListener("click",runPcScan);
 $('.nav-item[data-view="settings"]').forEach(button=>button.addEventListener("click",()=>loadSetupProfile()));
 $('[data-go="settings"]').forEach(button=>button.addEventListener("click",()=>loadSetupProfile()));
+
+
+// Browser-native voice: microphone starts only after an explicit click.
+let activeSpeechRecognition=null;
+function setVoiceStatus(message){const node=$("#voiceStatus");if(node)node.textContent=message}
+function voiceLanguage(){
+ const selected=$("#setupLanguage")?.value||"roman_urdu";
+ return selected==="urdu"?"ur-PK":selected==="english"?"en-US":"en-PK";
+}
+function startVoiceDictation(){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){setVoiceStatus("Voice recognition is not supported in this browser. Use Chrome on your PC.");return}
+ if(activeSpeechRecognition){activeSpeechRecognition.stop();activeSpeechRecognition=null;setVoiceStatus("Voice input stopped.");return}
+ const recognition=new Recognition();
+ activeSpeechRecognition=recognition;recognition.lang=voiceLanguage();recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>setVoiceStatus("Listening… speak your message.");
+ recognition.onresult=event=>{
+  const transcript=event.results?.[0]?.[0]?.transcript||"";
+  if(transcript){$("#providerChatInput").value=transcript;setVoiceStatus("Voice captured. Sending to MAXIMUS…");$("#providerChatForm").requestSubmit();}
+ };
+ recognition.onerror=event=>setVoiceStatus("Voice input error: "+event.error+". Check microphone permission.");
+ recognition.onend=()=>{activeSpeechRecognition=null;if($("#voiceStatus")?.textContent==="Listening… speak your message.")setVoiceStatus("Voice input stopped.")};
+ recognition.start();
+}
+function speakMaximusReply(text){
+ if(!("speechSynthesis" in window)){setVoiceStatus("Text-to-speech is not supported in this browser.");return}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(String(text).slice(0,5000));
+ utterance.lang=voiceLanguage();utterance.rate=1;window.speechSynthesis.speak(utterance);
+}
+$("#voiceInputButton")?.addEventListener("click",startVoiceDictation);
+
+function localDateLabel(value){const date=new Date(value);return Number.isNaN(date.getTime())?"Invalid date":date.toLocaleString()}
+function renderReminders(items){
+ const root=$("#reminderList");if(!root)return;
+ $("#reminderCount").textContent=items.length+" ACTIVE";
+ root.innerHTML=items.length?items.map(item=>'<article class="reminder-row"><div><strong>'+escapeHtml(item.title)+'</strong><small>'+localDateLabel(item.due_at)+' • '+(item.recurrence==="none"?"Once":item.recurrence)+'</small></div><button class="task-delete" data-reminder-delete="'+escapeHtml(item.id)+'" aria-label="Delete reminder">×</button></article>').join(""):'<div class="empty-state"><strong>No active reminders</strong><small>Add a reminder above.</small></div>';
+}
+async function loadReminders(){
+ if(!apiAvailable)return;
+ try{const items=await apiRequest("/reminders");renderReminders(items)}
+ catch(error){$("#reminderFeedback").textContent="Could not load reminders. Check the local backend."}
+}
+$("#reminderForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const feedback=$("#reminderFeedback");if(!apiAvailable){feedback.textContent="Start the local AI Army backend first.";return}
+ const localValue=$("#reminderDueAt").value;
+ if(!localValue){feedback.textContent="Choose a date and time.";return}
+ const due=new Date(localValue);
+ if(Number.isNaN(due.getTime())){feedback.textContent="Invalid reminder date.";return}
+ try{
+  await apiRequest("/reminders",{method:"POST",body:JSON.stringify({title:$("#reminderTitle").value.trim(),due_at:due.toISOString(),recurrence:$("#reminderRecurrence").value})});
+  $("#reminderForm").reset();feedback.textContent="Reminder saved locally.";await loadReminders();showToast("Reminder saved.");
+ }catch(error){feedback.textContent="Reminder not saved. Check title, date and time."}
+});
+$("#refreshReminders")?.addEventListener("click",loadReminders);
+$("#enableBrowserNotifications")?.addEventListener("click",async()=>{
+ if(!("Notification" in window)){showToast("Browser notifications are not supported.");return}
+ const permission=await Notification.requestPermission();
+ $("#reminderFeedback").textContent=permission==="granted"?"Browser notifications enabled.":"Browser notifications were not enabled.";
+});
+async function checkDueReminders(){
+ if(!apiAvailable||document.hidden)return;
+ try{
+  const due=await apiRequest("/reminders/due");
+  for(const item of due){
+   showToast("REMINDER: "+item.title);
+   if("Notification" in window&&Notification.permission==="granted")new Notification("AI Army Reminder",{body:item.title,tag:item.id});
+   await apiRequest("/reminders/"+encodeURIComponent(item.id)+"/notified",{method:"POST"});
+  }
+  if(due.length)await loadReminders();
+ }catch{}
+}
+$("#reminderList")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-reminder-delete]");if(!button)return;
+ try{await apiRequest("/reminders/"+encodeURIComponent(button.dataset.reminderDelete),{method:"DELETE"});await loadReminders();showToast("Reminder deleted.");}
+ catch{showToast("Could not delete reminder.")}
+});
+$$('.nav-item[data-view="tasks"]').forEach(button=>button.addEventListener("click",loadReminders));
+$$('[data-go="tasks"]').forEach(button=>button.addEventListener("click",loadReminders));
+setInterval(checkDueReminders,30000);
