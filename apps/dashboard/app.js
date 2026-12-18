@@ -130,13 +130,30 @@ function renderProjects(){
  }
  if(!list)return;
  if(!loadedProjects.length){list.innerHTML='<div class="empty-state"><strong>No projects yet</strong><small>Create a project and assign its agents.</small></div>';return}
- list.innerHTML=loadedProjects.map(project=>'<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(project.name)+'</strong><span class="approval-status approved">'+escapeHtml(project.status.toUpperCase())+'</span></div><p class="approval-tool">'+escapeHtml(project.description||"No description")+'</p><p class="approval-tool">Assigned: '+escapeHtml(project.assigned_agents.map(id=>id.toUpperCase()).join(", ")||"No agents assigned")+'</p></article>').join("");
+ list.innerHTML=loadedProjects.map(project=>{
+  const agents=["maximus","falcon","blaze","ares","titan","axel","hunter","nolan","orion"];
+  const choices=agents.map(id=>'<option value="'+id+'" '+(project.assigned_agents.includes(id)?"selected":"")+'>'+id.toUpperCase()+'</option>').join("");
+  return '<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(project.name)+'</strong><span class="approval-status approved">'+escapeHtml(project.status.toUpperCase())+'</span></div><p class="approval-tool">'+escapeHtml(project.description||"No description")+'</p><label>ASSIGNED AGENTS<select multiple size="3" data-project-agents="'+escapeHtml(project.id)+'">'+choices+'</select></label><div class="approval-actions"><button class="small-btn" type="button" data-save-project-agents="'+escapeHtml(project.id)+'">Save assignments</button></div></article>';
+ }).join("");
 }
 async function loadProjects(){
  if(!apiAvailable)return;
  try{loadedProjects=await apiRequest("/projects");renderProjects();}
  catch(error){const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Could not load project registry. Check local backend."}
 }
+$("#projectList")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-save-project-agents]");if(!button)return;
+ const projectId=button.dataset.saveProjectAgents;
+ const select=$("#projectList").querySelector('[data-project-agents="'+CSS.escape(projectId)+'"]');
+ if(!select)return;
+ button.disabled=true;
+ try{
+  await apiRequest("/projects/"+encodeURIComponent(projectId)+"/assignments",{method:"PUT",body:JSON.stringify({assigned_agents:[...select.selectedOptions].map(option=>option.value)})});
+  await loadProjects();
+  const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Project assignments updated. Existing plans are rechecked before execution.";
+ }catch(error){const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Assignments were not updated. Check the selected agents."}
+ finally{button.disabled=false}
+});
 $("#projectForm")?.addEventListener("submit",async event=>{
  event.preventDefault();
  if(!apiAvailable){$("#projectFeedback").textContent="Start the local PC backend first.";return}
