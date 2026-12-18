@@ -1816,7 +1816,7 @@ def list_notifications(limit: int = 40) -> dict:
     for row in safety_events:
         items.append({
             "id": "audit:" + row["id"], "kind": "security_event",
-            "severity": "danger" if row["outcome"] in {"denied", "failure"} else "warning",
+            "severity": "danger" if row["outcome"] in {"denied", "failure"} or "emergency" in row["event_type"] else "warning",
             "title": "Security event: " + row["event_type"].replace("_", " "),
             "description": row["actor"] + " • " + row["outcome"],
             "created_at": row["created_at"], "action_view": "security",
@@ -1841,7 +1841,7 @@ def list_notifications(limit: int = 40) -> dict:
     high_priority_unread = sum(1 for item in visible_items if item["state"] == "unread" and item["priority"] == "high")
     selected = visible_items[:limit]
     return {
-        "generated_at": now, "total": len(selected), "unread_count": unread_count,
+        "generated_at": now, "total": len(visible_items), "unread_count": unread_count,
         "high_priority_unread": high_priority_unread, "items": selected,
     }
 
