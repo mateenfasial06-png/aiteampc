@@ -25,6 +25,12 @@ class MemoryStore:
             raise ValueError("Agent-private memory requires an owner agent.")
         if selected == MemoryScope.PROJECT and not project_id:
             raise ValueError("Project memory requires a project ID.")
+        if selected == MemoryScope.PROJECT:
+            try:
+                from core.projects.store import ProjectStore
+                ProjectStore().get(project_id)
+            except KeyError as exc:
+                raise ValueError("Project memory must reference an existing project.") from exc
         if len(source_ref) > 1000 or len(category) > 80 or len(source_type) > 80:
             raise ValueError("Memory metadata exceeds its size limit.")
         memory_id = str(uuid4())
