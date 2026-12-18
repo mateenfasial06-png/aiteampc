@@ -12,6 +12,7 @@ from .providers import chat_completion
 from .skill_loader import get_agent_skill
 from core.orchestration.router import load_routing_policy
 from core.memory.context import planning_memory_context, specialist_memory_context
+from core.projects.store import ProjectStore
 
 _ROUTING_POLICY = load_routing_policy()["routing"]
 MAX_PLAN_STEPS = min(_ROUTING_POLICY["max_plan_steps"], _ROUTING_POLICY["max_handoffs_per_task"])
@@ -197,13 +198,20 @@ def start_run(run_id: str) -> dict:
             ).fetchone()["total"]
             if active >= MAX_CONCURRENT_RUNS:
                 raise RuntimeError("The FALCON concurrency limit is reached. Wait for the active run to finish.")
-            plan = connection.execute("SELECT status FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
+            plan = connection.execute("SELECT status, project_id FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
             if not plan or plan["status"] != "approved":
                 raise RuntimeError("The source plan must remain approved.")
             step_rows = connection.execute(
                 "SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)
             ).fetchall()
             validate_dependency_chain([dict(step) for step in step_rows])
+            if plan["project_id"]:
+                try:
+                    ProjectStore().validate_agents_assigned(
+                        plan["project_id"], {step["agent_id"] for step in step_rows}
+                    )
+                except (KeyError, ValueError) as exc:
+                    raise RuntimeError("The source project or its agent assignments changed; review the plan again.") from exc
             connection.execute(
                 "UPDATE task_runs SET status='running', started_at=?, updated_at=? WHERE id=? AND status='queued'",
                 (now, now, run_id),
@@ -247,6 +255,13 @@ def resume_run(run_id: str) -> dict:
                 "SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)
             ).fetchall()
             validate_resumable_state([dict(step) for step in step_rows])
+            if plan["project_id"]:
+                try:
+                    ProjectStore().validate_agents_assigned(
+                        plan["project_id"], {step["agent_id"] for step in step_rows}
+                    )
+                except (KeyError, ValueError) as exc:
+                    raise RuntimeError("The source project or its agent assignments changed; create a new plan.") from exc
             connection.execute(
                 """UPDATE task_runs SET status='running', recovery_state='', started_at=?,
                    updated_at=?, finished_at=NULL WHERE id=? AND status='failed'
