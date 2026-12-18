@@ -80,6 +80,15 @@
           <div class="command-center-footer"><span id="liveSafetyState">Safety state: loading</span><span id="commandCenterUpdated">Not yet refreshed</span></div>
         </section>
 
+        <section class="panel maximus-planner-panel" aria-live="polite">
+          <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • GOAL PLANNER</p><h3>Turn a Goal Into an Agent Plan</h3><p class="muted">Describe the outcome. MAXIMUS uses your saved primary AI provider and asks FALCON to draft a bounded plan.</p></div></div>
+          <form id="maximusGoalForm" class="maximus-goal-form">
+            <label for="maximusGoalRequest">What do you want the AI Army to accomplish?</label>
+            <textarea id="maximusGoalRequest" rows="3" maxlength="4000" required placeholder="Example: Research 20 potential clients for my AI automation service and prepare a short outreach strategy."></textarea>
+            <div class="maximus-goal-actions"><button class="primary-btn" id="maximusGoalSubmit" type="submit">Create draft plan</button><span id="maximusGoalFeedback" class="muted">Draft only — no agent run or external action starts automatically.</span></div>
+          </form>
+        </section>
+
         <section class="panel maximus-decision-panel" aria-live="polite">
           <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • PRIORITY ENGINE</p><h3>Recommended Next Actions</h3><p class="muted">Read-only suggestions based on current local tasks, approvals, reminders and FALCON runs.</p></div><button class="primary-btn" id="refreshMaximusDecisions" type="button">Analyze priorities</button></div>
           <div id="maximusDecisionList" class="maximus-decision-list"><span class="muted">Press Analyze priorities to build your current action brief.</span></div>
