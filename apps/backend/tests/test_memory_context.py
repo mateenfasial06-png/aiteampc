@@ -67,3 +67,20 @@ def test_specialist_receives_project_memory_only_when_assigned(monkeypatch):
     assert "Project-only architecture decision." not in unassigned
     assert "Shared team rule." in assigned
     assert "Shared team rule." in unassigned
+
+
+
+def test_specialist_can_read_only_its_own_private_memory(monkeypatch):
+    rows = [
+        {"scope": "agent_private", "owner_agent_id": "axel", "category": "agent_private", "source_type": "task", "content": "AXEL private procedure."},
+        {"scope": "agent_private", "owner_agent_id": "hunter", "category": "agent_private", "source_type": "task", "content": "HUNTER private procedure."},
+    ]
+    monkeypatch.setattr(MemoryStore, "list_for_agent", lambda self, agent_id, **kwargs: [row for row in rows if row["owner_agent_id"] == agent_id])
+
+    axel_context = specialist_memory_context("axel")
+    hunter_context = specialist_memory_context("hunter")
+
+    assert "AXEL private procedure." in axel_context
+    assert "HUNTER private procedure." not in axel_context
+    assert "HUNTER private procedure." in hunter_context
+    assert "AXEL private procedure." not in hunter_context
