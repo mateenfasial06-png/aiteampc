@@ -57,6 +57,9 @@ def test_notifications_combine_local_events_without_private_payloads(tmp_path, m
     kinds = {item["kind"] for item in result["items"]}
     assert {"approval", "run_failed", "task_completed", "reminder_due", "security_event"} <= kinds
     assert result["total"] == len(result["items"])
+    assert result["unread_count"] == len(result["items"])
+    assert result["high_priority_unread"] == 2
+    assert result["items"][0]["priority"] == "high"
     encoded = str(result)
     assert "must-not-leak" not in encoded
     assert "private prompt must not leak" not in encoded
