@@ -98,3 +98,13 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - FALCON receives workflow names in its specialist routing map. Specialist run prompts receive the assigned agent's workflow definitions and are instructed to choose the best fit. This is prompt guidance only; tool permissions still come only from central permission and Tool Registry layers.
 - The Agents dashboard displays all nine departments and their workflows, including steps, deliverables and guardrails.
 - Added focused regression coverage for roster completeness, workflow contract validation and API exposure. Tests have not been run; consolidated verification remains deferred until implementation is complete.
+
+
+## PC, browser and development workflow ownership — 2026-12-18
+
+- `apps/backend/app/browser_operator.py` owns recognized-foreground-browser filtering, public HTTPS navigation checks, screenshot capture and short-lived screenshot-bound visual target tokens.
+- `core/tools/windows_adapter.py`, `core/tools/validation.py` and `core/tools/registry.py` remain the only agent-facing execution boundary for desktop, browser, filesystem, terminal and editor actions.
+- `apps/backend/app/development_tools.py` owns bounded supported-editor discovery and fresh-scan launch resolution; `apps/backend/app/workspace.py` owns the single active selected workspace and file allowlist.
+- `apps/backend/app/main.py` owns authenticated browser workflow, visible action and audit API routes. Audit metadata excludes typed text and complete navigation URLs.
+- `apps/dashboard/index.html` and `apps/dashboard/app.js` own visible browser controls, visual target review, bounded five-step owner-guided queue, workflow history and capability status display.
+- GitHub/Vercel browser access is manual visible UI only. Direct external service APIs are not connected by this phase.
