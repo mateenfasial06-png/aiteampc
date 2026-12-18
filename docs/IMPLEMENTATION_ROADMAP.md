@@ -456,3 +456,14 @@ Remaining Phase 5 limitations:
 - FALCON planning now receives the owner's saved language and response-style preferences for plan titles/objectives.
 - Both plan-creation routes pass the enabled-agent allowlist into orchestration. Disabled specialists are filtered from the routing map and rejected if returned; FALCON must be enabled to coordinate.
 - Added regression tests for explicit feedback scope, toggle validation, language/style prompting and disabled-agent routing. Tests/build/runtime remain deferred to final consolidated verification.
+
+
+### MAXIMUS Autonomous Work Manager — 2026-12-18
+
+- Added authenticated local GET `/api/v1/maximus/work-manager`, a bounded, read-only queue combining pending plan reviews, approved-but-not-queued plans, queued/running/failed FALCON runs, due reminders and pending protected-action approvals.
+- Each item carries a derived state, priority, safe dashboard destination and a human-readable next action. Failed/interrupted runs and stale active runs are flagged for manual recovery or worker inspection.
+- Pending plans remain in `needs_approval`; approved plans remain separate from queued runs; queued runs are labelled as requiring an explicit start in Task Manager. The queue itself never approves, enqueues, starts, resumes, cancels, dismisses or executes anything.
+- Emergency Stop and automation state are surfaced in the response. Existing backend safety gates remain authoritative; the work manager does not bypass them.
+- Added a dashboard work-queue panel with grouped counts, prioritized cards and navigation to the existing review surfaces. No new action buttons were added that could approve or start work.
+- Added regression coverage for pending-vs-approved-vs-queued separation, emergency-stop visibility, failed/interrupted and stale runs, pending action approvals, disabled MAXIMUS access and privacy boundaries.
+- Tests/build/runtime remain deferred to the final consolidated verification phase as requested.
