@@ -317,7 +317,7 @@ $("#falconRunList")?.addEventListener("click",async event=>{
   if(!model)throw new Error("Choose a model in AI Core settings first.");
   const result=await apiRequest("/runs/"+encodeURIComponent(runId)+"/maximus-briefing",{method:"POST",body:JSON.stringify({model,slot})});
   const briefing=result.briefing;
-  root.innerHTML='<div class="maximus-briefing-head"><strong>MAXIMUS FINAL BRIEFING</strong><small>'+escapeHtml(briefing.provider.toUpperCase())+' • '+escapeHtml(briefing.model)+' • '+escapeHtml(localDateLabel(briefing.created_at))+'</small></div><div class="maximus-briefing-content">'+escapeHtml(briefing.content).replace(/\\n/g,"<br>")+'</div>';
+  root.innerHTML='<div class="maximus-briefing-head"><strong>MAXIMUS FINAL BRIEFING</strong><small>'+escapeHtml(briefing.provider.toUpperCase())+' • '+escapeHtml(briefing.model)+' • '+escapeHtml(localDateLabel(briefing.created_at))+'</small></div><div class="maximus-briefing-content">'+escapeHtml(briefing.content)+'</div>';
   button.textContent="View saved MAXIMUS briefing";
  }catch(error){root.textContent=error.message||"Could not generate MAXIMUS briefing. Check the primary provider key and model."}
  finally{button.disabled=false}
