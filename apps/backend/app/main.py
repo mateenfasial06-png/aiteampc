@@ -21,6 +21,7 @@ from .pc_scanner import scan_pc
 from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
+from .setup_profile import get_profile, save_profile
 from .skill_loader import get_agent_skill, list_agent_skills
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, ProjectCreate, ProjectAssignmentsUpdate, ProjectStatusUpdate, ProjectRead
 from .session_security import validate_local_session
@@ -1627,3 +1628,57 @@ def list_browser_workflow_events(limit: int = 50) -> dict:
             (limit,),
         ).fetchall()
     return {"events": [dict(row) for row in rows]}
+
+
+class SetupProfilePayload(BaseModel):
+    display_name: str = Field(default="", max_length=80)
+    language: str = Field(default="roman_urdu")
+    response_style: str = Field(default="concise_stepwise")
+    primary_provider: str = Field(default="groq")
+    secondary_provider: str = Field(default="gemini")
+    enabled_agents: list[str] = Field(default_factory=get_agent_ids, min_length=1, max_length=9)
+    setup_completed: bool = True
+
+
+@app.get("/api/v1/setup/profile", tags=["setup"])
+def read_setup_profile() -> dict:
+    return get_profile()
+
+
+@app.put("/api/v1/setup/profile", tags=["setup"])
+def update_setup_profile(payload: SetupProfilePayload) -> dict:
+    try:
+        profile = save_profile(payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_audit_event(
+        "owner_setup_profile_updated",
+        actor="local_user",
+        target="owner_profile",
+        metadata={
+            "language": profile["language"],
+            "response_style": profile["response_style"],
+            "primary_provider": profile["primary_provider"],
+            "enabled_agent_count": len(profile["enabled_agents"]),
+            "setup_completed": profile["setup_completed"],
+        },
+    )
+    return profile
+
+
+@app.get("/api/v1/setup/status", tags=["setup"])
+def read_setup_status() -> dict:
+    profile = get_profile()
+    groq = provider_status("groq")
+    gemini = provider_status("gemini")
+    return {
+        "setup_completed": profile["setup_completed"],
+        "profile_configured": bool(profile["language"] and profile["response_style"]),
+        "provider_keys": {
+            "groq_configured_slots": groq["configured"],
+            "gemini_configured_slots": gemini["configured"],
+        },
+        "hardware_scan_available": True,
+        "hardware_scan_local_only": True,
+        "api_keys_stored_in_os_credential_store": True,
+    }
