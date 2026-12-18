@@ -2038,6 +2038,64 @@ def mark_all_notifications_read() -> dict:
     return {"updated": len(feed["items"]), "updated_at": now}
 
 
+@app.get("/api/v1/maximus/decision-briefing", tags=["maximus"])
+def maximus_decision_briefing() -> dict:
+    """Build a read-only, deterministic priority brief from current local work state."""
+    profile = get_profile()
+    if "maximus" not in profile["enabled_agents"]:
+        raise HTTPException(status_code=403, detail="MAXIMUS is disabled in the owner setup profile.")
+    now = now_iso()
+    recommendations: list[dict] = []
+    with get_connection() as connection:
+        safety = connection.execute(
+            "SELECT value FROM system_state WHERE key='emergency_stop'"
+        ).fetchone()
+        failed_runs = connection.execute(
+            """SELECT r.id, r.updated_at, p.request FROM task_runs r
+               JOIN agent_plans p ON p.id=r.plan_id
+               WHERE r.status='failed' ORDER BY r.updated_at DESC LIMIT 3"""
+        ).fetchall()
+        approvals = connection.execute(
+            "SELECT id, created_at FROM tool_approvals WHERE status='pending' ORDER BY created_at ASC LIMIT 5"
+        ).fetchall()
+        due = connection.execute(
+            """SELECT id, title, due_at FROM reminders
+               WHERE status='active' AND due_at<=? AND (last_notified_at='' OR last_notified_at<due_at)
+               ORDER BY due_at ASC LIMIT 5""", (now,)
+        ).fetchall()
+        queued = connection.execute(
+            "SELECT id, title, agent_id, created_at FROM tasks WHERE status='queued' ORDER BY created_at ASC LIMIT 5"
+        ).fetchall()
+        active_runs = connection.execute(
+            "SELECT id, updated_at FROM task_runs WHERE status IN ('queued','running') ORDER BY created_at ASC LIMIT 3"
+        ).fetchall()
+    stop_active = bool(safety and str(safety["value"]).lower() in {"1", "true", "yes", "active"})
+    if stop_active:
+        recommendations.append({"id":"safety-review","priority":"critical","kind":"safety","title":"Emergency Stop is active","reason":"Review the safety state before considering any automation.","target":"/security","requires_user_action":True})
+    for row in failed_runs:
+        recommendations.append({"id":"failed-run:"+row["id"],"priority":"high","kind":"failed_run","title":"Review a failed FALCON run","reason":str(row["request"] or "A run needs review.")[:180],"target":"/tasks","run_id":row["id"],"requires_user_action":True})
+    for row in approvals:
+        recommendations.append({"id":"approval:"+row["id"],"priority":"high","kind":"approval","title":"Review a pending action approval","reason":"A protected action is waiting for your decision.","target":"/security","requires_user_action":True})
+    for row in due:
+        recommendations.append({"id":"reminder:"+row["id"],"priority":"medium","kind":"reminder","title":str(row["title"])[:160],"reason":"This reminder is due and has not yet been acknowledged.","target":"/tasks","requires_user_action":True})
+    for row in queued:
+        recommendations.append({"id":"task:"+row["id"],"priority":"medium","kind":"queued_task","title":str(row["title"])[:160],"reason":"This task is queued; review its owner and next step.","target":"/tasks","requires_user_action":True})
+    if active_runs:
+        recommendations.append({"id":"active-runs","priority":"low","kind":"active_runs","title":"Monitor active FALCON work","reason":f"{len(active_runs)} queued or running run(s) are already in progress.","target":"/tasks","requires_user_action":False})
+    if not recommendations:
+        recommendations.append({"id":"clear-queue","priority":"low","kind":"ready","title":"No urgent action detected","reason":"No failed runs, pending approvals, due reminders or queued tasks were found in the current snapshot.","target":"/tasks","requires_user_action":False})
+    rank={"critical":0,"high":1,"medium":2,"low":3}
+    recommendations.sort(key=lambda item: rank[item["priority"]])
+    return {
+        "generated_at": now,
+        "mode": "read_only_rules_based",
+        "language": profile["language"],
+        "response_style": profile["response_style"],
+        "recommendations": recommendations[:10],
+        "notice": "Suggestions only. No task, approval, reminder or external action is executed automatically."
+    }
+
+
 @app.get("/api/v1/command-center", tags=["command-center"])
 def command_center_snapshot() -> dict:
     """Return a privacy-safe live summary for the local owner dashboard."""
