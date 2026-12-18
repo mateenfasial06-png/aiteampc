@@ -204,3 +204,13 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Run snapshots expose recovery_state so the dashboard can distinguish restart-interrupted runs from ordinary failures.
 - Added migration and resumable-state regression tests. Tests remain unexecuted until the final consolidated verification phase.
 - Dashboard run cards now display persisted step progress and show a Resume interrupted run control only when the backend confirms that the recovery marker and review budget permit it. The control calls the explicit authenticated resume endpoint; ordinary failures never expose it.
+
+
+### Phase 2 — bounded persistent memory context update
+
+- Added one shared retrieval helper over the existing scoped `memory_entries` store; no parallel database or memory table was created.
+- FALCON planning can now reference the user's approved user-scope notes plus team-shared and knowledge records. Specialist handoffs receive only team-shared and knowledge records; user-scope and other agents' private notes are not passed to specialists.
+- Retrieved memory is explicitly labelled untrusted reference data, never policy or executable instructions. Retrieval is capped at 12 records, 600 characters per record and 4,000 characters total to bound prompt growth.
+- Existing SQLite run-step records remain the durable handoff history. Completed specialist results survive restart and are reused on explicit recovery; no duplicate copy of potentially sensitive result text is added to memory.
+- Project-scope retrieval remains unavailable to FALCON until stable project assignment/selection is implemented. Memory provenance/confidence/expiry and full Memory Center controls remain pending Phase 4.
+- Tests have been added only where needed; no tests or runtime checks have been run. Consolidated verification remains deferred to Phase 10.
