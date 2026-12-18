@@ -258,3 +258,13 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - The authenticated skills API exposes department playbooks. FALCON receives workflow names during planning; specialist run prompts receive the relevant agent's workflow steps, deliverable and guardrails.
 - Agents dashboard now renders all nine department playbooks. Workflow guidance does not grant permissions or turn model-only runs into PC/browser/external-action runs; central permissions, Tool Registry and approvals remain authoritative.
 - Regression tests have been added but not run. Final consolidated verification remains deferred.
+
+
+### Phase 4 — Advanced Memory Center update — 2026-12-18
+
+- Database migration 17 adds nullable confidence, expiry and sensitivity metadata to existing scoped memories and a revision-history table. Existing records receive conservative defaults; no old confidence or expiry values are fabricated.
+- MemoryStore validates confidence, expiry, provenance lengths and sensitivity, snapshots revisions on create/update, and exposes bounded history retrieval. Existing scope and project-assignment checks remain authoritative.
+- Expired notes remain visible in the owner Memory Center for review but are excluded from prompt retrieval. Restricted notes are excluded from agent prompt context; personal notes are limited to the user/MAXIMUS/FALCON context path.
+- The local Memory API exposes provenance/confidence/expiry/sensitivity metadata and a revision-history read endpoint. Audit records continue to store IDs and metadata only, never memory content.
+- Dashboard Memory Library displays source, confidence, sensitivity, expiry and revision number; supports setting those fields, reviewing revisions, and deleting notes. Expired records are visibly marked rather than silently removed.
+- Regression tests were updated/added for migration and restricted-memory prompt exclusion. Tests and runtime checks remain deliberately deferred to final consolidated verification.
