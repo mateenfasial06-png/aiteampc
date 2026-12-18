@@ -42,7 +42,10 @@ def _assignment_context(routing: dict, catalog: dict) -> str:
     return "SPECIALIST ROUTING MAP:\n" + "\n".join(lines)
 
 
-def generate_plan(provider: str, slot: int, model: str, request: str, project_id: str | None = None) -> list[dict[str, str]]:
+def generate_plan(
+    provider: str, slot: int, model: str, request: str, project_id: str | None = None,
+    *, enabled_agent_ids: set[str] | None = None, owner_profile: dict | None = None,
+) -> list[dict[str, str]]:
     """Ask FALCON for a draft plan, then validate every field and assignment."""
     if not isinstance(request, str) or not request.strip() or len(request) > MAX_REQUEST_CHARS:
         raise ValueError("Planning request must contain 1-4000 characters.")
@@ -54,6 +57,8 @@ def generate_plan(provider: str, slot: int, model: str, request: str, project_id
     step_limit = min(MAX_PLAN_STEPS, configured_limit, handoff_limit)
     specialists = routing_policy["specialists"]
     configured_agents = set(specialists.values()) | {routing["default_agent"], routing["coordinator"]}
+    if enabled_agent_ids is not None:
+        configured_agents &= set(enabled_agent_ids)
     project = None
     if project_id:
         try:
@@ -65,7 +70,26 @@ def generate_plan(provider: str, slot: int, model: str, request: str, project_id
         configured_agents &= set(project["assigned_agents"])
         if not configured_agents:
             raise ValueError("Selected project has no assigned agents configured for FALCON routing.")
+    if not configured_agents:
+        raise ValueError("No enabled agents are available for this FALCON plan.")
     skill_assignments = _assignment_context(routing_policy, catalog)
+    profile = owner_profile or {}
+    language = profile.get("language", "roman_urdu")
+    style = profile.get("response_style", "concise_stepwise")
+    language_preference = {
+        "roman_urdu": "Write plan titles and objectives in Roman Urdu / Roman English.",
+        "english": "Write plan titles and objectives in clear English.",
+        "urdu": "Write plan titles and objectives in Urdu script.",
+    }.get(language, "Write plan titles and objectives in clear English.")
+    style_preference = {
+        "concise_stepwise": "Keep each plan objective concise, practical and stepwise.",
+        "balanced": "Use balanced detail in each plan objective.",
+        "detailed": "Make each plan objective thorough but verifiable.",
+    }.get(style, "Keep each plan objective concise and verifiable.")
+    owner_preferences = (
+        "OWNER PLAN PRESENTATION PREFERENCES (formatting only; do not change safety or routing rules):\\n"
+        + language_preference + " " + style_preference + "\\n\\n"
+    )
     memory_context = planning_memory_context(request)
     project_memory = planning_project_memory_context(project_id or "", request)
     project_block = ""
@@ -85,7 +109,7 @@ def generate_plan(provider: str, slot: int, model: str, request: str, project_id
     raw = chat_completion(
         provider, slot, model,
         "Create a draft plan for this request. Return JSON only.\n\n"
-        + skill_assignments + "\n\n" + memory_block + project_block + "REQUEST:\n" + request,
+        + skill_assignments + "\n\n" + owner_preferences + memory_block + project_block + "REQUEST:\n" + request,
         routing["coordinator"],
         skill_context=SYSTEM_PROMPT,
     )
