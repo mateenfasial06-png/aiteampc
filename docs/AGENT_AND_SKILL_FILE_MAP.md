@@ -227,3 +227,13 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/main.py` exposes the owner-only `/api/v1/memory/quality` scan and privacy-safe audit metadata.
 - `apps/dashboard/index.html`, `app.js`, and `styles.css` provide the explicit Memory Library scan and manual-review results.
 - `apps/backend/tests/test_memory_quality.py` covers flags, heuristic conflict detection, unrelated notes, bounds and no mutation. Tests remain deferred to final verification.
+
+
+### MAXIMUS Personalization ownership
+
+- `apps/backend/app/setup_profile.py` validates the owner-controlled `use_feedback_personalization` preference.
+- `core/memory/context.py` exposes only explicit, unexpired, owner-scoped plan feedback to MAXIMUS, with bounded retrieval and scope/sensitivity filters.
+- `apps/backend/app/main.py` supplies feedback context to MAXIMUS chat and final briefings only when the owner toggle is enabled; both FALCON plan routes pass the enabled-agent allowlist.
+- `apps/backend/app/orchestration.py` applies owner language/style preferences to plan presentation and filters disabled specialists before provider planning.
+- `apps/dashboard/index.html`, `app.js`, and `styles.css` expose the feedback-personalization control in the setup wizard.
+- Tests: `apps/backend/tests/test_maximus_personalization.py`, `test_setup_profile.py`, and `test_orchestration.py`. Tests remain deferred to final verification.
