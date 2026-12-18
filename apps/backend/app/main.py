@@ -1504,7 +1504,7 @@ def post_chat(payload: ChatPayload) -> dict:
         history = list(reversed(bounded))
     try:
         if payload.agent_id == "maximus":
-            memory_context = maximus_memory_context()
+            memory_context = maximus_memory_context(payload.message)
         elif payload.agent_id == "falcon":
             memory_context = planning_memory_context()
         else:
