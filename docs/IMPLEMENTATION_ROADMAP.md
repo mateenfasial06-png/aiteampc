@@ -230,3 +230,12 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 
 - Follow-up compatibility migration 15 preserves pre-existing rows from the legacy `memories` table in `memory_entries`. Old MAXIMUS/FALCON notes map to user scope, all-agent notes to team-shared scope, and agent-targeted notes to that agent's private scope; original timestamps and source IDs are retained. This prevents the dashboard's move to scoped memory from hiding or discarding existing notes. A regression test covers the mapping; it remains unexecuted pending final verification.
 - Specialist prompt retrieval also includes the specialist's own `agent_private` notes; MemoryStore filters those by owner agent. Other agents' private notes remain excluded, and FALCON does not receive specialist-private notes by default.
+
+
+### Project lifecycle and memory isolation follow-up
+
+- Added exact project-ID filtering to memory prompt retrieval. The user-facing memory query may return all project records for the owner, so FALCON's selected-project context now performs an additional exact project ID check before prompt inclusion.
+- FALCON's completion review now receives the same selected project's bounded memory reference context as planning; specialists still receive project memory only after assignment validation.
+- Added project archive/restore lifecycle through a local API endpoint and dashboard controls. Archived projects remain visible for history and memory retention, but are removed from new-plan project selectors. FALCON refuses new plans for archived projects, and run start/recovery re-check project status and assignments.
+- Existing project memory and agent assignments are preserved when archiving; restoring makes the project available again.
+- Added regression coverage for cross-project memory isolation and archive/restore retention. No tests or runtime checks have been run; consolidated verification remains deferred to Phase 10.
