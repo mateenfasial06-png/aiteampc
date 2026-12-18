@@ -219,3 +219,11 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/main.py` validates and persists explicit owner-written feedback as scoped user memory after a plan decision.
 - `apps/dashboard/app.js` presents an optional feedback field on pending FALCON plans and submits it with the user's approve/reject choice.
 - `apps/backend/tests/test_maximus_feedback.py` covers persistence, no inferred preference, and secret rejection. Tests remain deferred to final verification.
+
+
+### MAXIMUS Memory Quality ownership
+
+- `core/memory/quality.py` implements bounded read-only quality flags for expired, invalid-expiry, low-confidence, near-duplicate and possible-conflict records.
+- `apps/backend/app/main.py` exposes the owner-only `/api/v1/memory/quality` scan and privacy-safe audit metadata.
+- `apps/dashboard/index.html`, `app.js`, and `styles.css` provide the explicit Memory Library scan and manual-review results.
+- `apps/backend/tests/test_memory_quality.py` covers flags, heuristic conflict detection, unrelated notes, bounds and no mutation. Tests remain deferred to final verification.
