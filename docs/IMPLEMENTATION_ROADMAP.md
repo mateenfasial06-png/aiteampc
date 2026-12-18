@@ -437,3 +437,12 @@ Remaining Phase 5 limitations:
 - Feedback is checked for credential-like content before the plan decision is committed. It is retrieved later through the existing bounded, scope-safe MAXIMUS/FALCON memory context and remains untrusted reference data.
 - No plan is enqueued or executed by feedback submission; approval remains a separate review state and queue/start remain explicit actions.
 - Added regression tests for explicit feedback persistence, no inferred preference from bare decisions, and credential rejection. Tests/build/runtime remain deferred to final consolidated verification.
+
+
+### MAXIMUS Conflict & Memory Quality Engine — 2026-12-18
+
+- Added a read-only quality analyzer that scans up to 200 owner-visible memories for expired notes, invalid expiry metadata, low confidence, near-duplicate wording and likely opposing preference language.
+- Similarity and polarity checks are heuristic signals, not confirmed contradictions. The dashboard labels them as possible issues and shows short excerpts plus memory IDs for manual review.
+- Added owner-only local API `GET /api/v1/memory/quality` and a Memory Library review panel with an explicit Scan button.
+- No automatic merge, overwrite, confidence change, expiry change or deletion is performed. Existing memory records and revision history remain intact.
+- Added five analyzer regression tests. Tests/build/runtime remain deferred to final consolidated verification.
