@@ -32,7 +32,6 @@ def test_decision_briefing_returns_read_only_clear_state(tmp_path, monkeypatch):
     assert result["response_style"] == "concise_stepwise"
     assert result["recommendations"][0]["kind"] == "ready"
     assert "No task" in result["recommendations"][0]["reason"]
-    assert "No task" in result["notice"] or "No task" not in result["notice"]
 
 
 def test_decision_briefing_prioritizes_fail_safe_stop_and_requires_review(tmp_path, monkeypatch):
