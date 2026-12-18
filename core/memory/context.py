@@ -103,6 +103,40 @@ def maximus_memory_context(query: str = "") -> str:
     )
 
 
+
+def maximus_feedback_context(query: str = "") -> str:
+    """Return only explicit, unexpired owner feedback; never agent-private or inferred notes."""
+    try:
+        from .store import MemoryStore
+        records = MemoryStore().list_for_agent(
+            "maximus", limit=200, include_expired=False
+        )
+    except (OSError, RuntimeError, ValueError, sqlite3.Error):
+        return ""
+    terms = _query_terms(query)
+    eligible = []
+    for index, record in enumerate(records):
+        if (record.get("scope") != "user" or record.get("category") != "feedback"
+                or record.get("source_type") != "plan_feedback"
+                or record.get("sensitivity", "normal") == "restricted"):
+            continue
+        content = str(record.get("content") or "").strip()
+        if content:
+            eligible.append((_relevance(record, terms), -index, content))
+    eligible.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    lines = []
+    used = 0
+    for _, _, content in eligible:
+        if len(lines) >= 6 or used >= 1800:
+            break
+        line = "- " + content[:500]
+        line = line[:1800 - used]
+        lines.append(line)
+        used += len(line) + 1
+    return "\n".join(lines)
+
+
+
 def planning_memory_context(query: str = "") -> str:
     """FALCON receives relevant user-approved memory plus team and knowledge records."""
     return _format_context(
