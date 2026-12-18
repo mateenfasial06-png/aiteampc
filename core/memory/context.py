@@ -15,7 +15,7 @@ def _format_context(agent_id: str, allowed_scopes: set[str], project_id: str = "
     try:
         from .store import MemoryStore
         assigned = {project_id} if project_id else set()
-        records = MemoryStore().list_for_agent(agent_id, assigned_project_ids=assigned, limit=100)
+        records = MemoryStore().list_for_agent(agent_id, assigned_project_ids=assigned, limit=100, include_expired=False)
     except (OSError, RuntimeError, ValueError, sqlite3.Error):
         return ""
 
@@ -25,6 +25,10 @@ def _format_context(agent_id: str, allowed_scopes: set[str], project_id: str = "
         if record.get("scope") not in allowed_scopes:
             continue
         if record.get("scope") == "project" and record.get("project_id") != project_id:
+            continue
+        if record.get("sensitivity", "normal") == "restricted":
+            continue
+        if record.get("sensitivity", "normal") == "personal" and agent_id not in {"user", "maximus", "falcon"}:
             continue
         content = str(record.get("content") or "").strip()
         if not content:
