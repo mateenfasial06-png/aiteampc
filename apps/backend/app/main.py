@@ -2206,6 +2206,142 @@ def maximus_progress_intelligence() -> dict:
     }
 
 
+@app.get("/api/v1/maximus/work-manager", tags=["maximus"])
+def maximus_work_manager() -> dict:
+    """Build a read-only owner work queue; never approves, starts or executes work."""
+    profile = get_profile()
+    if "maximus" not in profile["enabled_agents"]:
+        raise HTTPException(status_code=403, detail="MAXIMUS is disabled in the owner setup profile.")
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    items: list[dict] = []
+    with get_connection() as connection:
+        plans = connection.execute(
+            """SELECT p.id, p.request, p.status, p.created_at,
+                      r.id AS run_id
+               FROM agent_plans p LEFT JOIN task_runs r ON r.plan_id=p.id
+               WHERE p.status IN ('pending','approved')
+               ORDER BY p.created_at ASC LIMIT 30"""
+        ).fetchall()
+        for plan in plans:
+            if plan["status"] == "pending":
+                items.append({
+                    "id": "plan-review:" + plan["id"], "kind": "plan_review",
+                    "state": "needs_approval", "priority": "high",
+                    "title": "Review MAXIMUS plan",
+                    "summary": str(plan["request"] or "A plan is waiting for your review.")[:180],
+                    "created_at": plan["created_at"], "target": "tasks",
+                    "action_label": "Review plan",
+                })
+            elif not plan["run_id"]:
+                items.append({
+                    "id": "plan-queue:" + plan["id"], "kind": "approved_plan",
+                    "state": "approved_not_queued", "priority": "medium",
+                    "title": "Approved plan is not queued",
+                    "summary": str(plan["request"] or "An approved plan is ready for the next explicit step.")[:180],
+                    "created_at": plan["created_at"], "target": "tasks",
+                    "action_label": "Queue from Task Manager",
+                })
+        runs = connection.execute(
+            """SELECT r.id, r.status, r.recovery_state, r.updated_at,
+                      r.created_at, p.request
+               FROM task_runs r JOIN agent_plans p ON p.id=r.plan_id
+               ORDER BY r.updated_at DESC LIMIT 30"""
+        ).fetchall()
+        for run in runs:
+            status_value = run["status"]
+            if status_value == "completed":
+                continue
+            steps = connection.execute(
+                """SELECT title, agent_id, status FROM run_steps
+                   WHERE run_id=? ORDER BY step_index""", (run["id"],)
+            ).fetchall()
+            active = next((step for step in steps if step["status"] == "running"), None)
+            upcoming = next((step for step in steps if step["status"] in {"queued", "blocked"}), None)
+            try:
+                updated = datetime.fromisoformat(str(run["updated_at"]).replace("Z", "+00:00"))
+                if updated.tzinfo is None:
+                    updated = updated.replace(tzinfo=timezone.utc)
+                stale_minutes = max(0, int((now_dt - updated.astimezone(timezone.utc)).total_seconds() // 60))
+            except (TypeError, ValueError):
+                stale_minutes = None
+            if status_value == "failed" or run["recovery_state"] == "interrupted":
+                state, priority, label = "manual_recovery", "high", "Review recovery"
+            elif status_value == "queued":
+                state, priority, label = "awaiting_explicit_start", "medium", "Start from Task Manager"
+            elif status_value == "running" and stale_minutes is not None and stale_minutes >= 15:
+                state, priority, label = "possibly_stalled", "high", "Inspect worker and run"
+            elif status_value == "running":
+                state, priority, label = "in_progress", "medium", "View run progress"
+            else:
+                continue
+            detail = (active["agent_id"].upper() + " • " + active["title"]) if active else (
+                (upcoming["agent_id"].upper() + " • " + upcoming["title"]) if upcoming else "No pending step"
+            )
+            items.append({
+                "id": "run:" + run["id"], "kind": "run", "state": state,
+                "priority": priority, "title": {
+                    "manual_recovery": "FALCON run needs manual review",
+                    "awaiting_explicit_start": "Approved run is queued",
+                    "possibly_stalled": "FALCON run may be waiting",
+                    "in_progress": "FALCON run in progress",
+                }[state],
+                "summary": (str(run["request"] or "Saved run")[:120] + " • Next: " + detail[:120]),
+                "created_at": run["updated_at"], "target": "tasks",
+                "action_label": label, "run_id": run["id"],
+                "stale_minutes": stale_minutes,
+            })
+        due = connection.execute(
+            """SELECT id, title, due_at FROM reminders
+               WHERE status='active' AND due_at<=?
+                 AND (last_notified_at='' OR last_notified_at<due_at)
+               ORDER BY due_at ASC LIMIT 10""", (now,)
+        ).fetchall()
+        for reminder in due:
+            items.append({
+                "id": "reminder:" + reminder["id"], "kind": "reminder",
+                "state": "due", "priority": "medium",
+                "title": "Due reminder",
+                "summary": str(reminder["title"])[:180],
+                "created_at": reminder["due_at"], "target": "tasks",
+                "action_label": "Review reminder",
+            })
+        pending_approvals = connection.execute(
+            """SELECT id, summary, created_at FROM tool_approvals
+               WHERE status='pending' ORDER BY created_at ASC LIMIT 10"""
+        ).fetchall()
+        for approval in pending_approvals:
+            items.append({
+                "id": "approval:" + approval["id"], "kind": "approval",
+                "state": "needs_approval", "priority": "high",
+                "title": "Protected action awaits your approval",
+                "summary": str(approval["summary"])[:180],
+                "created_at": approval["created_at"], "target": "security",
+                "action_label": "Review approval",
+            })
+    priority_order = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+    state_order = {"manual_recovery": 0, "needs_approval": 1, "possibly_stalled": 2,
+                   "awaiting_explicit_start": 3, "due": 4, "in_progress": 5,
+                   "approved_not_queued": 6}
+    items.sort(key=lambda item: (priority_order.get(item["priority"], 9),
+                                 state_order.get(item["state"], 9), item["created_at"]))
+    safety = get_system_state()
+    return {
+        "generated_at": now, "mode": "read_only_approval_preserving_queue",
+        "emergency_stop": bool(safety.get("emergency_stop", True)),
+        "automation_enabled": bool(safety.get("automation_enabled", False)),
+        "counts": {
+            "needs_approval": sum(1 for item in items if item["state"] == "needs_approval"),
+            "manual_recovery": sum(1 for item in items if item["state"] == "manual_recovery"),
+            "queued": sum(1 for item in items if item["state"] == "awaiting_explicit_start"),
+            "in_progress": sum(1 for item in items if item["state"] in {"in_progress", "possibly_stalled"}),
+            "due_reminders": sum(1 for item in items if item["kind"] == "reminder"),
+        },
+        "items": items[:40],
+        "notice": "Read-only queue. Drafts need owner approval; queued runs need an explicit start. Emergency Stop and all existing approval gates remain in force.",
+    }
+
+
 @app.get("/api/v1/maximus/decision-briefing", tags=["maximus"])
 def maximus_decision_briefing() -> dict:
     """Build a read-only, deterministic priority brief from current local work state."""
