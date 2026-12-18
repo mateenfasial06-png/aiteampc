@@ -153,3 +153,11 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .browser-workflow-queue li strong{font-size:11px}
 .browser-workflow-queue li small{margin-top:4px;color:#91a5bd;font-size:10px;line-height:1.5}
 #browserQueueSelectedTarget:disabled{opacity:.45;cursor:not-allowed}
+
+/* Memory Center provenance, expiry and revision metadata */
+.memory-metadata-row{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:10px}
+.memory-metadata-row input{width:100%;min-width:0;padding:10px;border:1px solid #263d58;border-radius:8px;background:#0d192b;color:#e5edf8}
+.memory-meta{display:flex;flex-wrap:wrap;gap:7px 12px;color:#8fa4bd;font-size:10px}
+.memory-expired{display:inline-block;margin-top:8px;color:#ffb86b;font-size:9px;font-weight:850;letter-spacing:.08em}
+.memory-card-bottom{margin-top:12px}
+@media(max-width:700px){.memory-metadata-row{grid-template-columns:1fr}.memory-card-bottom{align-items:flex-start;flex-direction:column}}
