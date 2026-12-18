@@ -23,6 +23,10 @@ class MemoryStore:
             raise ValueError("Memory content must contain 1-12000 characters.")
         if selected == MemoryScope.AGENT_PRIVATE and not owner_agent_id:
             raise ValueError("Agent-private memory requires an owner agent.")
+        if selected == MemoryScope.AGENT_PRIVATE:
+            from core.agents.catalog import load_catalog
+            if owner_agent_id not in load_catalog():
+                raise ValueError("Agent-private memory owner must be a registered agent.")
         if selected == MemoryScope.PROJECT and not project_id:
             raise ValueError("Project memory requires a project ID.")
         if selected == MemoryScope.PROJECT:
