@@ -108,6 +108,10 @@ class ProjectAssignmentsUpdate(BaseModel):
     assigned_agents: list[str] = Field(max_length=9)
 
 
+class ProjectStatusUpdate(BaseModel):
+    status: Literal["active", "archived"]
+
+
 class ProjectRead(BaseModel):
     id: str
     name: str
