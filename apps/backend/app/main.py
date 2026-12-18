@@ -2206,6 +2206,117 @@ def maximus_progress_intelligence() -> dict:
     }
 
 
+@app.get("/api/v1/maximus/blocker-intelligence", tags=["maximus"])
+def maximus_blocker_intelligence() -> dict:
+    """Explain likely run blockers using bounded metadata only; never changes run state."""
+    profile = get_profile()
+    if "maximus" not in profile["enabled_agents"]:
+        raise HTTPException(status_code=403, detail="MAXIMUS is disabled in the owner setup profile.")
+    now_dt = datetime.now(timezone.utc)
+    safety = get_system_state()
+    stop_active = bool(safety.get("emergency_stop", True))
+    reports: list[dict] = []
+    counts = {"blocked_dependency": 0, "failed_step": 0, "stale_worker": 0,
+              "queued_waiting": 0, "emergency_stop": 0, "no_blocker_detected": 0}
+    with get_connection() as connection:
+        runs = connection.execute(
+            """SELECT id, status, recovery_state, updated_at
+               FROM task_runs WHERE status IN ('queued','running','failed')
+               ORDER BY updated_at DESC LIMIT 12"""
+        ).fetchall()
+        for run in runs:
+            steps = connection.execute(
+                """SELECT id, step_index, title, agent_id, status, attempts,
+                          error, updated_at, depends_on_step_id
+                   FROM run_steps WHERE run_id=? ORDER BY step_index""",
+                (run["id"],),
+            ).fetchall()
+            blockers: list[dict] = []
+            for step in steps:
+                if step["status"] == "blocked":
+                    dependency = next((candidate for candidate in steps
+                                       if candidate["id"] == step["depends_on_step_id"]), None)
+                    dependency_state = dependency["status"] if dependency else "missing"
+                    if dependency_state != "completed":
+                        blockers.append({
+                            "type": "blocked_dependency", "severity": "high",
+                            "step": step["title"][:120], "agent_id": step["agent_id"],
+                            "reason": "This step is waiting for its previous dependency to complete.",
+                            "dependency_state": dependency_state,
+                            "next_action": "Review the preceding step; do not manually unlock this step.",
+                        })
+                if step["status"] == "failed":
+                    raw_error = str(step["error"] or "").lower()
+                    if any(term in raw_error for term in ("401", "403", "unauthorized", "authentication", "api key")):
+                        category, reason = "provider_auth", "AI provider authentication or configuration may be invalid."
+                    elif any(term in raw_error for term in ("429", "rate limit", "quota")):
+                        category, reason = "provider_capacity", "AI provider rate limit or quota may have been reached."
+                    elif any(term in raw_error for term in ("timeout", "timed out", "connection", "network")):
+                        category, reason = "provider_connection", "AI provider connection or timeout may have interrupted this step."
+                    elif any(term in raw_error for term in ("json", "parse", "empty result", "malformed")):
+                        category, reason = "provider_output", "The specialist response may have been empty or invalid."
+                    else:
+                        category, reason = "step_error", "The specialist step failed; inspect its error in Task Manager."
+                    blockers.append({
+                        "type": "failed_step", "severity": "high",
+                        "step": step["title"][:120], "agent_id": step["agent_id"],
+                        "reason": reason, "category": category,
+                        "attempts_used": int(step["attempts"]),
+                        "next_action": "Inspect the saved error and provider settings before deciding whether to retry.",
+                    })
+            try:
+                updated = datetime.fromisoformat(str(run["updated_at"]).replace("Z", "+00:00"))
+                if updated.tzinfo is None:
+                    updated = updated.replace(tzinfo=timezone.utc)
+                stale_minutes = max(0, int((now_dt - updated.astimezone(timezone.utc)).total_seconds() // 60))
+            except (TypeError, ValueError):
+                stale_minutes = None
+            if run["status"] == "running" and stale_minutes is not None and stale_minutes >= 15:
+                blockers.append({
+                    "type": "stale_worker", "severity": "medium",
+                    "reason": "No run update has been recorded for at least 15 minutes; this is a warning, not proof the worker is hung.",
+                    "stale_minutes": stale_minutes,
+                    "next_action": "Check the local backend and worker state before taking any recovery action.",
+                })
+            if run["status"] == "queued":
+                if stop_active:
+                    blockers.append({
+                        "type": "emergency_stop", "severity": "high",
+                        "reason": "Emergency Stop is active; queued work must remain stopped.",
+                        "next_action": "Review the safety state. Do not start this run while Emergency Stop is active.",
+                    })
+                else:
+                    blockers.append({
+                        "type": "queued_waiting", "severity": "low",
+                        "reason": "The run is queued and awaiting an explicit owner start.",
+                        "next_action": "Start it from Task Manager only when you are ready.",
+                    })
+            if run["status"] == "failed" and not any(item["type"] == "failed_step" for item in blockers):
+                blockers.append({
+                    "type": "failed_step", "severity": "high",
+                    "reason": "The run failed without a currently visible failed step; inspect its saved run history.",
+                    "next_action": "Review run history before deciding whether to create a replacement plan.",
+                })
+            if not blockers:
+                counts["no_blocker_detected"] += 1
+                continue
+            for blocker in blockers:
+                counts[blocker["type"]] = counts.get(blocker["type"], 0) + 1
+            reports.append({
+                "run_id": run["id"], "run_status": run["status"],
+                "recovery_state": run["recovery_state"], "updated_at": run["updated_at"],
+                "blockers": blockers,
+            })
+    return {
+        "generated_at": now_dt.isoformat(),
+        "mode": "read_only_blocker_diagnosis",
+        "emergency_stop": stop_active,
+        "counts": counts,
+        "reports": reports,
+        "notice": "Likely causes are heuristic explanations from saved run metadata. No errors are exposed verbatim and no run, dependency, approval or safety setting is changed.",
+    }
+
+
 @app.get("/api/v1/maximus/work-manager", tags=["maximus"])
 def maximus_work_manager() -> dict:
     """Build a read-only owner work queue; never approves, starts or executes work."""
