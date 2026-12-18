@@ -23,8 +23,8 @@ def test_database_migrations_are_versioned_and_repeatable(tmp_path):
             )
         }
 
-    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,), (9,), (10,), (11,), (12,), (13,), (14,), (15,)]
-    assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events", "workspace_changes", "terminal_commands", "agent_plans", "conversations", "conversation_messages", "task_runs", "run_steps", "browser_workflows", "browser_workflow_events", "memory_entries", "projects", "project_agent_assignments"} <= tables
+    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,), (9,), (10,), (11,), (12,), (13,), (14,), (15,), (16,), (17,)]
+    assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events", "workspace_changes", "terminal_commands", "agent_plans", "conversations", "conversation_messages", "task_runs", "run_steps", "browser_workflows", "browser_workflow_events", "memory_entries", "projects", "project_agent_assignments", "memory_versions"} <= tables
 
 
 def test_audit_event_persists_structured_metadata(tmp_path):
