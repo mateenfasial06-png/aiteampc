@@ -131,6 +131,11 @@ class AgentPlanCreate(BaseModel):
     project_id: str | None = Field(default=None, min_length=1, max_length=80)
 
 
+class MaximusPlanCreate(BaseModel):
+    request: str = Field(min_length=1, max_length=4000)
+    project_id: str | None = Field(default=None, min_length=1, max_length=80)
+
+
 class AgentPlanDecision(BaseModel):
     decision: Literal["approved", "rejected"]
 
