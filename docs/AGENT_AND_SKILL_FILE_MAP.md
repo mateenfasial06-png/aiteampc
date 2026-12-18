@@ -124,3 +124,12 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - apps/dashboard/index.html, app.js and styles.css own the first-run setup panel and profile controls inside AI Core & Settings.
 - Provider API keys remain owned by apps/backend/app/providers.py and the OS keyring credential store; the setup profile only stores provider priority.
 - apps/backend/tests/test_setup_profile.py owns focused profile validation regression coverage. Tests are intentionally not run before final consolidated verification.
+
+
+### Voice and scheduler ownership
+
+- apps/backend/app/reminders.py owns timezone validation and local SQLite reminder lifecycle logic.
+- apps/backend/app/database.py migration 18 owns the reminders table and due/status index.
+- apps/backend/app/main.py exposes authenticated reminder create/list/due/notification-acknowledgement/delete endpoints.
+- apps/dashboard/index.html, app.js and styles.css own the reminder panel, in-app/browser notification polling, explicit-click voice dictation and opt-in text-to-speech.
+- apps/backend/tests/test_reminders.py owns reminder validation and scheduling regression coverage. Tests are not run before the final verification stage.
