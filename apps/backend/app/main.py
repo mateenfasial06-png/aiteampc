@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from uuid import UUID, uuid4
 
@@ -1759,6 +1759,7 @@ def list_notifications(limit: int = 40) -> dict:
     if limit < 1 or limit > 100:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 100.")
     now = now_iso()
+    recent_cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     items: list[dict] = []
     with get_connection() as connection:
         approvals = connection.execute(
@@ -1767,13 +1768,12 @@ def list_notifications(limit: int = 40) -> dict:
         ).fetchall()
         runs = connection.execute(
             """SELECT id, status, updated_at FROM task_runs
-               WHERE status IN ('failed','completed')
-               ORDER BY updated_at DESC LIMIT 16"""
-        ).fetchall()
+               WHERE status IN ('failed','completed') AND updated_at>=?
+               ORDER BY updated_at DESC LIMIT 16""", (recent_cutoff,)).fetchall()
         tasks = connection.execute(
             """SELECT id, title, updated_at FROM tasks
-               WHERE status='completed' ORDER BY updated_at DESC LIMIT 12"""
-        ).fetchall()
+               WHERE status='completed' AND updated_at>=?
+               ORDER BY updated_at DESC LIMIT 12""", (recent_cutoff,)).fetchall()
         due = connection.execute(
             """SELECT id, title, due_at FROM reminders
                WHERE status='active' AND due_at<=?
@@ -1783,9 +1783,9 @@ def list_notifications(limit: int = 40) -> dict:
         safety_events = connection.execute(
             """SELECT id, event_type, actor, outcome, created_at
                FROM audit_events
-               WHERE outcome IN ('denied','failure') OR event_type LIKE '%emergency%'
-               ORDER BY created_at DESC LIMIT 12"""
-        ).fetchall()
+               WHERE (outcome IN ('denied','failure') OR event_type LIKE '%emergency%')
+                 AND created_at>=?
+               ORDER BY created_at DESC LIMIT 12""", (recent_cutoff,)).fetchall()
     for row in approvals:
         items.append({
             "id": "approval:" + row["id"], "kind": "approval", "severity": "warning",
