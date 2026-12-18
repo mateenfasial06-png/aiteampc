@@ -207,11 +207,14 @@ def start_run(run_id: str) -> dict:
             validate_dependency_chain([dict(step) for step in step_rows])
             if plan["project_id"]:
                 try:
+                    project = ProjectStore().get(plan["project_id"])
+                    if project["status"] != "active":
+                        raise ValueError("Project is archived.")
                     ProjectStore().validate_agents_assigned(
                         plan["project_id"], {step["agent_id"] for step in step_rows}
                     )
                 except (KeyError, ValueError) as exc:
-                    raise RuntimeError("The source project or its agent assignments changed; review the plan again.") from exc
+                    raise RuntimeError("The source project is archived or its agent assignments changed; review the plan again.") from exc
             connection.execute(
                 "UPDATE task_runs SET status='running', started_at=?, updated_at=? WHERE id=? AND status='queued'",
                 (now, now, run_id),
@@ -257,11 +260,14 @@ def resume_run(run_id: str) -> dict:
             validate_resumable_state([dict(step) for step in step_rows])
             if plan["project_id"]:
                 try:
+                    project = ProjectStore().get(plan["project_id"])
+                    if project["status"] != "active":
+                        raise ValueError("Project is archived.")
                     ProjectStore().validate_agents_assigned(
                         plan["project_id"], {step["agent_id"] for step in step_rows}
                     )
                 except (KeyError, ValueError) as exc:
-                    raise RuntimeError("The source project or its agent assignments changed; create a new plan.") from exc
+                    raise RuntimeError("The source project is archived or its agent assignments changed; create a new plan.") from exc
             connection.execute(
                 """UPDATE task_runs SET status='running', recovery_state='', started_at=?,
                    updated_at=?, finished_at=NULL WHERE id=? AND status='failed'
