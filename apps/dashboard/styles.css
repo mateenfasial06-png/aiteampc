@@ -294,3 +294,21 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 
 
 .feedback-personalization-toggle{display:flex;align-items:flex-start;gap:11px;margin:14px 0;padding:13px;border:1px solid var(--line);border-radius:9px;background:#0d1726;cursor:pointer}.feedback-personalization-toggle input{margin-top:3px;accent-color:var(--cyan);flex-shrink:0}.feedback-personalization-toggle span{display:grid;gap:5px}.feedback-personalization-toggle strong{font-size:11px;color:var(--text)}.feedback-personalization-toggle small{font-size:10px;line-height:1.55;color:var(--muted)}
+
+.maximus-work-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:12px 0}
+.maximus-work-metric{padding:11px;border:1px solid var(--line);border-radius:8px;background:#0c1625}
+.maximus-work-metric small,.maximus-work-metric strong{display:block}
+.maximus-work-metric small{font:8px var(--mono);color:var(--muted);letter-spacing:.5px}
+.maximus-work-metric strong{font-size:21px;margin-top:7px}
+.maximus-work-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.maximus-work-card{border:1px solid var(--line);border-left:3px solid #60748d;border-radius:9px;padding:12px;background:#0d1726;min-width:0}
+.maximus-work-card.priority-high,.maximus-work-card.priority-critical{border-left-color:var(--red)}
+.maximus-work-card.priority-medium{border-left-color:var(--amber)}
+.maximus-work-card-head,.maximus-work-card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.maximus-work-card-head strong{font-size:11px}
+.maximus-work-card-head span{font:8px var(--mono);color:var(--amber)}
+.maximus-work-card p{font-size:10px;line-height:1.6;color:#a6b4c7;overflow-wrap:anywhere}
+.maximus-work-card>small{font:8px var(--mono);color:var(--muted)}
+.maximus-work-card-foot{margin-top:10px;padding-top:8px;border-top:1px solid #1d2b40}
+.maximus-work-card-foot span{font-size:9px;color:#b8c7d9}
+@media(max-width:760px){.maximus-work-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.maximus-work-list{grid-template-columns:1fr}}
