@@ -116,7 +116,8 @@ function selectedProjectAgentIds(){
 }
 function renderProjects(){
  const list=$("#projectList");if(!list)return;
- const options=loadedProjects.map(project=>'<option value="'+escapeHtml(project.id)+'">'+escapeHtml(project.name)+'</option>').join("");
+ const activeProjects=loadedProjects.filter(project=>project.status==="active");
+ const options=activeProjects.map(project=>'<option value="'+escapeHtml(project.id)+'">'+escapeHtml(project.name)+'</option>').join("");
  const planSelect=$("#falconProject"),memorySelect=$("#memoryProject");
  if(planSelect){
   const selected=planSelect.value;
@@ -133,7 +134,8 @@ function renderProjects(){
  list.innerHTML=loadedProjects.map(project=>{
   const agents=["maximus","falcon","blaze","ares","titan","axel","hunter","nolan","orion"];
   const choices=agents.map(id=>'<option value="'+id+'" '+(project.assigned_agents.includes(id)?"selected":"")+'>'+id.toUpperCase()+'</option>').join("");
-  return '<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(project.name)+'</strong><span class="approval-status approved">'+escapeHtml(project.status.toUpperCase())+'</span></div><p class="approval-tool">'+escapeHtml(project.description||"No description")+'</p><label>ASSIGNED AGENTS<select multiple size="3" data-project-agents="'+escapeHtml(project.id)+'">'+choices+'</select></label><div class="approval-actions"><button class="small-btn" type="button" data-save-project-agents="'+escapeHtml(project.id)+'">Save assignments</button></div></article>';
+  const archived=project.status==="archived";
+  return '<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(project.name)+'</strong><span class="approval-status '+(archived?"rejected":"approved")+'">'+escapeHtml(project.status.toUpperCase())+'</span></div><p class="approval-tool">'+escapeHtml(project.description||"No description")+'</p><label>ASSIGNED AGENTS<select multiple size="3" data-project-agents="'+escapeHtml(project.id)+'" '+(archived?"disabled":"")+'>'+choices+'</select></label><div class="approval-actions">'+(archived?"":'<button class="small-btn" type="button" data-save-project-agents="'+escapeHtml(project.id)+'">Save assignments</button>')+'<button class="small-btn" type="button" data-project-status="'+escapeHtml(project.id)+'" data-next-status="'+(archived?"active":"archived")+'">'+(archived?"Restore project":"Archive project")+'</button></div></article>';
  }).join("");
 }
 async function loadProjects(){
@@ -142,16 +144,23 @@ async function loadProjects(){
  catch(error){const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Could not load project registry. Check local backend."}
 }
 $("#projectList")?.addEventListener("click",async event=>{
- const button=event.target.closest("[data-save-project-agents]");if(!button)return;
- const projectId=button.dataset.saveProjectAgents;
- const select=$("#projectList").querySelector('[data-project-agents="'+CSS.escape(projectId)+'"]');
- if(!select)return;
+ const assignmentButton=event.target.closest("[data-save-project-agents]");
+ const statusButton=event.target.closest("[data-project-status]");
+ const button=assignmentButton||statusButton;if(!button)return;
+ const projectId=assignmentButton?assignmentButton.dataset.saveProjectAgents:statusButton.dataset.projectStatus;
  button.disabled=true;
  try{
-  await apiRequest("/projects/"+encodeURIComponent(projectId)+"/assignments",{method:"PUT",body:JSON.stringify({assigned_agents:[...select.selectedOptions].map(option=>option.value)})});
+  if(assignmentButton){
+   const select=$("#projectList").querySelector('[data-project-agents="'+CSS.escape(projectId)+'"]');
+   if(!select)return;
+   await apiRequest("/projects/"+encodeURIComponent(projectId)+"/assignments",{method:"PUT",body:JSON.stringify({assigned_agents:[...select.selectedOptions].map(option=>option.value)})});
+  }else{
+   const nextStatus=statusButton.dataset.nextStatus;
+   await apiRequest("/projects/"+encodeURIComponent(projectId)+"/status",{method:"PATCH",body:JSON.stringify({status:nextStatus})});
+  }
   await loadProjects();
-  const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Project assignments updated. Existing plans are rechecked before execution.";
- }catch(error){const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Assignments were not updated. Check the selected agents."}
+  const feedback=$("#projectFeedback");if(feedback)feedback.textContent=assignmentButton?"Project assignments updated. Existing plans are rechecked before execution.":(statusButton.dataset.nextStatus==="archived"?"Project archived. Existing runs cannot be started or resumed.":"Project restored and available for new plans.");
+ }catch(error){const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Project change was not saved. Check the local backend."}
  finally{button.disabled=false}
 });
 $("#projectForm")?.addEventListener("submit",async event=>{
