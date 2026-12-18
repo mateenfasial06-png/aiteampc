@@ -369,3 +369,13 @@ Remaining Phase 5 limitations:
 - Specialist envelopes now have a 7,500-character serialized cap so stored step results and relays remain within bounded storage limits.
 - Added authenticated GET /api/v1/runs/{run_id}/messages with run ownership/existence check and bounded pagination size. Dashboard run cards can load a chronological agent conversation timeline on demand.
 - Added tests for message history, sender/recipient routing, persisted relay, missing run, invalid limits and oversize envelope rejection. Tests remain deferred until final consolidated verification.
+
+
+## Phase 2 — MAXIMUS Intelligence Layer update
+
+- Completed FALCON runs now expose an explicit, owner-triggered MAXIMUS briefing action.
+- MAXIMUS receives only the original plan request and FALCON's persisted final review handoff; handoff content is treated as untrusted data, not instructions.
+- Briefings follow the saved owner language and response-style profile, use the configured primary provider and a model selected in the dashboard, and are persisted locally in SQLite.
+- A unique briefing per run prevents repeat clicks from triggering duplicate provider calls. The read endpoint returns the saved briefing; failed or incomplete runs cannot be briefed.
+- This is an on-demand model response, not an always-on autonomous MAXIMUS process. It does not grant PC, browser, terminal, email or external-account permissions.
+- Migration 21 adds the local `maximus_briefings` table. Automated tests are added but remain deferred until the consolidated Phase 10 verification requested by the owner.
