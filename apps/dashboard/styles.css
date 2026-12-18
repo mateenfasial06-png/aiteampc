@@ -209,3 +209,16 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .command-center-footer .safety-alert{color:var(--red);font-weight:800}
 @media(max-width:760px){.command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.command-center-columns{grid-template-columns:1fr}}
 @media(max-width:440px){.command-metrics article{padding:11px}.command-metrics strong{font-size:21px}.command-center-footer{flex-direction:column}}
+
+
+.live-agent-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.live-agent-card{min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.025);display:grid;gap:6px}
+.live-agent-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.live-agent-card-top strong{font-size:10px;letter-spacing:.5px}
+.live-agent-card small{font-size:9px;color:var(--muted)}
+.live-agent-state{font:8px var(--mono);letter-spacing:.5px;color:var(--muted)}
+.live-agent-card.state-running{border-color:rgba(71,220,163,.55)}
+.live-agent-card.state-running .live-agent-state{color:var(--green)}
+.live-agent-card.state-queued{border-color:rgba(244,184,91,.5)}
+.live-agent-card.state-queued .live-agent-state{color:var(--amber)}
+.live-agent-card.disabled{opacity:.48}
