@@ -81,7 +81,7 @@ def generate_plan(provider: str, slot: int, model: str, request: str, project_id
     raw = chat_completion(
         provider, slot, model,
         "Create a draft plan for this request. Return JSON only.\n\n"
-        + skill_assignments + "\n\n" + memory_block + "REQUEST:\n" + request,
+        + skill_assignments + "\n\n" + memory_block + project_block + "REQUEST:\n" + request,
         routing["coordinator"],
         skill_context=SYSTEM_PROMPT,
     )
