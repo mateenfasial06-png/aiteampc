@@ -1821,8 +1821,62 @@ def list_notifications(limit: int = 40) -> dict:
             "description": row["actor"] + " • " + row["outcome"],
             "created_at": row["created_at"], "action_view": "security",
         })
-    items.sort(key=lambda item: item["created_at"], reverse=True)
-    return {"generated_at": now, "total": len(items[:limit]), "items": items[:limit]}
+    with get_connection() as connection:
+        states = {
+            row["notification_id"]: row["state"]
+            for row in connection.execute("SELECT notification_id,state FROM notification_states").fetchall()
+        }
+    visible_items = []
+    for item in items:
+        state = states.get(item["id"], "unread")
+        if state == "dismissed":
+            continue
+        item["state"] = state
+        item["priority"] = "high" if item["severity"] == "danger" else "medium" if item["severity"] == "warning" else "low"
+        visible_items.append(item)
+    priority_order = {"high": 0, "medium": 1, "low": 2}
+    visible_items.sort(key=lambda item: (priority_order[item["priority"]], item["created_at"]))
+    unread_count = sum(1 for item in visible_items if item["state"] == "unread")
+    high_priority_unread = sum(1 for item in visible_items if item["state"] == "unread" and item["priority"] == "high")
+    selected = visible_items[:limit]
+    return {
+        "generated_at": now, "total": len(selected), "unread_count": unread_count,
+        "high_priority_unread": high_priority_unread, "items": selected,
+    }
+
+
+
+@app.post("/api/v1/notifications/{notification_id}/state", tags=["notifications"])
+def update_notification_state(notification_id: str, payload: dict) -> dict:
+    """Persist read, unread or dismissed state for a currently known notification."""
+    if len(notification_id) > 300 or ":" not in notification_id:
+        raise HTTPException(status_code=422, detail="Invalid notification ID.")
+    state = payload.get("state")
+    if state not in {"unread", "read", "dismissed"} or set(payload) != {"state"}:
+        raise HTTPException(status_code=422, detail="State must be unread, read or dismissed.")
+    kind, source_id = notification_id.split(":", 1)
+    if not source_id or kind not in {"approval", "run", "task", "reminder", "audit"}:
+        raise HTTPException(status_code=422, detail="Unsupported notification source.")
+    now = now_iso()
+    source_queries = {
+        "approval": ("SELECT 1 FROM tool_approvals WHERE id=? AND status='pending'", (source_id,)),
+        "run": ("SELECT 1 FROM task_runs WHERE id=? AND status IN ('failed','completed')", (source_id,)),
+        "task": ("SELECT 1 FROM tasks WHERE id=? AND status='completed'", (source_id,)),
+        "reminder": ("SELECT 1 FROM reminders WHERE id=? AND status='active'", (source_id,)),
+        "audit": ("SELECT 1 FROM audit_events WHERE id=? AND (outcome IN ('denied','failure') OR event_type LIKE '%emergency%')", (source_id,)),
+    }
+    query, parameters = source_queries[kind]
+    with get_connection() as connection:
+        if connection.execute(query, parameters).fetchone() is None:
+            raise HTTPException(status_code=404, detail="Notification source no longer exists.")
+        connection.execute(
+            """INSERT INTO notification_states(notification_id,state,updated_at)
+               VALUES(?,?,?)
+               ON CONFLICT(notification_id) DO UPDATE SET state=excluded.state,updated_at=excluded.updated_at""",
+            (notification_id, state, now),
+        )
+    record_audit_event("notification_state_changed", actor="local_user", target=kind, metadata={"state": state})
+    return {"id": notification_id, "state": state, "updated_at": now}
 
 
 @app.get("/api/v1/command-center", tags=["command-center"])
