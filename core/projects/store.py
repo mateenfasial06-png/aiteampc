@@ -75,6 +75,18 @@ class ProjectStore:
             connection.execute("UPDATE projects SET updated_at=datetime('now') WHERE id=?", (project_id,))
         return self.get(project_id)
 
+    def set_status(self, project_id: str, status: str) -> dict:
+        if status not in {"active", "archived"}:
+            raise ValueError("Project status must be active or archived.")
+        with get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE projects SET status=?, updated_at=datetime('now') WHERE id=?",
+                (status, project_id),
+            )
+            if cursor.rowcount == 0:
+                raise KeyError("Project not found.")
+        return self.get(project_id)
+
     def validate_agents_assigned(self, project_id: str, agent_ids: set[str]) -> None:
         project = self.get(project_id)
         missing = sorted(agent_ids - set(project["assigned_agents"]))
