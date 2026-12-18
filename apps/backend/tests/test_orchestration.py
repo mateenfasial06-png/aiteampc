@@ -96,7 +96,7 @@ def test_falcon_plan_receives_bounded_approved_memory_context(monkeypatch):
             {"title": "Inspect code", "agent_id": "axel", "objective": "Review source files."}
         ]})
 
-    monkeypatch.setattr(orchestration, "planning_memory_context", lambda: "Existing project decision.")
+    monkeypatch.setattr(orchestration, "planning_memory_context", lambda query="": "Existing project decision.")
     monkeypatch.setattr(orchestration, "chat_completion", fake_completion)
     plan = orchestration.generate_plan("groq", 1, "test-model", "Review my code.")
 
@@ -124,8 +124,8 @@ def test_falcon_project_plan_includes_project_context_and_restricts_agents(monke
             "assigned_agents": ["axel"],
         },
     )
-    monkeypatch.setattr(orchestration, "planning_memory_context", lambda: "")
-    monkeypatch.setattr(orchestration, "planning_project_memory_context", lambda project_id: "Keep the SQLite migration.")
+    monkeypatch.setattr(orchestration, "planning_memory_context", lambda query="": "")
+    monkeypatch.setattr(orchestration, "planning_project_memory_context", lambda project_id, query="": "Keep the SQLite migration.")
     monkeypatch.setattr(orchestration, "chat_completion", fake_completion)
 
     plan = orchestration.generate_plan("groq", 1, "test-model", "Continue implementation.", "project-123")
