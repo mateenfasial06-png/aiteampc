@@ -358,3 +358,4 @@ Remaining Phase 5 limitations:
 - Dashboard now displays unread counts, a high-priority alert badge, mark-read/mark-unread/dismiss controls, and a mark-all-read action. Read/dismiss choices survive restarts; dismissed items are hidden.
 - State changes are audited without storing notification content. Tests cover persistence, state validation, bulk read, priority counts and sensitive data exclusion. Tests remain deferred until final consolidated verification.
 - Recurring reminder occurrences use the reminder ID plus due timestamp as their notification identity, so dismissing one occurrence does not hide the next scheduled occurrence. State changes are rejected for source records outside the currently eligible feed window.
+- Emergency-stop audit events are high-priority alerts even when the stop itself was successfully activated.
