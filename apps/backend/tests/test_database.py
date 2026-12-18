@@ -23,7 +23,7 @@ def test_database_migrations_are_versioned_and_repeatable(tmp_path):
             )
         }
 
-    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,), (9,), (10,), (11,), (12,), (13,), (14,)]
+    assert versions == [(1,), (2,), (3,), (4,), (5,), (6,), (7,), (8,), (9,), (10,), (11,), (12,), (13,), (14,), (15,)]
     assert {"tasks", "memories", "tool_approvals", "system_state", "audit_events", "workspace_changes", "terminal_commands", "agent_plans", "conversations", "conversation_messages", "task_runs", "run_steps", "browser_workflows", "browser_workflow_events", "memory_entries", "projects", "project_agent_assignments"} <= tables
 
 
@@ -104,3 +104,28 @@ def test_project_plan_link_column_is_migrated(tmp_path):
     with sqlite3.connect(database) as connection:
         columns = {row[1] for row in connection.execute("PRAGMA table_info(agent_plans)")}
     assert "project_id" in columns
+
+
+
+def test_legacy_memories_are_preserved_in_scoped_memory(tmp_path):
+    database = tmp_path / "legacy.sqlite3"
+    initialize_database(database)
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "INSERT INTO memories(id,content,category,agent_id,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+            ("legacy-user", "Use concise Roman English.", "preference", "maximus", "2026-01-01", "2026-01-02"),
+        )
+        connection.execute(
+            "INSERT INTO memories(id,content,category,agent_id,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+            ("legacy-team", "Use safe approval gates.", "fact", "all", "2026-01-01", "2026-01-02"),
+        )
+        connection.execute("DELETE FROM schema_migrations WHERE version=15")
+    initialize_database(database)
+    with sqlite3.connect(database) as connection:
+        rows = connection.execute(
+            "SELECT id,scope,owner_agent_id,category,source_type,source_ref FROM memory_entries WHERE id LIKE 'legacy-%' ORDER BY id"
+        ).fetchall()
+    assert rows == [
+        ("legacy-team", "team_shared", "", "fact", "legacy_memory", "memories:legacy-team"),
+        ("legacy-user", "user", "", "user", "legacy_memory", "memories:legacy-user"),
+    ]
