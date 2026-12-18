@@ -84,3 +84,21 @@ def test_specialist_can_read_only_its_own_private_memory(monkeypatch):
     assert "HUNTER private procedure." not in axel_context
     assert "HUNTER private procedure." in hunter_context
     assert "AXEL private procedure." not in hunter_context
+
+
+
+def test_project_context_excludes_records_from_other_projects(monkeypatch):
+    from core.memory.context import planning_project_memory_context
+    from core.projects.store import ProjectStore
+
+    rows = [
+        {"scope": "project", "project_id": "project-1", "category": "fact", "source_type": "user", "content": "Current project decision."},
+        {"scope": "project", "project_id": "project-2", "category": "fact", "source_type": "user", "content": "Other project secret."},
+    ]
+    monkeypatch.setattr(ProjectStore, "get", lambda self, project_id: {"id": project_id})
+    monkeypatch.setattr(MemoryStore, "list_for_agent", lambda self, agent_id, **kwargs: rows)
+
+    context = planning_project_memory_context("project-1")
+
+    assert "Current project decision." in context
+    assert "Other project secret." not in context
