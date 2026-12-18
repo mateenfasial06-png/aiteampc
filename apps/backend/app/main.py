@@ -306,7 +306,7 @@ def list_agent_plans() -> list[AgentPlanRead]:
     return [
         AgentPlanRead(
             id=row["id"], request=row["request"], provider=row["provider"], model=row["model"],
-            plan=json.loads(row["plan_json"]), status=row["status"],
+            plan=json.loads(row["plan_json"]), status=row["status"], project_id=row["project_id"] or None,
             created_at=row["created_at"], decided_at=row["decided_at"],
         )
         for row in rows
@@ -322,7 +322,7 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
     if any(marker in lowered for marker in ("api_key", "api key:", "password:", "password=", "secret:", "secret=", "token:", "otp:", "one-time code", "-----begin private key-----")):
         raise HTTPException(status_code=422, detail="Do not send credentials or one-time codes to the planning model.")
     try:
-        steps = generate_plan(payload.provider, payload.slot, payload.model, request_text)
+        steps = generate_plan(payload.provider, payload.slot, payload.model, request_text, payload.project_id)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
@@ -331,15 +331,15 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
     plan_id = str(uuid4())
     with get_connection() as connection:
         connection.execute(
-            """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at, provider_slot)
-               VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)""",
-            (plan_id, request_text, payload.provider, payload.model, json.dumps(steps, ensure_ascii=False), now, payload.slot),
+            """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at, provider_slot, project_id)
+               VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
+            (plan_id, request_text, payload.provider, payload.model, json.dumps(steps, ensure_ascii=False), now, payload.slot, payload.project_id or ""),
         )
     record_audit_event("agent_plan_created", actor="falcon", target=plan_id,
                        outcome="success", metadata={"step_count": len(steps), "provider": payload.provider})
     return AgentPlanRead(
         id=plan_id, request=request_text, provider=payload.provider, model=payload.model,
-        plan=steps, status="pending", created_at=now, decided_at=None,
+        project_id=payload.project_id, plan=steps, status="pending", created_at=now, decided_at=None,
     )
 
 
@@ -361,7 +361,7 @@ def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead
                        outcome="success", metadata={"decision": payload.decision})
     return AgentPlanRead(
         id=row["id"], request=row["request"], provider=row["provider"], model=row["model"],
-        plan=json.loads(row["plan_json"]), status=row["status"],
+        plan=json.loads(row["plan_json"]), status=row["status"], project_id=row["project_id"] or None,
         created_at=row["created_at"], decided_at=row["decided_at"],
     )
 
