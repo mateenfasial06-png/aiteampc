@@ -98,11 +98,32 @@ class ToolApprovalRead(BaseModel):
     decided_at: datetime | None = None
 
 
+class ProjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    assigned_agents: list[str] = Field(default_factory=list, max_length=9)
+
+
+class ProjectAssignmentsUpdate(BaseModel):
+    assigned_agents: list[str] = Field(max_length=9)
+
+
+class ProjectRead(BaseModel):
+    id: str
+    name: str
+    description: str
+    status: Literal["active", "archived"]
+    assigned_agents: list[str]
+    created_at: str
+    updated_at: str
+
+
 class AgentPlanCreate(BaseModel):
     request: str = Field(min_length=1, max_length=4000)
     provider: Literal["groq", "gemini"]
     slot: int = Field(default=1, ge=1, le=4)
     model: str = Field(min_length=2, max_length=100)
+    project_id: str | None = Field(default=None, min_length=1, max_length=80)
 
 
 class AgentPlanDecision(BaseModel):
@@ -122,6 +143,7 @@ class AgentPlanRead(BaseModel):
     request: str
     provider: Literal["groq", "gemini"]
     model: str
+    project_id: str | None = None
     plan: list[AgentPlanStep]
     status: Literal["pending", "approved", "rejected"]
     created_at: datetime
