@@ -1067,6 +1067,7 @@ async function loadSetupProfile(){
   if($("#chatProvider"))$("#chatProvider").value=profile.primary_provider||"groq";
   if($("#falconPlanProvider"))$("#falconPlanProvider").value=profile.primary_provider||"groq";
   renderSetupAgentChoices(profile.enabled_agents||SETUP_AGENT_IDS);
+  $("#setupFeedbackPersonalization").checked=profile.use_feedback_personalization!==false;
   $("#setupCompletionState").textContent=status.setup_completed?"SETUP SAVED":"NOT CONFIGURED";
   feedback.textContent="Profile loaded locally. Provider keys configured — Groq: "+status.provider_keys.groq_configured_slots+"/4, Gemini: "+status.provider_keys.gemini_configured_slots+"/4. Keys are stored in the OS credential store.";
  }catch(error){feedback.textContent="Setup profile could not be loaded. Check the local backend."}
@@ -1087,6 +1088,7 @@ $("#setupProfileForm")?.addEventListener("submit",async event=>{
    primary_provider:$("#setupPrimaryProvider").value,
    secondary_provider:$("#setupSecondaryProvider").value,
    enabled_agents,
+   use_feedback_personalization:$("#setupFeedbackPersonalization").checked,
    setup_completed:true
   })});
   $("#setupCompletionState").textContent="SETUP SAVED";
