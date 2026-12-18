@@ -64,6 +64,21 @@
           <article class="stat-card"><div class="stat-top"><span>SAFETY MODE</span><span class="stat-icon amber">⬡</span></div><strong class="status-word">GUARDED</strong><small>External actions need approval</small><div class="safe-label"><i></i> Approval gates enabled</div></article>
         </div>
 
+        <section class="panel command-center-panel" aria-live="polite">
+          <div class="panel-heading"><div><p class="eyebrow">LIVE TELEMETRY • LOCAL BACKEND</p><h3>Command Center Status</h3></div><div class="command-center-actions"><span class="provider-state" id="commandCenterConnection">CONNECTING</span><button class="small-btn" id="refreshCommandCenter" type="button">Refresh</button></div></div>
+          <div class="command-metrics">
+            <article><small>QUEUED TASKS</small><strong id="liveQueuedTasks">—</strong></article>
+            <article><small>ACTIVE FALCON RUNS</small><strong id="liveActiveRuns">—</strong></article>
+            <article><small>PENDING APPROVALS</small><strong id="livePendingApprovals">—</strong></article>
+            <article><small>ACTIVE REMINDERS</small><strong id="liveActiveReminders">—</strong></article>
+          </div>
+          <div class="command-center-columns">
+            <div><div class="mini-section-title">AGENT AVAILABILITY</div><div id="liveAgentRoster" class="live-agent-roster"><span class="muted">Waiting for local backend…</span></div></div>
+            <div><div class="mini-section-title">RECENT SYSTEM ACTIVITY</div><div id="liveActivityFeed" class="live-activity-feed"><span class="muted">Activity will appear here after backend events.</span></div></div>
+          </div>
+          <div class="command-center-footer"><span id="liveSafetyState">Safety state: loading</span><span id="commandCenterUpdated">Not yet refreshed</span></div>
+        </section>
+
         <div class="section-heading"><div><p class="eyebrow">YOUR TEAM</p><h2>Agent Army</h2></div><button class="text-btn" data-go="agents">View all agents <span>→</span></button></div>
         <div class="agent-grid" id="overviewAgents"></div>
 
