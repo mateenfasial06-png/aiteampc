@@ -161,3 +161,11 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .memory-expired{display:inline-block;margin-top:8px;color:#ffb86b;font-size:9px;font-weight:850;letter-spacing:.08em}
 .memory-card-bottom{margin-top:12px}
 @media(max-width:700px){.memory-metadata-row{grid-template-columns:1fr}.memory-card-bottom{align-items:flex-start;flex-direction:column}}
+
+
+.setup-profile-panel{margin-top:22px}
+.setup-agent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px;margin:18px 0}
+.setup-agent-choice{display:flex;align-items:center;gap:8px;padding:11px 12px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:10px;background:rgba(255,255,255,.025);font-size:12px;font-weight:700;letter-spacing:.06em}
+.setup-agent-choice input{accent-color:var(--cyan);width:16px;height:16px}
+.setup-agent-choice:has(input:checked){border-color:var(--cyan);background:rgba(84,215,245,.07)}
+@media(max-width:640px){.setup-agent-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.setup-agent-choice{padding:9px 7px;font-size:10px}}
