@@ -22,6 +22,7 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
 from .setup_profile import get_profile, save_profile
+from .reminders import create_reminder, list_reminders, due_reminders, mark_reminder_notified, delete_reminder
 from .skill_loader import get_agent_skill, list_agent_skills
 from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, ProjectCreate, ProjectAssignmentsUpdate, ProjectStatusUpdate, ProjectRead
 from .session_security import validate_local_session
@@ -1704,3 +1705,47 @@ def read_setup_status() -> dict:
         "hardware_scan_local_only": True,
         "api_keys_stored_in_os_credential_store": True,
     }
+
+
+class ReminderCreatePayload(BaseModel):
+    title: str = Field(min_length=1, max_length=180)
+    due_at: str = Field(min_length=20, max_length=40)
+    recurrence: str = Field(default="none")
+
+
+@app.get("/api/v1/reminders", tags=["reminders"])
+def get_reminders() -> list[dict]:
+    return list_reminders()
+
+
+@app.get("/api/v1/reminders/due", tags=["reminders"])
+def get_due_reminders() -> list[dict]:
+    return due_reminders()
+
+
+@app.post("/api/v1/reminders", status_code=status.HTTP_201_CREATED, tags=["reminders"])
+def post_reminder(payload: ReminderCreatePayload) -> dict:
+    try:
+        reminder = create_reminder(payload.title, payload.due_at, payload.recurrence)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_audit_event("reminder_created", actor="local_user", target=reminder["id"], metadata={"recurrence": reminder["recurrence"]})
+    return reminder
+
+
+@app.post("/api/v1/reminders/{reminder_id}/notified", tags=["reminders"])
+def post_reminder_notified(reminder_id: str) -> dict:
+    try:
+        return mark_reminder_notified(reminder_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.delete("/api/v1/reminders/{reminder_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["reminders"])
+def remove_reminder(reminder_id: str) -> Response:
+    try:
+        delete_reminder(reminder_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    record_audit_event("reminder_deleted", actor="local_user", target=reminder_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
