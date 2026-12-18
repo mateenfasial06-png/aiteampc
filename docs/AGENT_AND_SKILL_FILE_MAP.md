@@ -108,3 +108,10 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/main.py` owns authenticated browser workflow, visible action and audit API routes. Audit metadata excludes typed text and complete navigation URLs.
 - `apps/dashboard/index.html` and `apps/dashboard/app.js` own visible browser controls, visual target review, bounded five-step owner-guided queue, workflow history and capability status display.
 - GitHub/Vercel browser access is manual visible UI only. Direct external service APIs are not connected by this phase.
+
+
+## Specialist evidence handoff contract — 2026-12-18
+
+- `apps/backend/app/run_engine.py` owns specialist response validation and serialization. A specialist result must contain bounded findings, assumptions, uncertainties, evidence limits and a completion note before persistence or downstream handoff.
+- `apps/backend/tests/test_specialist_handoff.py` covers the response contract and malformed-output rejection. The suite is intentionally deferred until consolidated testing.
+- This evidence contract is for model-only reasoning. It does not grant a specialist browser, PC, terminal, messaging, payment or external API access.
