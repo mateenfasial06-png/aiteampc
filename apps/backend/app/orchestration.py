@@ -66,8 +66,8 @@ def generate_plan(provider: str, slot: int, model: str, request: str, project_id
         if not configured_agents:
             raise ValueError("Selected project has no assigned agents configured for FALCON routing.")
     skill_assignments = _assignment_context(routing_policy, catalog)
-    memory_context = planning_memory_context()
-    project_memory = planning_project_memory_context(project_id or "")
+    memory_context = planning_memory_context(request)
+    project_memory = planning_project_memory_context(project_id or "", request)
     project_block = ""
     if project:
         project_block = (
