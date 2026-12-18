@@ -1190,6 +1190,41 @@ async function loadCommandCenter(){
  catch(error){connection.textContent="SYNC ERROR";connection.classList.remove("connected");$("#commandCenterUpdated").textContent="Could not load live status."}
 }
 $("#refreshCommandCenter")?.addEventListener("click",loadCommandCenter);
+
+function renderMaximusDecisions(data){
+ const target=$("#maximusDecisionList");
+ const items=data.recommendations||[];
+ if(!items.length){target.innerHTML='<span class="muted">No recommendations available.</span>';return}
+ const rank=["critical","high","medium","low"];
+ target.innerHTML=items.map(item=>{
+  const priority=rank.includes(item.priority)?item.priority:"low";
+  const title=escapeHtml(item.title||"Suggested action");
+  const reason=escapeHtml(item.reason||"");
+  const kind=escapeHtml(String(item.kind||"action").replaceAll("_"," ").toUpperCase());
+  const action=item.target==="/security"?"security":"tasks";
+  return '<article class="maximus-decision-item priority-'+priority+'"><div class="maximus-decision-copy"><div><span class="decision-priority">'+priority.toUpperCase()+'</span><small>'+kind+'</small></div><strong>'+title+'</strong><p>'+reason+'</p></div><button class="small-btn" type="button" data-decision-view="'+action+'">Review</button></article>';
+ }).join("");
+ $("#maximusDecisionNotice").textContent=data.notice||"Suggestions only; no action was executed.";
+}
+async function loadMaximusDecisions(){
+ const button=$("#refreshMaximusDecisions"),target=$("#maximusDecisionList");
+ if(!apiAvailable){target.textContent="Local backend offline. Start AI Army on your PC.";return}
+ if(button)button.disabled=true;
+ target.textContent="Analyzing current local priorities…";
+ try{
+  const data=await apiRequest("/maximus/decision-briefing");
+  renderMaximusDecisions(data);
+ }catch(error){target.textContent="Could not build the decision brief. Check MAXIMUS setup and local backend."}
+ finally{if(button)button.disabled=false}
+}
+$("#refreshMaximusDecisions")?.addEventListener("click",loadMaximusDecisions);
+$("#maximusDecisionList")?.addEventListener("click",event=>{
+ const button=event.target.closest("[data-decision-view]");if(!button)return;
+ navigate(button.dataset.decisionView==="security"?"security":"tasks");
+ if(button.dataset.decisionView==="security")loadApprovals();
+ else{loadReminders();loadAgentPlans()}
+});
+
 let commandCenterPoll=null;
 function startCommandCenterPolling(){
  if(commandCenterPoll)clearInterval(commandCenterPoll);
