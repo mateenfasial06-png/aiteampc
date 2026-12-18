@@ -59,7 +59,7 @@ def planning_project_memory_context(project_id: str) -> str:
 
 def specialist_memory_context(agent_id: str, project_id: str = "") -> str:
     """Specialists receive project memory only when explicitly assigned to that project."""
-    allowed = {"team_shared", "knowledge"}
+    allowed = {"agent_private", "team_shared", "knowledge"}
     if project_id:
         try:
             from core.projects.store import ProjectStore
