@@ -278,7 +278,7 @@ function renderAgentRuns(runs){
   if(run.status==='queued')actions='<div class="approval-actions"><button class="primary-btn" data-run-start="'+escapeHtml(run.id)+'">Start AI run</button><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel</button></div>';
   else if(run.status==='running')actions='<div class="approval-actions"><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel running task</button></div>';
   else if(run.can_resume===true)actions='<div class="approval-actions"><button class="primary-btn" data-run-resume="'+escapeHtml(run.id)+'">Resume interrupted run</button></div><p class="security-footnote">Completed specialist work is preserved. Resume requires your explicit approval.</p>';
-  return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">RUN • '+escapeHtml(run.id.slice(0,8))+'</span><span class="approval-status '+escapeHtml(run.status)+'">'+escapeHtml(run.status.toUpperCase())+'</span></div>'+progressLine+'<ol>'+stepRows+'</ol>'+actions+'<p class="security-footnote">Model-only execution. No PC, browser, terminal, email, account or payment actions are available to these workers.</p></article>';
+  return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">RUN • '+escapeHtml(run.id.slice(0,8))+'</span><span class="approval-status '+escapeHtml(run.status)+'">'+escapeHtml(run.status.toUpperCase())+'</span></div>'+progressLine+'<ol>'+stepRows+'</ol>'+actions+'<div class="agent-message-tools"><button class="small-btn" type="button" data-run-messages="'+escapeHtml(run.id)+'">View agent conversation</button><div class="agent-message-history" id="agentMessages-'+escapeHtml(run.id)+'" hidden></div></div><p class="security-footnote">Model-only execution. No PC, browser, terminal, email, account or payment actions are available to these workers.</p></article>';
  }).join('');
 }
 let falconRunsLoading=false;
@@ -303,6 +303,25 @@ async function loadAgentRuns(){
   const root=$("#falconRunList");if(root)root.textContent="Could not load saved runs. Check the local backend.";
  }finally{falconRunsLoading=false}
 }
+$("#falconRunList")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-run-messages]");if(!button)return;
+ const runId=button.dataset.runMessages,root=$("#agentMessages-"+CSS.escape(runId));
+ if(!root)return;
+ if(!root.hidden){root.hidden=true;button.textContent="View agent conversation";return}
+ root.hidden=false;root.textContent="Loading structured handoffs…";button.disabled=true;
+ try{
+  const data=await apiRequest("/runs/"+encodeURIComponent(runId)+"/messages?limit=200");
+  if(!data.messages.length){root.innerHTML='<p class="security-footnote">No specialist handoffs recorded yet.</p>';return}
+  root.innerHTML='<ol class="agent-message-list">'+data.messages.map(message=>{
+   const payload=message.payload||{},evidence=payload.evidence||payload;
+   const findings=Array.isArray(evidence.findings)?evidence.findings:[];
+   const note=typeof evidence.completion_note==="string"?evidence.completion_note:"";
+   const summary=note||findings.join(" • ")||"Structured handoff recorded.";
+   return '<li><div class="notification-item-heading"><strong>'+escapeHtml(message.sender_agent_id.toUpperCase())+' → '+escapeHtml(message.recipient_agent_id.toUpperCase())+'</strong><time>'+escapeHtml(localDateLabel(message.created_at))+'</time></div><small>'+escapeHtml(message.message_type.toUpperCase())+'</small><p>'+escapeHtml(summary)+'</p>'+(findings.length?'<ul>'+findings.map(value=>'<li>'+escapeHtml(value)+'</li>').join("")+'</ul>':'')+(Array.isArray(evidence.uncertainties)&&evidence.uncertainties.length?'<p class="security-footnote">Uncertainties: '+escapeHtml(evidence.uncertainties.join(" • "))+'</p>':'')+'</li>';
+  }).join("")+'</ol>';
+ }catch(error){root.textContent="Could not load agent conversation."}
+ finally{button.disabled=false;button.textContent="Hide agent conversation"}
+});
 $("#refreshFalconRuns")?.addEventListener("click",loadAgentRuns);
 document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState==="visible"&&falconRunPollHandle)loadAgentRuns();
