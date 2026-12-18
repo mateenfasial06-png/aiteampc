@@ -249,3 +249,12 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - The dashboard displays the bound folder and exposes Bind selected folder, Open project folder and Unbind folder controls. Existing workspace file allowlists, hidden-folder and secret blocking, symlink checks, approval-gated edits and backups remain in force.
 - The workspace remains a single active local selection at a time; activation switches that selection. Project-specific tool-context isolation is a later step and is not claimed by this binding feature.
 - Added regression coverage for binding persistence and unbinding. Tests have not been run; all verification remains deferred to the final consolidated phase.
+
+
+### Phase 3 — specialist department workflows update
+
+- Added two bounded workflows for each of the nine agents: 18 total playbooks covering personal planning, orchestration/review, safe PC/browser planning, research/data quality, finance analysis, software delivery/debugging, lead research/outreach drafting, creative campaigns/content calendars, and security/recovery.
+- Workflow definitions live in one skills/department_workflows.yaml catalogue. The existing skill loader validates the canonical nine-agent roster, unique workflow IDs, field sizes, step counts and required guardrails.
+- The authenticated skills API exposes department playbooks. FALCON receives workflow names during planning; specialist run prompts receive the relevant agent's workflow steps, deliverable and guardrails.
+- Agents dashboard now renders all nine department playbooks. Workflow guidance does not grant permissions or turn model-only runs into PC/browser/external-action runs; central permissions, Tool Registry and approvals remain authoritative.
+- Regression tests have been added but not run. Final consolidated verification remains deferred.
