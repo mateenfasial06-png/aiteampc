@@ -348,3 +348,12 @@ Remaining Phase 5 limitations:
 - Added a dedicated Notification Center page, topbar count badge, sidebar count, manual refresh and automatic visible-tab refresh every ten seconds. Opening an item navigates to its review section; it never approves or executes anything.
 - Notification counts are live feed item counts, not unread counts; per-user read/acknowledgement persistence is not implemented in this phase.
 - Added regression tests for each feed source, sensitive-field exclusion and invalid result limits. Tests remain deferred until final consolidated verification.
+
+
+### Persistent notification state and priority alerts — 2026-12-18
+
+- Database migration 19 adds local notification_states records keyed by stable source notification ID, with unread, read and dismissed states. No notification message payloads are copied into the state table.
+- GET /api/v1/notifications now returns each visible item's persisted state and priority, plus unread and high-priority unread counts. High priority is used for failed runs and denied/failed safety events; approvals and due reminders are medium; successful completions are low. Items sort by priority, then recency.
+- Added POST /api/v1/notifications/{notification_id}/state for read/unread/dismissed transitions, with source existence and state validation, plus POST /api/v1/notifications/read-all.
+- Dashboard now displays unread counts, a high-priority alert badge, mark-read/mark-unread/dismiss controls, and a mark-all-read action. Read/dismiss choices survive restarts; dismissed items are hidden.
+- State changes are audited without storing notification content. Tests cover persistence, state validation, bulk read, priority counts and sensitive data exclusion. Tests remain deferred until final consolidated verification.
