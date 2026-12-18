@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 
 def _utc_now() -> str:
@@ -261,6 +261,29 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
         if 13 not in applied:
             connection.execute("ALTER TABLE task_runs ADD COLUMN review_attempts INTEGER NOT NULL DEFAULT 0 CHECK(review_attempts BETWEEN 0 AND 1)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (13, _utc_now()))
+        if 14 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS projects (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 120),
+                    description TEXT NOT NULL DEFAULT '' CHECK(length(description) <= 2000),
+                    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived')),
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS project_agent_assignments (
+                    project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                    agent_id TEXT NOT NULL,
+                    assigned_at TEXT NOT NULL,
+                    PRIMARY KEY(project_id, agent_id)
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_project_assignments_agent ON project_agent_assignments(agent_id, project_id)")
+            connection.execute("ALTER TABLE agent_plans ADD COLUMN project_id TEXT NOT NULL DEFAULT ''")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_plans_project ON agent_plans(project_id, created_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (14, _utc_now()))
         connection.commit()
 
 
