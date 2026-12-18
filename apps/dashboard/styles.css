@@ -312,3 +312,24 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .maximus-work-card-foot{margin-top:10px;padding-top:8px;border-top:1px solid #1d2b40}
 .maximus-work-card-foot span{font-size:9px;color:#b8c7d9}
 @media(max-width:760px){.maximus-work-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.maximus-work-list{grid-template-columns:1fr}}
+
+.maximus-blocker-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:12px 0}
+.maximus-blocker-metric{padding:11px;border:1px solid var(--line);border-radius:8px;background:#0c1625}
+.maximus-blocker-metric small,.maximus-blocker-metric strong{display:block}
+.maximus-blocker-metric small{font:8px var(--mono);color:var(--muted);letter-spacing:.5px}
+.maximus-blocker-metric strong{font-size:21px;margin-top:7px}
+.maximus-blocker-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.maximus-blocker-run{border:1px solid var(--line);border-radius:9px;padding:12px;background:#0c1625;min-width:0}
+.maximus-blocker-run-head,.maximus-blocker-item>div{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.maximus-blocker-run-head{padding-bottom:9px;border-bottom:1px solid var(--line);font:9px var(--mono)}
+.maximus-blocker-item{padding:10px 0;border-bottom:1px solid #1d2b40}
+.maximus-blocker-item:last-child{border-bottom:0}
+.maximus-blocker-item>div strong{font:9px var(--mono)}
+.maximus-blocker-item>div span{font:8px var(--mono);color:var(--amber)}
+.maximus-blocker-item.severity-high{border-left:2px solid var(--red);padding-left:9px}
+.maximus-blocker-item.severity-medium{border-left:2px solid var(--amber);padding-left:9px}
+.maximus-blocker-item.severity-low{border-left:2px solid #60748d;padding-left:9px}
+.maximus-blocker-item>small{font-size:9px;color:var(--muted)}
+.maximus-blocker-item p{font-size:10px;line-height:1.6;color:#aab8ca;overflow-wrap:anywhere}
+.maximus-blocker-item .blocker-next{color:#d6e2f1}
+@media(max-width:760px){.maximus-blocker-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.maximus-blocker-list{grid-template-columns:1fr}}
