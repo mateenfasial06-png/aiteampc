@@ -579,7 +579,7 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             raise RuntimeError("FALCON run budget was exhausted before completion review.")
         with get_connection() as connection:
             completed_steps = connection.execute(
-                """SELECT step_index, title, agent_id, result, attempts
+                """SELECT id, step_index, title, agent_id, result, attempts
                    FROM run_steps WHERE run_id=? ORDER BY step_index""",
                 (run_id,),
             ).fetchall()
@@ -640,6 +640,21 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
             )
             if cursor.rowcount != 1:
                 return
+            final_step = completed_steps[-1]
+            final_payload = {
+                "verdict": review["verdict"],
+                "summary": review["summary"],
+                "gaps": review["gaps"],
+                "run_id": run_id,
+                "instruction": "Deliver this reviewed result to the owner in the user's saved language and response style. Clearly disclose gaps and uncertainty; do not claim external actions.",
+            }
+            connection.execute(
+                """INSERT INTO agent_messages
+                   (id,run_id,step_id,sender_agent_id,recipient_agent_id,message_type,payload_json,created_at)
+                   VALUES(?,?,?,'falcon','maximus','delegation',?,?)""",
+                (str(uuid4()), run_id, final_step["id"],
+                 json.dumps(final_payload, ensure_ascii=False), now),
+            )
         record_audit_event("task_run_completed", actor="falcon", target=run_id, outcome="success",
                            metadata={"step_count": len(steps), "review_verdict": review["verdict"]})
     except Exception as exc:
