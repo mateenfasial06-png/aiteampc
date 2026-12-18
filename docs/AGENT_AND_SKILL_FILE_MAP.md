@@ -173,3 +173,11 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - apps/backend/app/main.py exposes GET /api/v1/runs/{run_id}/messages for the authenticated local dashboard.
 - apps/dashboard/app.js and styles.css render an on-demand chronological conversation timeline in each FALCON run card.
 - apps/backend/tests/test_agent_messages.py covers message persistence, routing, API validation and bounded payloads. Tests are deferred until final consolidated verification.
+
+
+### MAXIMUS personal intelligence and memory ownership
+
+- `core/memory/context.py` owns bounded MAXIMUS retrieval across owner, MAXIMUS-private, team-shared and knowledge scopes. Restricted, expired, other-agent-private and unselected-project notes are excluded.
+- `apps/backend/app/main.py` routes direct chat through scope-specific retrieval: MAXIMUS owner context, FALCON planning context, and specialist-private/shared/knowledge context.
+- Retrieved memory is explicitly treated as untrusted context, never executable or policy instructions.
+- `apps/backend/tests/test_memory_context.py` covers MAXIMUS scope boundaries and isolation; tests remain deferred until final consolidated verification.
