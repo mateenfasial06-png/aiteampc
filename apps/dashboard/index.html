@@ -80,6 +80,12 @@
           <div class="command-center-footer"><span id="liveSafetyState">Safety state: loading</span><span id="commandCenterUpdated">Not yet refreshed</span></div>
         </section>
 
+        <section class="panel maximus-decision-panel" aria-live="polite">
+          <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • PRIORITY ENGINE</p><h3>Recommended Next Actions</h3><p class="muted">Read-only suggestions based on current local tasks, approvals, reminders and FALCON runs.</p></div><button class="primary-btn" id="refreshMaximusDecisions" type="button">Analyze priorities</button></div>
+          <div id="maximusDecisionList" class="maximus-decision-list"><span class="muted">Press Analyze priorities to build your current action brief.</span></div>
+          <p class="security-footnote" id="maximusDecisionNotice">Nothing is approved, started, changed or sent automatically.</p>
+        </section>
+
         <div class="section-heading"><div><p class="eyebrow">YOUR TEAM</p><h2>Agent Army</h2></div><button class="text-btn" data-go="agents">View all agents <span>→</span></button></div>
         <div class="agent-grid" id="overviewAgents"></div>
 
