@@ -398,3 +398,13 @@ Remaining Phase 5 limitations:
 - The endpoint refuses use when MAXIMUS is disabled and follows the saved owner language/response-style metadata.
 - Added a dashboard panel with an explicit Analyze priorities action and review links. It does not automatically start, approve, delete, send or change anything.
 - This first decision engine is intentionally rules-based and read-only; it is not yet an LLM-powered autonomous planner. Tests are added but not run before the final consolidated verification phase.
+
+
+### MAXIMUS Goal-to-Plan Engine — 2026-12-18
+
+- Added authenticated local POST /api/v1/maximus/plan. MAXIMUS accepts a bounded owner goal, uses the saved primary provider and first configured key slot, then delegates structured step drafting to the existing FALCON planner.
+- Model defaults are Groq llama-3.3-70b-versatile and Gemini gemini-2.5-flash. API keys remain in the OS credential store and are never returned to the dashboard.
+- The endpoint rejects credential-like prompts, disabled MAXIMUS, missing provider keys and plans containing disabled agents. Existing FALCON validation still enforces registered agent IDs, project assignments, step limits and valid skill packs.
+- New plans remain pending for explicit human review. Approval, enqueue and start are separate existing user actions; this endpoint never executes a run.
+- Added a dashboard goal form, saved-provider wiring and regression tests for pending-only creation, disabled/MAXIMUS/provider-key gates and credential rejection.
+- This is bounded goal decomposition, not autonomous unattended operation. Tests/build/runtime remain deferred to the final consolidated verification phase.
