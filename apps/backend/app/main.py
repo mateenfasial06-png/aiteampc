@@ -1684,15 +1684,22 @@ def update_setup_profile(payload: SetupProfilePayload) -> dict:
 @app.get("/api/v1/setup/status", tags=["setup"])
 def read_setup_status() -> dict:
     profile = get_profile()
-    groq = provider_status("groq")
-    gemini = provider_status("gemini")
+    credential_store_available = True
+    try:
+        groq_count = provider_status("groq")["configured"]
+        gemini_count = provider_status("gemini")["configured"]
+    except Exception:
+        credential_store_available = False
+        groq_count = 0
+        gemini_count = 0
     return {
         "setup_completed": profile["setup_completed"],
         "profile_configured": bool(profile["language"] and profile["response_style"]),
         "provider_keys": {
-            "groq_configured_slots": groq["configured"],
-            "gemini_configured_slots": gemini["configured"],
+            "groq_configured_slots": groq_count,
+            "gemini_configured_slots": gemini_count,
         },
+        "credential_store_available": credential_store_available,
         "hardware_scan_available": True,
         "hardware_scan_local_only": True,
         "api_keys_stored_in_os_credential_store": True,
