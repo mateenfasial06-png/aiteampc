@@ -136,3 +136,49 @@ def test_mark_all_notifications_read_and_reject_invalid_state(tmp_path, monkeypa
 
     with pytest.raises(HTTPException):
         main.update_notification_state("task:task-read-all-1", {"state": "delete"})
+
+
+def test_recurring_reminder_occurrences_receive_fresh_notification_identity(tmp_path, monkeypatch):
+    database = tmp_path / "notification-reminder-occurrences.sqlite3"
+    initialize_database(database)
+    monkeypatch.setattr(main, "get_connection", lambda: get_connection(database))
+    monkeypatch.setattr(main, "record_audit_event", lambda *args, **kwargs: None)
+    first_due = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    second_due = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    with get_connection(database) as connection:
+        connection.execute(
+            """INSERT INTO reminders
+               (id,title,due_at,recurrence,status,last_notified_at,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            ("repeat-1", "Daily check-in", first_due, "daily", "active", "", first_due, first_due),
+        )
+
+    first = next(item for item in main.list_notifications()["items"] if item["kind"] == "reminder_due")
+    assert first["id"] == "reminder:repeat-1@" + first_due
+    main.update_notification_state(first["id"], {"state": "dismissed"})
+
+    with get_connection(database) as connection:
+        connection.execute(
+            "UPDATE reminders SET due_at=?,last_notified_at='',updated_at=? WHERE id=?",
+            (second_due, second_due, "repeat-1"),
+        )
+    second = next(item for item in main.list_notifications()["items"] if item["kind"] == "reminder_due")
+    assert second["id"] != first["id"]
+    assert second["state"] == "unread"
+
+
+def test_notification_state_rejects_stale_source_outside_feed_window(tmp_path, monkeypatch):
+    database = tmp_path / "notification-stale-source.sqlite3"
+    initialize_database(database)
+    monkeypatch.setattr(main, "get_connection", lambda: get_connection(database))
+    monkeypatch.setattr(main, "record_audit_event", lambda *args, **kwargs: None)
+    old = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
+    with get_connection(database) as connection:
+        connection.execute(
+            """INSERT INTO tasks(id,title,agent_id,status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("old-task", "Old task", "maximus", "completed", old, old),
+        )
+    with pytest.raises(HTTPException) as error:
+        main.update_notification_state("task:old-task", {"state": "read"})
+    assert error.value.status_code == 404
