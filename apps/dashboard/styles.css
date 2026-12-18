@@ -275,4 +275,4 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .maximus-briefing-head{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:10px}
 .maximus-briefing-head strong{font:10px var(--mono);letter-spacing:1px;color:var(--cyan)}
 .maximus-briefing-head small{font:9px var(--mono);color:var(--muted)}
-.maximus-briefing-content{font-size:12px;line-height:1.8;white-space:normal;overflow-wrap:anywhere;color:var(--text)}
+.maximus-briefing-content{font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
