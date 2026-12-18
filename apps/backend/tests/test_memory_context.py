@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from core.memory.context import planning_memory_context, specialist_memory_context
+from core.memory.context import maximus_memory_context, planning_memory_context, specialist_memory_context
 from core.memory.store import MemoryStore
 
 
@@ -114,3 +114,27 @@ def test_specialist_context_excludes_restricted_memory(monkeypatch):
     context = specialist_memory_context("axel")
     assert "Visible team rule." in context
     assert "Restricted secret." not in context
+
+
+
+def test_maximus_receives_owner_and_own_private_memory_but_not_other_private_or_restricted(monkeypatch):
+    rows = [
+        {"scope": "user", "category": "preference", "source_type": "user", "content": "Reply in Roman Urdu.", "sensitivity": "normal"},
+        {"scope": "agent_private", "owner_agent_id": "maximus", "category": "fact", "source_type": "agent", "content": "Owner prefers short practical plans.", "sensitivity": "personal"},
+        {"scope": "agent_private", "owner_agent_id": "falcon", "category": "fact", "source_type": "agent", "content": "FALCON private note.", "sensitivity": "normal"},
+        {"scope": "team_shared", "category": "fact", "source_type": "user", "content": "Approved shared decision.", "sensitivity": "normal"},
+        {"scope": "knowledge", "category": "reference", "source_type": "document", "content": "Verified knowledge note.", "sensitivity": "normal"},
+        {"scope": "team_shared", "category": "fact", "source_type": "user", "content": "Restricted content.", "sensitivity": "restricted"},
+        {"scope": "project", "project_id": "project-9", "category": "fact", "source_type": "user", "content": "Unselected project note.", "sensitivity": "normal"},
+    ]
+    monkeypatch.setattr(MemoryStore, "list_for_agent", lambda self, agent_id, **kwargs: rows)
+
+    context = maximus_memory_context()
+
+    assert "Reply in Roman Urdu." in context
+    assert "Owner prefers short practical plans." in context
+    assert "Approved shared decision." in context
+    assert "Verified knowledge note." in context
+    assert "FALCON private note." not in context
+    assert "Restricted content." not in context
+    assert "Unselected project note." not in context
