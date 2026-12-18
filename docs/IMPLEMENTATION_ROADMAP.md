@@ -309,3 +309,14 @@ Remaining Phase 5 limitations:
 - Added a first-run setup panel inside AI Core & Settings with editable owner preferences, agent selection, provider order, setup status and a shortcut to the existing read-only PC scanner. Hardware scanning remains opt-in and local; no scan report is uploaded or silently persisted by the profile.
 - Added validation regression tests for defaults, valid preferences, invalid provider pairs, unknown/duplicate/empty agent selections, overlong names and unsupported fields. Tests remain unexecuted; final consolidated verification is deferred.
 - Existing installations receive safe defaults and are not forced through a blocking wizard. The owner can reopen and update the profile from AI Core & Settings.
+
+
+### Voice assistant, local scheduler and notifications — 2026-12-18
+
+- Added a persistent SQLite reminders table through migration 18, with one-time, daily and weekly schedules, timezone-aware ISO-8601 due times, bounded titles and indexed due-time lookups.
+- Added local authenticated reminder APIs for create/list/due/acknowledge/delete. One-time reminders complete after notification acknowledgement; recurring reminders advance to their next due date. Reminder creation/deletion are audited without storing private reminder details in audit metadata.
+- Added a dashboard scheduler panel in Task Manager with date/time, recurrence, list, delete and refresh controls.
+- Added in-app due alerts and opt-in browser notifications. The dashboard checks due reminders periodically while it is running. Notifications cannot be delivered while the app/backend are fully closed; no background service or cloud push was added.
+- Added browser-native voice dictation to MAXIMUS chat. Microphone capture starts only after the user presses the microphone control; captured text is submitted through the existing local chat API. Added opt-in browser text-to-speech for MAXIMUS replies.
+- Voice uses built-in browser speech recognition and speech synthesis; no third-party audio provider, audio recording upload or always-on microphone was added. Browser support and microphone permission are required.
+- Added regression tests for timezone validation, reminder CRUD behavior, one-time completion, recurring schedule advancement and invalid inputs. Tests remain unexecuted pending final consolidated verification.
