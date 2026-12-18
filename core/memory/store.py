@@ -16,6 +16,10 @@ class MemoryStore:
                source_type: str = "user", source_ref: str = "",
                assigned_project_ids: set[str] | None = None) -> dict:
         selected = MemoryScope(scope)
+        if selected != MemoryScope.AGENT_PRIVATE:
+            owner_agent_id = ""
+        if selected != MemoryScope.PROJECT:
+            project_id = ""
         self._validate_write(selected, actor_agent_id, owner_agent_id, project_id, assigned_project_ids or set())
         value = content.strip()
         self._reject_secrets(value)
