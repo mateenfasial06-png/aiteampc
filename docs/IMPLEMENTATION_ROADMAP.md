@@ -478,3 +478,14 @@ Remaining Phase 5 limitations:
 - Added a dashboard panel with blocker counts and per-run diagnosis cards. It does not unlock dependencies, retry steps, resume/start/cancel runs, approve actions or alter safety settings.
 - Added regression tests for dependency blockers, provider-error sanitization, stale workers, Emergency Stop visibility, no state mutation and disabled-MAXIMUS access.
 - Tests/build/runtime remain deferred to the final consolidated verification phase as requested.
+
+
+### MAXIMUS Recovery Advisor — 2026-12-18
+
+- Added `run_engine.inspect_resume_eligibility` as a read-only shared check for the same core persisted and in-memory gates used by explicit interrupted-run recovery: restart marker, Emergency Stop latch, source-plan approval, completion-review budget, concurrency limit, valid completed-prefix/dependency chain, active project and current agent assignments.
+- The explicit resume path now calls the shared eligibility check before proceeding, then retains its own locked database re-check and explicit user-triggered worker start.
+- Fixed a recovery-path query mismatch: resume validation now selects both the source plan status and project ID before checking project archive/assignment constraints.
+- Added authenticated local GET `/api/v1/maximus/recovery-advisor`. It reports only the latest 20 restart-interrupted runs, safe eligibility reasons and the existing explicit next step. It does not reserve capacity or resume work; the resume endpoint rechecks all gates.
+- Added a dashboard recovery panel with eligible/blocked counts and navigation to the existing Task Manager Resume control. No automatic recovery action was added.
+- Added regression tests for eligible and blocked persisted states, Emergency Stop latch, disabled MAXIMUS and the guarantee that diagnosis leaves interrupted runs unchanged.
+- Tests/build/runtime remain deferred to the final consolidated verification phase as requested.
