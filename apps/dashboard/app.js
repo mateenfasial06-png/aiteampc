@@ -198,7 +198,7 @@ $("#projectForm")?.addEventListener("submit",async event=>{
 });
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
-function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="agents"&&apiAvailable&&typeof loadAgentWorkflows==="function")loadAgentWorkflows();if(view==="tasks"&&apiAvailable&&typeof loadProjects==="function")loadProjects();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="notifications"&&typeof loadNotifications==="function")loadNotifications();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="agents"&&apiAvailable&&typeof loadAgentWorkflows==="function")loadAgentWorkflows();if(view==="tasks"&&apiAvailable&&typeof loadProjects==="function")loadProjects();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="notifications"&&typeof loadNotifications==="function")loadNotifications();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();if(view==="tasks"&&typeof loadMaximusWorkManager==="function")loadMaximusWorkManager();window.scrollTo({top:0,behavior:"smooth"})}
 async function loadAgentWorkflows(){try{AGENT_WORKFLOWS=await apiRequest("/skills");renderAgentWorkflows()}catch{AGENT_WORKFLOWS=[];renderAgentWorkflows()}}
 async function refreshFromApi(){
  try{
@@ -450,7 +450,7 @@ document.querySelector('#newMaximusConversation')?.addEventListener('click',func
 [['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density'],['accentSetting','ai-army-accent']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
 applyAppearanceSettings();
 const refreshOriginal=refreshFromApi;
-refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus();await loadCommandCenter();await loadNotifications()};
+refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus();await loadCommandCenter();await loadNotifications();await loadMaximusWorkManager()};
 refreshFromApi();
 
 
@@ -1228,6 +1228,36 @@ $("#maximusGoalForm")?.addEventListener("submit",async event=>{
   navigate("tasks");
  }catch(error){feedback.textContent="Plan could not be created. Check MAXIMUS is enabled and your saved primary provider has an API key."}
  finally{button.disabled=false}
+});
+
+function renderMaximusWorkManager(data){
+ const counts=data.counts||{},summary=$("#maximusWorkManagerSummary"),target=$("#maximusWorkManagerList");
+ summary.innerHTML=[["NEEDS APPROVAL",counts.needs_approval],["RECOVERY",counts.manual_recovery],["QUEUED",counts.queued],["IN PROGRESS",counts.in_progress],["DUE REMINDERS",counts.due_reminders]].map(([label,value])=>'<div class="maximus-work-metric"><small>'+label+'</small><strong>'+Number(value||0)+'</strong></div>').join("");
+ const items=data.items||[];
+ if(!items.length){target.innerHTML='<div class="empty-state"><strong>All clear</strong><small>No pending reviews, queued runs, recovery items or due reminders.</small></div>'}
+ else target.innerHTML=items.map(item=>{
+  const priority=["critical","high","medium","low"].includes(item.priority)?item.priority:"medium";
+  const state=String(item.state||"pending").replaceAll("_"," ").toUpperCase();
+  return '<article class="maximus-work-card priority-'+priority+'"><div class="maximus-work-card-head"><strong>'+escapeHtml(item.title||"Next action")+'</strong><span>'+escapeHtml(priority.toUpperCase())+'</span></div><p>'+escapeHtml(item.summary||"")+'</p><small>'+escapeHtml(state)+' • '+escapeHtml(localDateLabel(item.created_at))+'</small><div class="maximus-work-card-foot"><span>'+escapeHtml(item.action_label||"Review in Task Manager")+'</span><button class="small-btn" type="button" data-work-manager-open="'+escapeHtml(item.target||"tasks")+'">Open review</button></div></article>';
+ }).join("");
+ const stop=data.emergency_stop===true;
+ $("#maximusWorkManagerNotice").textContent=(stop?"EMERGENCY STOP IS ACTIVE. ":"")+"Read-only queue. Drafts need owner approval; queued runs need an explicit start. No action is taken by this panel.";
+}
+async function loadMaximusWorkManager(){
+ const button=$("#refreshMaximusWorkManager"),summary=$("#maximusWorkManagerSummary"),target=$("#maximusWorkManagerList");
+ if(!apiAvailable){summary.textContent="Local backend offline. Start AI Army on your PC.";return}
+ if(button)button.disabled=true;
+ summary.textContent="Reviewing saved plans, runs and reminders…";
+ try{renderMaximusWorkManager(await apiRequest("/maximus/work-manager"))}
+ catch(error){summary.textContent="Could not build the work queue. Check MAXIMUS setup and local backend.";target.innerHTML=""}
+ finally{if(button)button.disabled=false}
+}
+$("#refreshMaximusWorkManager")?.addEventListener("click",loadMaximusWorkManager);
+$("#maximusWorkManagerList")?.addEventListener("click",event=>{
+ const button=event.target.closest("[data-work-manager-open]");if(!button)return;
+ const target=button.dataset.workManagerOpen;
+ navigate(target==="security"?"security":"tasks");
+ if(target==="security")loadApprovals();else{loadAgentPlans();loadReminders()}
 });
 
 function renderMaximusDecisions(data){
