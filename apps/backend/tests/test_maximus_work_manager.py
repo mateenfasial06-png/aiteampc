@@ -36,7 +36,7 @@ def _insert_plan(database, plan_id, status, request):
     return now
 
 
-def _insert_run(database, run_id, plan_id, status, updated_at, recovery_state="none"):
+def _insert_run(database, run_id, plan_id, status, updated_at, recovery_state=""):
     now = datetime.now(timezone.utc).isoformat()
     with get_connection(database) as connection:
         connection.execute(
