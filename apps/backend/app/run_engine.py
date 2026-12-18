@@ -293,11 +293,62 @@ def start_run(run_id: str) -> dict:
     return _snapshot(run_id)
 
 
+def inspect_resume_eligibility(run_id: str) -> dict:
+    """Read-only mirror of the persisted and in-memory gates used by explicit resume."""
+    with _lock:
+        reasons: list[str] = []
+        with get_connection() as connection:
+            run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
+            if not run:
+                raise ValueError("Task run not found.")
+            if _emergency_stop_latched:
+                reasons.append("Emergency Stop is active; restart AI Army before recovery.")
+            if run["status"] != "failed" or run["recovery_state"] != "interrupted":
+                reasons.append("Only a run interrupted by backend restart can be resumed.")
+            if run["review_attempts"] >= 1:
+                reasons.append("Completion review was already attempted; create a new plan.")
+            active = connection.execute(
+                "SELECT COUNT(*) AS total FROM task_runs WHERE status='running'"
+            ).fetchone()["total"]
+            if active >= MAX_CONCURRENT_RUNS:
+                reasons.append("FALCON concurrency limit is reached; wait for the active run.")
+            plan = connection.execute(
+                "SELECT status, project_id FROM agent_plans WHERE id=?", (run["plan_id"],)
+            ).fetchone()
+            if not plan or plan["status"] != "approved":
+                reasons.append("The source plan is no longer approved.")
+            steps = connection.execute(
+                "SELECT * FROM run_steps WHERE run_id=? ORDER BY step_index", (run_id,)
+            ).fetchall()
+        try:
+            validate_resumable_state([dict(step) for step in steps])
+        except (RuntimeError, ValueError, TypeError) as exc:
+            reasons.append(str(exc))
+        if plan and plan["project_id"]:
+            try:
+                project = ProjectStore().get(plan["project_id"])
+                if project["status"] != "active":
+                    raise ValueError("The source project is archived.")
+                ProjectStore().validate_agents_assigned(
+                    plan["project_id"], {step["agent_id"] for step in steps}
+                )
+            except (KeyError, ValueError):
+                reasons.append("The source project is archived or its agent assignments changed; create a new plan.")
+        return {
+            "run_id": run_id,
+            "eligible": not reasons,
+            "reasons": reasons,
+            "active_runs": int(active),
+            "max_concurrent_runs": MAX_CONCURRENT_RUNS,
+        }
+
+
 def resume_run(run_id: str) -> dict:
     """Resume a restart-interrupted run only after an explicit local-user request."""
     with _lock:
-        if _emergency_stop_latched:
-            raise RuntimeError("Emergency Stop is active. Restart AI Army before resuming a run.")
+        readiness = inspect_resume_eligibility(run_id)
+        if not readiness["eligible"]:
+            raise RuntimeError(readiness["reasons"][0])
         now = _now()
         with get_connection() as connection:
             run = connection.execute("SELECT * FROM task_runs WHERE id=?", (run_id,)).fetchone()
@@ -312,7 +363,7 @@ def resume_run(run_id: str) -> dict:
             ).fetchone()["total"]
             if active >= MAX_CONCURRENT_RUNS:
                 raise RuntimeError("The FALCON concurrency limit is reached. Wait for the active run to finish.")
-            plan = connection.execute("SELECT status FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
+            plan = connection.execute("SELECT status, project_id FROM agent_plans WHERE id=?", (run["plan_id"],)).fetchone()
             if not plan or plan["status"] != "approved":
                 raise RuntimeError("The source plan must remain approved.")
             step_rows = connection.execute(
