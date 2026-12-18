@@ -410,7 +410,7 @@ document.querySelector('#newMaximusConversation')?.addEventListener('click',func
 [['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density'],['accentSetting','ai-army-accent']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
 applyAppearanceSettings();
 const refreshOriginal=refreshFromApi;
-refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus()};
+refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus();await loadCommandCenter()};
 refreshFromApi();
 
 
@@ -1122,3 +1122,39 @@ $("#reminderList")?.addEventListener("click",async event=>{
 $$('.nav-item[data-view="tasks"]').forEach(button=>button.addEventListener("click",loadReminders));
 $$('[data-go="tasks"]').forEach(button=>button.addEventListener("click",loadReminders));
 setInterval(checkDueReminders,30000);
+
+
+function activityLabel(eventType){
+ return String(eventType||"system event").replaceAll("_"," ").replace(/\\b\\w/g,letter=>letter.toUpperCase());
+}
+function renderCommandCenter(data){
+ const counts=data.tasks||{},runs=data.runs||{},approvals=data.approvals||{},reminders=data.reminders||{};
+ $("#commandCenterConnection").textContent="LIVE • LOCAL";
+ $("#commandCenterConnection").classList.add("connected");
+ $("#liveQueuedTasks").textContent=counts.queued??0;
+ $("#liveActiveRuns").textContent=(runs.queued||0)+(runs.running||0);
+ $("#livePendingApprovals").textContent=approvals.pending??0;
+ $("#liveActiveReminders").textContent=reminders.active??0;
+ const roster=$("#liveAgentRoster");
+ roster.innerHTML=(data.agents||[]).map(agent=>'<span class="live-agent '+(agent.enabled?"enabled":"disabled")+'"><i></i>'+escapeHtml(agent.name)+'</span>').join("");
+ const feed=$("#liveActivityFeed"),activity=data.activity||[];
+ feed.innerHTML=activity.length?activity.map(item=>'<div class="live-activity-item"><span class="activity-dot '+(item.outcome==="success"?"green-dot":item.outcome==="denied"?"amber-dot":"red-dot")+'"></span><div><strong>'+escapeHtml(activityLabel(item.event_type))+'</strong><small>'+escapeHtml(item.actor)+' • '+escapeHtml(item.outcome)+'</small></div><time>'+escapeHtml(localDateLabel(item.created_at))+'</time></div>').join(""):'<span class="muted">No recorded events yet.</span>';
+ const safety=$("#liveSafetyState");
+ safety.textContent=data.safety?.emergency_stop?"EMERGENCY STOP ACTIVE • AUTOMATION OFF":"Safety: guarded • approvals required";
+ safety.classList.toggle("safety-alert",!!data.safety?.emergency_stop);
+ $("#commandCenterUpdated").textContent="Updated "+new Date(data.generated_at).toLocaleTimeString();
+}
+async function loadCommandCenter(){
+ const connection=$("#commandCenterConnection");
+ if(!apiAvailable){connection.textContent="BACKEND OFFLINE";connection.classList.remove("connected");return}
+ try{const snapshot=await apiRequest("/command-center");renderCommandCenter(snapshot)}
+ catch(error){connection.textContent="SYNC ERROR";connection.classList.remove("connected");$("#commandCenterUpdated").textContent="Could not load live status."}
+}
+$("#refreshCommandCenter")?.addEventListener("click",loadCommandCenter);
+let commandCenterPoll=null;
+function startCommandCenterPolling(){
+ if(commandCenterPoll)clearInterval(commandCenterPoll);
+ commandCenterPoll=setInterval(()=>{if(document.visibilityState==="visible")loadCommandCenter()},10000);
+}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadCommandCenter()});
+startCommandCenterPolling();
