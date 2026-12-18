@@ -359,3 +359,13 @@ Remaining Phase 5 limitations:
 - State changes are audited without storing notification content. Tests cover persistence, state validation, bulk read, priority counts and sensitive data exclusion. Tests remain deferred until final consolidated verification.
 - Recurring reminder occurrences use the reminder ID plus due timestamp as their notification identity, so dismissing one occurrence does not hide the next scheduled occurrence. State changes are rejected for source records outside the currently eligible feed window.
 - Emergency-stop audit events are high-priority alerts even when the stop itself was successfully activated.
+
+
+### Agent-to-agent communication engine — 2026-12-18
+
+- Database migration 20 creates a durable agent_messages table linked to FALCON runs and specialist steps, with sender/recipient IDs, handoff/delegation type, bounded JSON payload and timestamp.
+- Each validated specialist evidence envelope is persisted as a handoff to FALCON. When another specialist follows, FALCON persists a delegation relay to that next agent; the next step continues to receive prior specialist output as untrusted reference material.
+- After independent FALCON completion review, a final reviewed summary and any gaps are persisted as a FALCON-to-MAXIMUS delivery message. MAXIMUS is instructed to communicate the result in the owner's saved language/style and disclose uncertainty.
+- Specialist envelopes now have a 7,500-character serialized cap so stored step results and relays remain within bounded storage limits.
+- Added authenticated GET /api/v1/runs/{run_id}/messages with run ownership/existence check and bounded pagination size. Dashboard run cards can load a chronological agent conversation timeline on demand.
+- Added tests for message history, sender/recipient routing, persisted relay, missing run, invalid limits and oversize envelope rejection. Tests remain deferred until final consolidated verification.
