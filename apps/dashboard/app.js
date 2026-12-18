@@ -198,7 +198,7 @@ $("#projectForm")?.addEventListener("submit",async event=>{
 });
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
-function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="agents"&&apiAvailable&&typeof loadAgentWorkflows==="function")loadAgentWorkflows();if(view==="tasks"&&apiAvailable&&typeof loadProjects==="function")loadProjects();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="agents"&&apiAvailable&&typeof loadAgentWorkflows==="function")loadAgentWorkflows();if(view==="tasks"&&apiAvailable&&typeof loadProjects==="function")loadProjects();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="notifications"&&typeof loadNotifications==="function")loadNotifications();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();window.scrollTo({top:0,behavior:"smooth"})}
 async function loadAgentWorkflows(){try{AGENT_WORKFLOWS=await apiRequest("/skills");renderAgentWorkflows()}catch{AGENT_WORKFLOWS=[];renderAgentWorkflows()}}
 async function refreshFromApi(){
  try{
@@ -1162,30 +1162,49 @@ startCommandCenterPolling();
 
 function renderNotifications(data){
  const items=data.items||[];
- const total=Number(data.total||0);
+ const total=Number(data.total||0),unread=Number(data.unread_count||0),high=Number(data.high_priority_unread||0);
  const badge=$("#notificationBadge"),side=$("#sidebarNotificationCount");
- badge.textContent=total>99?"99+":String(total);badge.hidden=total===0;
- side.textContent=total>99?"99+":String(total);
+ badge.textContent=unread>99?"99+":String(unread);badge.hidden=unread===0;
+ badge.classList.toggle("priority-alert",high>0);
+ side.textContent=unread>99?"99+":String(unread);
  $("#notificationTotal").textContent=String(total);
+ $("#notificationSummary").textContent="Unread: "+unread+" • High priority: "+high;
  const target=$("#notificationList");
- if(!items.length){target.innerHTML='<div class="empty-state"><span class="empty-icon">✓</span><strong>All clear</strong><small>No pending approvals, due reminders or recent completion events.</small></div>';return}
+ if(!items.length){target.innerHTML='<div class="empty-state"><span class="empty-icon">✓</span><strong>All clear</strong><small>No active notifications. Dismissed items are hidden.</small></div>';return}
  target.innerHTML=items.map(item=>{
   const severity=["danger","warning","success"].includes(item.severity)?item.severity:"warning";
+  const priority=["high","medium","low"].includes(item.priority)?item.priority:"medium";
+  const state=item.state==="read"?"read":"unread";
   const icon=severity==="danger"?"!":severity==="success"?"✓":"•";
-  return '<article class="notification-item severity-'+severity+'"><span class="notification-icon">'+icon+'</span><div class="notification-copy"><div class="notification-item-heading"><strong>'+escapeHtml(item.title)+'</strong><time>'+escapeHtml(localDateLabel(item.created_at))+'</time></div><p>'+escapeHtml(item.description||"")+'</p><small>'+escapeHtml(String(item.kind||"event").replaceAll("_"," ").toUpperCase())+'</small></div><button class="small-btn" type="button" data-notification-view="'+escapeHtml(item.action_view||"overview")+'">Open</button></article>'
+  const stateAction=state==="unread"?"read":"unread";
+  const stateLabel=state==="unread"?"Mark read":"Mark unread";
+  return '<article class="notification-item severity-'+severity+' priority-'+priority+' state-'+state+'"><span class="notification-icon">'+icon+'</span><div class="notification-copy"><div class="notification-item-heading"><strong>'+escapeHtml(item.title)+'</strong><time>'+escapeHtml(localDateLabel(item.created_at))+'</time></div><p>'+escapeHtml(item.description||"")+'</p><small>'+escapeHtml(String(item.kind||"event").replaceAll("_"," ").toUpperCase())+' • '+escapeHtml(priority.toUpperCase())+' PRIORITY • '+state.toUpperCase()+'</small></div><div class="notification-item-actions"><button class="small-btn" type="button" data-notification-view="'+escapeHtml(item.action_view||"overview")+'">Open</button><button class="small-btn" type="button" data-notification-state="'+stateAction+'" data-notification-id="'+escapeHtml(item.id)+'">'+stateLabel+'</button><button class="small-btn dismiss-notification" type="button" data-notification-state="dismissed" data-notification-id="'+escapeHtml(item.id)+'">Dismiss</button></div></article>'
  }).join("");
 }
 async function loadNotifications(){
  const feedback=$("#notificationFeedback");
  if(!apiAvailable){if(feedback)feedback.textContent="Local backend offline. Start AI Army on your PC.";return}
  try{
-  const data=await apiRequest("/notifications?limit=40");
+  const data=await apiRequest("/notifications?limit=100");
   renderNotifications(data);
   if(feedback)feedback.textContent="Synced from local database • "+new Date(data.generated_at).toLocaleTimeString();
  }catch(error){if(feedback)feedback.textContent="Could not load notifications. Check the local backend."}
 }
 $("#refreshNotifications")?.addEventListener("click",loadNotifications);
-$("#notificationList")?.addEventListener("click",event=>{
+$("#markAllNotificationsRead")?.addEventListener("click",async()=>{
+ const button=$("#markAllNotificationsRead");button.disabled=true;
+ try{await apiRequest("/notifications/read-all",{method:"POST"});await loadNotifications()}
+ catch(error){showToast("Could not update notifications. Check the local backend.")}
+ finally{button.disabled=false}
+});
+$("#notificationList")?.addEventListener("click",async event=>{
+ const stateButton=event.target.closest("[data-notification-state]");
+ if(stateButton){
+  stateButton.disabled=true;
+  try{await apiRequest("/notifications/"+encodeURIComponent(stateButton.dataset.notificationId)+"/state",{method:"POST",body:JSON.stringify({state:stateButton.dataset.notificationState})});await loadNotifications()}
+  catch(error){showToast("Could not update this notification.")}
+  return;
+ }
  const button=event.target.closest("[data-notification-view]");if(!button)return;
  const view=button.dataset.notificationView;
  navigate(["security","tasks","overview"].includes(view)?view:"overview");
