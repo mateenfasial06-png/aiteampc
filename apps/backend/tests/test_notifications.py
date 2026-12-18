@@ -72,3 +72,64 @@ def test_notifications_validate_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "get_connection", lambda: get_connection(database))
     with pytest.raises(HTTPException):
         main.list_notifications(limit=101)
+
+
+def test_notification_read_unread_and_dismiss_are_persistent(tmp_path, monkeypatch):
+    database = tmp_path / "notification-states.sqlite3"
+    initialize_database(database)
+    monkeypatch.setattr(main, "get_connection", lambda: get_connection(database))
+    monkeypatch.setattr(main, "record_audit_event", lambda *args, **kwargs: None)
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection(database) as connection:
+        connection.execute(
+            """INSERT INTO tasks(id,title,agent_id,status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("task-state-1", "Finish roadmap", "maximus", "completed", now, now),
+        )
+
+    initial = main.list_notifications()
+    assert initial["unread_count"] == 1
+    assert initial["items"][0]["state"] == "unread"
+    assert initial["items"][0]["priority"] == "low"
+
+    marked = main.update_notification_state("task:task-state-1", {"state": "read"})
+    assert marked["state"] == "read"
+    after_read = main.list_notifications()
+    assert after_read["unread_count"] == 0
+    assert after_read["items"][0]["state"] == "read"
+
+    main.update_notification_state("task:task-state-1", {"state": "unread"})
+    assert main.list_notifications()["unread_count"] == 1
+
+    dismissed = main.update_notification_state("task:task-state-1", {"state": "dismissed"})
+    assert dismissed["state"] == "dismissed"
+    assert main.list_notifications()["total"] == 0
+
+
+def test_mark_all_notifications_read_and_reject_invalid_state(tmp_path, monkeypatch):
+    database = tmp_path / "notification-read-all.sqlite3"
+    initialize_database(database)
+    monkeypatch.setattr(main, "get_connection", lambda: get_connection(database))
+    monkeypatch.setattr(main, "record_audit_event", lambda *args, **kwargs: None)
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection(database) as connection:
+        connection.execute(
+            """INSERT INTO tasks(id,title,agent_id,status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?)""",
+            ("task-read-all-1", "Prepare invoice", "maximus", "completed", now, now),
+        )
+        connection.execute(
+            """INSERT INTO audit_events
+               (id,event_type,actor,target,outcome,metadata_json,created_at)
+               VALUES(?,?,?,?,?,?,?)""",
+            ("audit-read-all-1", "emergency_stop_activated", "local_user", "system", "success", "{}", now),
+        )
+
+    result = main.mark_all_notifications_read()
+    assert result["updated"] == 2
+    snapshot = main.list_notifications()
+    assert snapshot["unread_count"] == 0
+    assert all(item["state"] == "read" for item in snapshot["items"])
+
+    with pytest.raises(HTTPException):
+        main.update_notification_state("task:task-read-all-1", {"state": "delete"})
