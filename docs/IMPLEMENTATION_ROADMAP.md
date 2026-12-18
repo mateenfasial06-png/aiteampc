@@ -229,3 +229,4 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 
 
 - Follow-up compatibility migration 15 preserves pre-existing rows from the legacy `memories` table in `memory_entries`. Old MAXIMUS/FALCON notes map to user scope, all-agent notes to team-shared scope, and agent-targeted notes to that agent's private scope; original timestamps and source IDs are retained. This prevents the dashboard's move to scoped memory from hiding or discarding existing notes. A regression test covers the mapping; it remains unexecuted pending final verification.
+- Specialist prompt retrieval also includes the specialist's own `agent_private` notes; MemoryStore filters those by owner agent. Other agents' private notes remain excluded, and FALCON does not receive specialist-private notes by default.
