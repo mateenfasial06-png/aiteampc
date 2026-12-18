@@ -24,6 +24,8 @@ def _format_context(agent_id: str, allowed_scopes: set[str], project_id: str = "
     for record in records:
         if record.get("scope") not in allowed_scopes:
             continue
+        if record.get("scope") == "project" and record.get("project_id") != project_id:
+            continue
         content = str(record.get("content") or "").strip()
         if not content:
             continue
