@@ -102,3 +102,15 @@ def test_project_context_excludes_records_from_other_projects(monkeypatch):
 
     assert "Current project decision." in context
     assert "Other project secret." not in context
+
+
+
+def test_specialist_context_excludes_restricted_memory(monkeypatch):
+    rows = [
+        {"scope": "team_shared", "category": "fact", "source_type": "user", "content": "Visible team rule.", "sensitivity": "normal"},
+        {"scope": "team_shared", "category": "fact", "source_type": "user", "content": "Restricted secret.", "sensitivity": "restricted"},
+    ]
+    monkeypatch.setattr(MemoryStore, "list_for_agent", lambda self, agent_id, **kwargs: rows)
+    context = specialist_memory_context("axel")
+    assert "Visible team rule." in context
+    assert "Restricted secret." not in context
