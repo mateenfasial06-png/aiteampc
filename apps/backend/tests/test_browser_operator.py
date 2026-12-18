@@ -32,6 +32,7 @@ def test_focus_rejects_non_browser_window(monkeypatch):
 @pytest.mark.parametrize("url", [
     "http://example.com", "https://localhost", "https://127.0.0.1",
     "https://192.168.1.10", "https://user:pass@example.com",
+    "https://example.com:444", "https://example.com:abc",
 ])
 def test_navigation_blocks_non_public_or_non_https_urls(monkeypatch, url):
     monkeypatch.setattr(browser_operator, "_require_browser_foreground", lambda: {"title": "Chrome"})
