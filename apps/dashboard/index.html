@@ -89,6 +89,13 @@
           </form>
         </section>
 
+        <section class="panel maximus-progress-panel" aria-live="polite">
+          <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • PROGRESS INTELLIGENCE</p><h3>FALCON Run Health</h3><p class="muted">Track step completion, current specialist, next step and runs that may need attention.</p></div><button class="primary-btn" id="refreshMaximusProgress" type="button">Analyze progress</button></div>
+          <div id="maximusProgressSummary" class="maximus-progress-summary"><span class="muted">Press Analyze progress to inspect saved run state.</span></div>
+          <div id="maximusProgressList" class="maximus-progress-list"></div>
+          <p class="security-footnote" id="maximusProgressNotice">Read-only analysis. No run will be resumed, cancelled, approved or started automatically.</p>
+        </section>
+
         <section class="panel maximus-decision-panel" aria-live="polite">
           <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • PRIORITY ENGINE</p><h3>Recommended Next Actions</h3><p class="muted">Read-only suggestions based on current local tasks, approvals, reminders and FALCON runs.</p></div><button class="primary-btn" id="refreshMaximusDecisions" type="button">Analyze priorities</button></div>
           <div id="maximusDecisionList" class="maximus-decision-list"><span class="muted">Press Analyze priorities to build your current action brief.</span></div>
