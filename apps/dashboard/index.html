@@ -293,6 +293,7 @@
               <label>PRIMARY AI PROVIDER<select id="setupPrimaryProvider"><option value="groq">Groq</option><option value="gemini">Gemini</option></select></label>
               <label>BACKUP AI PROVIDER<select id="setupSecondaryProvider"><option value="gemini">Gemini</option><option value="groq">Groq</option></select></label>
             </div>
+            <label class="feedback-personalization-toggle"><input id="setupFeedbackPersonalization" type="checkbox" checked><span><strong>Use my approved plan feedback</strong><small>MAXIMUS can use feedback you explicitly wrote when approving or rejecting earlier plans. Bare approve/reject actions are never treated as preferences.</small></span></label>
             <div class="setup-agent-grid" id="setupAgentChoices"></div>
             <div class="pc-actions"><button class="primary-btn" id="saveSetupProfile" type="submit">Save setup profile</button><button class="small-btn" id="refreshSetupStatus" type="button">Refresh setup status</button><button class="small-btn" id="setupPcScan" type="button">Run local PC scan</button></div>
           </form>
