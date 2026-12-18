@@ -988,3 +988,51 @@ $("#workspaceFileList")?.addEventListener("click",async event=>{
   preview.innerHTML='<div class="panel-heading"><strong>'+escapeHtml(path)+'</strong><span class="live-tag">LOCAL FILE</span></div><pre>'+escapeHtml(result.content)+'</pre><label for="workspaceEditor">PROPOSED FILE CONTENT</label><textarea id="workspaceEditor" rows="14" maxlength="200000" style="width:100%;font-family:monospace">'+escapeHtml(result.content)+'</textarea><button class="primary-btn" type="button" data-propose-edit="'+escapeHtml(path)+'">Preview proposed change</button><p class="security-footnote">The file remains unchanged until you approve and apply the exact diff.</p>';
  }catch(error){preview.textContent="This file is blocked or could not be read. Secret files and unsupported types are intentionally excluded."}
 });
+
+
+const SETUP_AGENT_IDS=["maximus","falcon","blaze","ares","titan","axel","hunter","nolan","orion"];
+function renderSetupAgentChoices(enabled){
+ const host=$("#setupAgentChoices");if(!host)return;
+ host.innerHTML=SETUP_AGENT_IDS.map(id=>'<label class="setup-agent-choice"><input type="checkbox" name="setupAgent" value="'+id+'" '+(enabled.includes(id)?"checked":"")+'><span>'+id.toUpperCase()+'</span></label>').join("");
+}
+async function loadSetupProfile(){
+ const feedback=$("#setupFeedback");if(!feedback||!apiAvailable){if(feedback)feedback.textContent="Start the local PC backend to load and save setup.";return}
+ try{
+  const [profile,status]=await Promise.all([apiRequest("/setup/profile"),apiRequest("/setup/status")]);
+  $("#setupDisplayName").value=profile.display_name||"";
+  $("#setupLanguage").value=profile.language||"roman_urdu";
+  $("#setupResponseStyle").value=profile.response_style||"concise_stepwise";
+  $("#setupPrimaryProvider").value=profile.primary_provider||"groq";
+  $("#setupSecondaryProvider").value=profile.secondary_provider||"gemini";
+  renderSetupAgentChoices(profile.enabled_agents||SETUP_AGENT_IDS);
+  $("#setupCompletionState").textContent=status.setup_completed?"SETUP SAVED":"NOT CONFIGURED";
+  feedback.textContent="Profile loaded locally. Provider keys configured — Groq: "+status.provider_keys.groq_configured_slots+"/4, Gemini: "+status.provider_keys.gemini_configured_slots+"/4. Keys are stored in the OS credential store.";
+ }catch(error){feedback.textContent="Setup profile could not be loaded. Check the local backend."}
+}
+$("#setupProfileForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const feedback=$("#setupFeedback"),button=$("#saveSetupProfile");
+ if(!apiAvailable){feedback.textContent="Start the local PC backend first.";return}
+ const enabled_agents=$$('input[name="setupAgent"]:checked').map(input=>input.value);
+ if(!enabled_agents.length){feedback.textContent="At least one agent must remain enabled.";return}
+ if($("#setupPrimaryProvider").value===$("#setupSecondaryProvider").value){feedback.textContent="Primary and backup providers must be different.";return}
+ button.disabled=true;
+ try{
+  const profile=await apiRequest("/setup/profile",{method:"PUT",body:JSON.stringify({
+   display_name:$("#setupDisplayName").value.trim(),
+   language:$("#setupLanguage").value,
+   response_style:$("#setupResponseStyle").value,
+   primary_provider:$("#setupPrimaryProvider").value,
+   secondary_provider:$("#setupSecondaryProvider").value,
+   enabled_agents,
+   setup_completed:true
+  })});
+  $("#setupCompletionState").textContent="SETUP SAVED";
+  feedback.textContent="Setup saved on this PC. "+profile.enabled_agents.length+" agents enabled. API keys were not changed.";
+  showToast("AI Army setup saved.");
+ }catch(error){feedback.textContent="Setup was not saved. Check your selections and local backend."}
+ finally{button.disabled=false}
+});
+$("#refreshSetupStatus")?.addEventListener("click",loadSetupProfile);
+$("#setupPcScan")?.addEventListener("click",runPcScan);
+$$('.nav-item[data-view="settings"]').forEach(button=>button.addEventListener("click",()=>loadSetupProfile()));
