@@ -1809,7 +1809,7 @@ def list_notifications(limit: int = 40) -> dict:
         })
     for row in due:
         items.append({
-            "id": "reminder:" + row["id"], "kind": "reminder_due", "severity": "warning",
+            "id": "reminder:" + row["id"] + "@" + row["due_at"], "kind": "reminder_due", "severity": "warning",
             "title": "Reminder due", "description": row["title"],
             "created_at": row["due_at"], "action_view": "tasks",
         })
@@ -1856,15 +1856,19 @@ def update_notification_state(notification_id: str, payload: dict) -> dict:
     if state not in {"unread", "read", "dismissed"} or set(payload) != {"state"}:
         raise HTTPException(status_code=422, detail="State must be unread, read or dismissed.")
     kind, source_id = notification_id.split(":", 1)
+    reminder_due_at = ""
+    if kind == "reminder" and "@" in source_id:
+        source_id, reminder_due_at = source_id.rsplit("@", 1)
     if not source_id or kind not in {"approval", "run", "task", "reminder", "audit"}:
         raise HTTPException(status_code=422, detail="Unsupported notification source.")
     now = now_iso()
+    recent_cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     source_queries = {
         "approval": ("SELECT 1 FROM tool_approvals WHERE id=? AND status='pending'", (source_id,)),
-        "run": ("SELECT 1 FROM task_runs WHERE id=? AND status IN ('failed','completed')", (source_id,)),
-        "task": ("SELECT 1 FROM tasks WHERE id=? AND status='completed'", (source_id,)),
-        "reminder": ("SELECT 1 FROM reminders WHERE id=? AND status='active'", (source_id,)),
-        "audit": ("SELECT 1 FROM audit_events WHERE id=? AND (outcome IN ('denied','failure') OR event_type LIKE '%emergency%')", (source_id,)),
+        "run": ("SELECT 1 FROM task_runs WHERE id=? AND status IN ('failed','completed') AND updated_at>=?", (source_id, recent_cutoff)),
+        "task": ("SELECT 1 FROM tasks WHERE id=? AND status='completed' AND updated_at>=?", (source_id, recent_cutoff)),
+        "reminder": ("SELECT 1 FROM reminders WHERE id=? AND due_at=? AND status='active' AND due_at<=? AND (last_notified_at='' OR last_notified_at<due_at)", (source_id, reminder_due_at, now)),
+        "audit": ("SELECT 1 FROM audit_events WHERE id=? AND created_at>=? AND (outcome IN ('denied','failure') OR event_type LIKE '%emergency%')", (source_id, recent_cutoff)),
     }
     query, parameters = source_queries[kind]
     with get_connection() as connection:
