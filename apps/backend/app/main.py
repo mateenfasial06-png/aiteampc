@@ -46,8 +46,8 @@ app = FastAPI(
     title="AI Army API",
     version="0.1.0",
     description=(
-        "Local-only API for agent profiles, workspace inspection and opt-in Windows desktop actions. "
-        "Autonomous planning and general-purpose task execution are still under development."
+        "Local-only API for bounded agent orchestration, scoped memory, selected workspaces, "
+        "and opt-in visible Windows desktop/browser workflows. External app APIs are not connected."
     ),
 )
 
@@ -1111,7 +1111,7 @@ TOOL_CATALOGUE = [
     {"id": "axel_editor_discovery", "name": "Universal coding editor discovery", "agent_id": "axel", "description": "Find supported coding editors installed on this PC.", "status": "available_read_only"},
     {"id": "axel_editor_launcher", "name": "Launch discovered coding editor", "agent_id": "axel", "description": "Launch only a coding editor found by the local read-only scanner.", "status": "available_opt_in"},
     {"id": "blaze_workspace_files", "name": "Approved workspace files", "agent_id": "blaze", "description": "Read-only inspection of the folder explicitly selected by the user.", "status": "available_opt_in"},
-    {"id": "blaze_browser", "name": "Browser navigation", "agent_id": "blaze", "description": "Navigate websites with explicit permission and action logging.", "status": "not_connected"},
+    {"id": "blaze_browser", "name": "Visible browser operator", "agent_id": "blaze", "description": "Use a recognized foreground browser with explicit approvals, fresh-screen target verification and privacy-safe action audit.", "status": "available_opt_in"},
 ]
 ALLOWED_TOOL_IDS = {item["id"] for item in TOOL_CATALOGUE}
 
@@ -1124,6 +1124,8 @@ def tool_catalogue() -> list[dict]:
     for item in items:
         if item["id"] == "blaze_desktop_control":
             item["status"] = "enabled" if desktop_state["enabled"] else "available_opt_in"
+        if item["id"] == "blaze_browser":
+            item["status"] = "enabled" if browser_operator.status()["enabled"] else "available_opt_in"
         if item["id"] == "blaze_workspace_files":
             item["status"] = "enabled" if workspace_state["selected"] else "available_opt_in"
     return items
@@ -1440,7 +1442,10 @@ def browser_windows() -> dict:
 @app.post("/api/v1/browser/focus", tags=["browser"])
 def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
     try:
-        return execute_registered_tool("browser", "focus_browser", {"window_id": payload.window_id})
+        result = execute_registered_tool("browser", "focus_browser", {"window_id": payload.window_id})
+        record_audit_event("browser_window_focused", actor="local_user", target=payload.window_id,
+                           outcome="success")
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1450,7 +1455,10 @@ def browser_focus(payload: DesktopWindowFocusPayload) -> dict:
 @app.post("/api/v1/browser/screenshot", tags=["browser"])
 def browser_screenshot() -> dict:
     try:
-        return execute_registered_tool("browser", "capture_browser")
+        result = execute_registered_tool("browser", "capture_browser")
+        record_audit_event("browser_screenshot_captured", actor="local_user", target="visible_browser",
+                           outcome="success", metadata={"width": result.get("width"), "height": result.get("height")})
+        return result
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -1458,10 +1466,13 @@ def browser_screenshot() -> dict:
 @app.post("/api/v1/browser/navigate", tags=["browser"])
 def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
     try:
-        return execute_registered_tool(
+        result = execute_registered_tool(
             "browser", "navigate_public_https", {"url": payload.url},
             approval_id=payload.approval_id,
         )
+        record_audit_event("browser_navigated", actor="local_user", target=result.get("host", "public_https"),
+                           outcome="success", metadata={"scheme": "https"})
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1471,7 +1482,10 @@ def browser_navigate(payload: DesktopOpenWebsitePayload) -> dict:
 @app.post("/api/v1/browser/click", tags=["browser"])
 def browser_click(payload: DesktopClickPayload) -> dict:
     try:
-        return execute_registered_tool("browser", "click", {"x": payload.x, "y": payload.y, "button": payload.button, "clicks": payload.clicks}, approval_id=payload.approval_id)
+        result = execute_registered_tool("browser", "click", {"x": payload.x, "y": payload.y, "button": payload.button, "clicks": payload.clicks}, approval_id=payload.approval_id)
+        record_audit_event("browser_manual_click", actor="local_user", target="visible_browser",
+                           outcome="success", metadata={"x": payload.x, "y": payload.y, "button": payload.button, "clicks": payload.clicks})
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1481,7 +1495,10 @@ def browser_click(payload: DesktopClickPayload) -> dict:
 @app.post("/api/v1/browser/type", tags=["browser"])
 def browser_type(payload: DesktopTypePayload) -> dict:
     try:
-        return execute_registered_tool("browser", "type_text", {"text": payload.text}, approval_id=payload.approval_id)
+        result = execute_registered_tool("browser", "type_text", {"text": payload.text}, approval_id=payload.approval_id)
+        record_audit_event("browser_text_entered", actor="local_user", target="focused_browser_field",
+                           outcome="success", metadata={"character_count": len(payload.text)})
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1491,7 +1508,10 @@ def browser_type(payload: DesktopTypePayload) -> dict:
 @app.post("/api/v1/browser/press", tags=["browser"])
 def browser_press(payload: DesktopPressPayload) -> dict:
     try:
-        return execute_registered_tool("browser", "press_key", {"key": payload.key}, approval_id=payload.approval_id)
+        result = execute_registered_tool("browser", "press_key", {"key": payload.key}, approval_id=payload.approval_id)
+        record_audit_event("browser_key_pressed", actor="local_user", target="visible_browser",
+                           outcome="success", metadata={"key": payload.key.casefold()})
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1501,7 +1521,10 @@ def browser_press(payload: DesktopPressPayload) -> dict:
 @app.post("/api/v1/browser/scroll", tags=["browser"])
 def browser_scroll(payload: DesktopScrollPayload) -> dict:
     try:
-        return execute_registered_tool("browser", "scroll", {"amount": payload.amount}, approval_id=payload.approval_id)
+        result = execute_registered_tool("browser", "scroll", {"amount": payload.amount}, approval_id=payload.approval_id)
+        record_audit_event("browser_scrolled", actor="local_user", target="visible_browser",
+                           outcome="success", metadata={"amount": payload.amount})
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
