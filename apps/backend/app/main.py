@@ -1749,3 +1749,78 @@ def remove_reminder(reminder_id: str) -> Response:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     record_audit_event("reminder_deleted", actor="local_user", target=reminder_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.get("/api/v1/command-center", tags=["command-center"])
+def command_center_snapshot() -> dict:
+    """Return a privacy-safe live summary for the local owner dashboard."""
+    with get_connection() as connection:
+        task_rows = connection.execute(
+            "SELECT status, COUNT(*) AS total FROM tasks GROUP BY status"
+        ).fetchall()
+        run_rows = connection.execute(
+            "SELECT status, COUNT(*) AS total FROM task_runs GROUP BY status"
+        ).fetchall()
+        approval_rows = connection.execute(
+            "SELECT status, COUNT(*) AS total FROM tool_approvals GROUP BY status"
+        ).fetchall()
+        reminder_rows = connection.execute(
+            "SELECT status, COUNT(*) AS total FROM reminders GROUP BY status"
+        ).fetchall()
+        activity_rows = connection.execute(
+            """SELECT event_type, actor, outcome, created_at
+               FROM audit_events ORDER BY created_at DESC LIMIT 8"""
+        ).fetchall()
+    counts = lambda rows: {row["status"]: row["total"] for row in rows}
+    task_counts, run_counts = counts(task_rows), counts(run_rows)
+    approval_counts, reminder_counts = counts(approval_rows), counts(reminder_rows)
+    profile = get_profile()
+    safety = get_system_state()
+    roster = get_agents()
+    agents = [
+        {
+            "id": item["id"],
+            "name": item["name"],
+            "enabled": item["id"] in profile["enabled_agents"],
+            "role": item.get("role", item.get("title", "")),
+        }
+        for item in roster
+    ]
+    return {
+        "generated_at": now_iso(),
+        "connection": "local_api",
+        "agents": agents,
+        "tasks": {
+            "total": sum(task_counts.values()),
+            "queued": task_counts.get("queued", 0),
+            "completed": task_counts.get("completed", 0),
+        },
+        "runs": {
+            "total": sum(run_counts.values()),
+            "queued": run_counts.get("queued", 0),
+            "running": run_counts.get("running", 0),
+            "completed": run_counts.get("completed", 0),
+            "failed": run_counts.get("failed", 0),
+            "cancelled": run_counts.get("cancelled", 0),
+        },
+        "approvals": {
+            "pending": approval_counts.get("pending", 0),
+            "approved": approval_counts.get("approved", 0),
+            "rejected": approval_counts.get("rejected", 0),
+        },
+        "reminders": {
+            "active": reminder_counts.get("active", 0),
+            "completed": reminder_counts.get("completed", 0),
+        },
+        "safety": safety,
+        "setup_completed": profile["setup_completed"],
+        "activity": [
+            {
+                "event_type": row["event_type"],
+                "actor": row["actor"],
+                "outcome": row["outcome"],
+                "created_at": row["created_at"],
+            }
+            for row in activity_rows
+        ],
+    }
