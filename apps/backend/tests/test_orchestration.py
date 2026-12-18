@@ -84,3 +84,22 @@ def test_falcon_plan_rejects_unexpected_top_level_fields(monkeypatch):
     )
     with pytest.raises(ValueError, match="only a steps list"):
         orchestration.generate_plan("groq", 1, "test-model", "Review my code.")
+
+
+
+def test_falcon_plan_receives_bounded_approved_memory_context(monkeypatch):
+    captured = {}
+
+    def fake_completion(*args, **kwargs):
+        captured["prompt"] = args[3]
+        return json.dumps({"steps": [
+            {"title": "Inspect code", "agent_id": "axel", "objective": "Review source files."}
+        ]})
+
+    monkeypatch.setattr(orchestration, "planning_memory_context", lambda: "Existing project decision.")
+    monkeypatch.setattr(orchestration, "chat_completion", fake_completion)
+    plan = orchestration.generate_plan("groq", 1, "test-model", "Review my code.")
+
+    assert plan[0]["agent_id"] == "axel"
+    assert "USER-APPROVED MEMORY CONTEXT" in captured["prompt"]
+    assert "Existing project decision." in captured["prompt"]
