@@ -278,7 +278,8 @@ function renderAgentRuns(runs){
   if(run.status==='queued')actions='<div class="approval-actions"><button class="primary-btn" data-run-start="'+escapeHtml(run.id)+'">Start AI run</button><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel</button></div>';
   else if(run.status==='running')actions='<div class="approval-actions"><button class="small-btn" data-run-cancel="'+escapeHtml(run.id)+'">Cancel running task</button></div>';
   else if(run.can_resume===true)actions='<div class="approval-actions"><button class="primary-btn" data-run-resume="'+escapeHtml(run.id)+'">Resume interrupted run</button></div><p class="security-footnote">Completed specialist work is preserved. Resume requires your explicit approval.</p>';
-  return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">RUN • '+escapeHtml(run.id.slice(0,8))+'</span><span class="approval-status '+escapeHtml(run.status)+'">'+escapeHtml(run.status.toUpperCase())+'</span></div>'+progressLine+'<ol>'+stepRows+'</ol>'+actions+'<div class="agent-message-tools"><button class="small-btn" type="button" data-run-messages="'+escapeHtml(run.id)+'">View agent conversation</button><div class="agent-message-history" id="agentMessages-'+escapeHtml(run.id)+'" hidden></div></div><p class="security-footnote">Model-only execution. No PC, browser, terminal, email, account or payment actions are available to these workers.</p></article>';
+  const briefingAction=run.status==="completed"?'<div class="agent-message-tools"><button class="primary-btn" type="button" data-run-briefing="'+escapeHtml(run.id)+'">Generate MAXIMUS briefing</button><div class="maximus-briefing" id="maximusBriefing-'+escapeHtml(run.id)+'" hidden></div></div>':'';
+  return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">RUN • '+escapeHtml(run.id.slice(0,8))+'</span><span class="approval-status '+escapeHtml(run.status)+'">'+escapeHtml(run.status.toUpperCase())+'</span></div>'+progressLine+'<ol>'+stepRows+'</ol>'+actions+'<div class="agent-message-tools"><button class="small-btn" type="button" data-run-messages="'+escapeHtml(run.id)+'">View agent conversation</button><div class="agent-message-history" id="agentMessages-'+escapeHtml(run.id)+'" hidden></div></div>'+briefingAction+'<p class="security-footnote">Model-only execution. No PC, browser, terminal, email, account or payment actions are available to these workers.</p></article>';
  }).join('');
 }
 let falconRunsLoading=false;
@@ -303,6 +304,24 @@ async function loadAgentRuns(){
   const root=$("#falconRunList");if(root)root.textContent="Could not load saved runs. Check the local backend.";
  }finally{falconRunsLoading=false}
 }
+$("#falconRunList")?.addEventListener("click",async event=>{
+ const button=event.target.closest("[data-run-briefing]");if(!button)return;
+ const runId=button.dataset.runBriefing,root=$("#maximusBriefing-"+CSS.escape(runId));
+ if(!root)return;
+ root.hidden=false;root.textContent="MAXIMUS is preparing your final briefing…";button.disabled=true;
+ try{
+  const profile=await apiRequest("/setup/profile");
+  const provider=profile.primary_provider;
+  const model=$(provider==="gemini"?"#geminiModel":"#groqModel")?.value.trim();
+  const slot=Number($("#chatSlot")?.value||1);
+  if(!model)throw new Error("Choose a model in AI Core settings first.");
+  const result=await apiRequest("/runs/"+encodeURIComponent(runId)+"/maximus-briefing",{method:"POST",body:JSON.stringify({model,slot})});
+  const briefing=result.briefing;
+  root.innerHTML='<div class="maximus-briefing-head"><strong>MAXIMUS FINAL BRIEFING</strong><small>'+escapeHtml(briefing.provider.toUpperCase())+' • '+escapeHtml(briefing.model)+' • '+escapeHtml(localDateLabel(briefing.created_at))+'</small></div><div class="maximus-briefing-content">'+escapeHtml(briefing.content).replace(/\\n/g,"<br>")+'</div>';
+  button.textContent="View saved MAXIMUS briefing";
+ }catch(error){root.textContent=error.message||"Could not generate MAXIMUS briefing. Check the primary provider key and model."}
+ finally{button.disabled=false}
+});
 $("#falconRunList")?.addEventListener("click",async event=>{
  const button=event.target.closest("[data-run-messages]");if(!button)return;
  const runId=button.dataset.runMessages,root=$("#agentMessages-"+CSS.escape(runId));
