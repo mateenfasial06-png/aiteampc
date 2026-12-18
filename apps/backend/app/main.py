@@ -2206,6 +2206,49 @@ def maximus_progress_intelligence() -> dict:
     }
 
 
+@app.get("/api/v1/maximus/recovery-advisor", tags=["maximus"])
+def maximus_recovery_advisor() -> dict:
+    """Explain explicit interrupted-run recovery eligibility without resuming anything."""
+    profile = get_profile()
+    if "maximus" not in profile["enabled_agents"]:
+        raise HTTPException(status_code=403, detail="MAXIMUS is disabled in the owner setup profile.")
+    with get_connection() as connection:
+        rows = connection.execute(
+            """SELECT id, updated_at FROM task_runs
+               WHERE status='failed' AND recovery_state='interrupted'
+               ORDER BY updated_at DESC LIMIT 20"""
+        ).fetchall()
+    reports = []
+    for row in rows:
+        try:
+            readiness = run_engine.inspect_resume_eligibility(row["id"])
+        except ValueError:
+            continue
+        reports.append({
+            "run_id": row["id"],
+            "updated_at": row["updated_at"],
+            "eligible": readiness["eligible"],
+            "reasons": readiness["reasons"],
+            "active_runs": readiness["active_runs"],
+            "max_concurrent_runs": readiness["max_concurrent_runs"],
+            "next_step": (
+                "You may use the existing explicit Resume control in Task Manager."
+                if readiness["eligible"]
+                else "Resolve the listed condition or create a new plan; no automatic recovery is available."
+            ),
+        })
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "mode": "read_only_recovery_advisor",
+        "reports": reports,
+        "counts": {
+            "eligible": sum(1 for item in reports if item["eligible"]),
+            "blocked": sum(1 for item in reports if not item["eligible"]),
+        },
+        "notice": "Eligibility is a snapshot, not a reservation. The explicit resume endpoint re-checks every safety gate; this advisor never starts or resumes a run.",
+    }
+
+
 @app.get("/api/v1/maximus/blocker-intelligence", tags=["maximus"])
 def maximus_blocker_intelligence() -> dict:
     """Explain likely run blockers using bounded metadata only; never changes run state."""
