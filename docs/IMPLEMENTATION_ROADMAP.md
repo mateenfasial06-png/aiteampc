@@ -214,3 +214,15 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Existing SQLite run-step records remain the durable handoff history. Completed specialist results survive restart and are reused on explicit recovery; no duplicate copy of potentially sensitive result text is added to memory.
 - Project-scope retrieval remains unavailable to FALCON until stable project assignment/selection is implemented. Memory provenance/confidence/expiry and full Memory Center controls remain pending Phase 4.
 - Tests have been added only where needed; no tests or runtime checks have been run. Consolidated verification remains deferred to Phase 10.
+
+
+### Phase 2 / Phase 4 — project registry and assignment-aware memory update
+
+- Added SQLite migration 14 with a durable `projects` registry and a normalized `project_agent_assignments` relation. Existing project-less plans are preserved with an empty project reference.
+- Added local API routes to create/list/read projects and replace their assigned-agent set. Assignments are validated against the canonical nine-agent registry and audited without storing project content in audit metadata.
+- FALCON plans can now carry an optional project ID. The planner receives the selected project's name, description, assigned agents and bounded project memory; generated specialist assignments are rejected unless the agent belongs to the project's allowed routing set.
+- The project ID is persisted on the plan and loaded into specialist execution. Start and restart-resume revalidate that every planned specialist remains assigned; changing project assignments cannot silently authorize an old plan.
+- Specialist retrieval includes project-scope records only when the specialist is explicitly assigned to that project. Other projects and unassigned specialists remain excluded. Project memory writes require an existing project, preventing orphaned records.
+- Dashboard now supports project creation, agent assignment editing, project selection during FALCON planning, and scoped memory creation/edit/delete using the existing scoped-memory store. Memory changes and project-linked plans are audited without copying memory contents into audit logs.
+- Added regression tests for migration 14, project CRUD/assignment integrity, project memory visibility, unknown-project rejection, FALCON project context and unassigned-agent rejection. Tests remain unexecuted as requested; no runtime verification has been performed.
+- Remaining work: connect project records to a selected local workspace root with safe path binding; add project archive/restore and richer project metadata; implement provenance/confidence/expiry/version history and full Memory Center controls from the memory specification.
