@@ -96,6 +96,13 @@
           <p class="security-footnote" id="maximusProgressNotice">Read-only analysis. No run will be resumed, cancelled, approved or started automatically.</p>
         </section>
 
+        <section class="panel maximus-work-manager-panel" aria-live="polite">
+          <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • WORK MANAGER</p><h3>My Next Actions</h3><p class="muted">One prioritized queue for plan reviews, approved runs, blocked work and reminders.</p></div><button class="primary-btn" id="refreshMaximusWorkManager" type="button">Refresh work queue</button></div>
+          <div id="maximusWorkManagerSummary" class="maximus-work-summary"><span class="muted">Refresh to build your current work queue.</span></div>
+          <div id="maximusWorkManagerList" class="maximus-work-list"></div>
+          <p class="security-footnote" id="maximusWorkManagerNotice">Read-only. No plan is approved, run started, reminder changed or PC action performed automatically.</p>
+        </section>
+
         <section class="panel maximus-decision-panel" aria-live="polite">
           <div class="panel-heading"><div><p class="eyebrow">MAXIMUS • PRIORITY ENGINE</p><h3>Recommended Next Actions</h3><p class="muted">Read-only suggestions based on current local tasks, approvals, reminders and FALCON runs.</p></div><button class="primary-btn" id="refreshMaximusDecisions" type="button">Analyze priorities</button></div>
           <div id="maximusDecisionList" class="maximus-decision-list"><span class="muted">Press Analyze priorities to build your current action brief.</span></div>
