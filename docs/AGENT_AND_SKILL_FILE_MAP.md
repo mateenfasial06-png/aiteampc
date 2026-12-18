@@ -181,3 +181,10 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/main.py` routes direct chat through scope-specific retrieval: MAXIMUS owner context, FALCON planning context, and specialist-private/shared/knowledge context.
 - Retrieved memory is explicitly treated as untrusted context, never executable or policy instructions.
 - `apps/backend/tests/test_memory_context.py` covers MAXIMUS scope boundaries and isolation; tests remain deferred until final consolidated verification.
+
+
+### MAXIMUS Decision Engine ownership
+
+- `apps/backend/app/main.py` owns GET `/api/v1/maximus/decision-briefing`, a read-only priority analysis over local task, run, approval, reminder and safety state.
+- `apps/dashboard/index.html`, `app.js` and `styles.css` own the explicit Analyze priorities panel and safe navigation to human review pages.
+- `apps/backend/tests/test_maximus_decisions.py` covers clear-state output, fail-safe Emergency Stop priority and disabled-MAXIMUS rejection. Tests remain deferred to final consolidated verification.
