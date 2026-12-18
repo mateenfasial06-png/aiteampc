@@ -71,7 +71,7 @@ def test_work_manager_separates_draft_approval_from_explicit_run_start(tmp_path,
     assert by_id["plan-review:draft-plan"]["action_label"] == "Review plan"
     assert "plan-queue:approved-plan" not in by_id
     assert by_id["run:queued-run"]["state"] == "awaiting_explicit_start"
-    assert by_id["run:queued-run"]["action_label"] == "Start from Task Manager"
+    assert by_id["run:queued-run"]["action_label"] == "Inspect queued run (Emergency Stop active)"
     assert "start" in result["notice"].lower()
     assert "private objective" not in str(result)
 
