@@ -85,3 +85,16 @@ def test_project_archive_and_restore_preserve_memory_and_assignments(tmp_path, m
     restored = projects.set_status(project["id"], "active")
     assert restored["status"] == "active"
     assert restored["assigned_agents"] == ["axel"]
+
+
+def test_project_workspace_binding_persists_and_can_be_cleared(tmp_path, monkeypatch):
+    _use_database(monkeypatch, tmp_path / "project-workspace.sqlite3")
+    projects = ProjectStore()
+    project = projects.create(name="Bound workspace")
+
+    bound = projects.bind_workspace(project["id"], str(tmp_path))
+    assert bound["workspace_path"] == str(tmp_path)
+    assert projects.get(project["id"])["workspace_path"] == str(tmp_path)
+
+    cleared = projects.unbind_workspace(project["id"])
+    assert cleared["workspace_path"] is None
