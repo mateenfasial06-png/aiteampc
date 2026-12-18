@@ -467,3 +467,14 @@ Remaining Phase 5 limitations:
 - Added a dashboard work-queue panel with grouped counts, prioritized cards and navigation to the existing review surfaces. No new action buttons were added that could approve or start work.
 - Added regression coverage for pending-vs-approved-vs-queued separation, emergency-stop visibility, failed/interrupted and stale runs, pending action approvals, disabled MAXIMUS access and privacy boundaries.
 - Tests/build/runtime remain deferred to the final consolidated verification phase as requested.
+
+
+### MAXIMUS Blocker Intelligence — 2026-12-18
+
+- Added authenticated local GET `/api/v1/maximus/blocker-intelligence`, a read-only diagnosis over the latest queued, running and failed FALCON runs.
+- Detects blocked dependency chains, failed specialist steps, likely provider authentication/quota/connection/output issues, stale worker timestamps, queued runs awaiting an explicit owner start, and Emergency Stop restrictions.
+- Failure explanations are heuristic categories; raw exception strings, credentials, objectives and specialist result content are never returned by this endpoint.
+- Each blocker includes severity, a concise explanation and a safe next step. A stale threshold is a warning only, not proof of a hung process.
+- Added a dashboard panel with blocker counts and per-run diagnosis cards. It does not unlock dependencies, retry steps, resume/start/cancel runs, approve actions or alter safety settings.
+- Added regression tests for dependency blockers, provider-error sanitization, stale workers, Emergency Stop visibility, no state mutation and disabled-MAXIMUS access.
+- Tests/build/runtime remain deferred to the final consolidated verification phase as requested.
