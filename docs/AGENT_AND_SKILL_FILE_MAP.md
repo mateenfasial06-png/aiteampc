@@ -133,3 +133,10 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - apps/backend/app/main.py exposes authenticated reminder create/list/due/notification-acknowledgement/delete endpoints.
 - apps/dashboard/index.html, app.js and styles.css own the reminder panel, in-app/browser notification polling, explicit-click voice dictation and opt-in text-to-speech.
 - apps/backend/tests/test_reminders.py owns reminder validation and scheduling regression coverage. Tests are not run before the final verification stage.
+
+
+### Live command center ownership
+
+- apps/backend/app/main.py owns the authenticated /api/v1/command-center aggregate endpoint. It returns counts and safe activity metadata only; it does not expose private task/reminder/approval content or audit metadata.
+- apps/dashboard/index.html, app.js and styles.css own the overview telemetry panel, agent availability roster, recent event feed, polling and explicit refresh control.
+- apps/backend/tests/test_command_center.py owns the command center aggregation regression test. Tests are deferred to the final verification phase.
