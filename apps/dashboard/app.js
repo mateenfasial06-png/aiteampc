@@ -478,6 +478,25 @@ async function loadMemories(){
  try{const items=await apiRequest("/memory/scoped?agent_id=user");renderMemories(items);setMemoryFeedback(items.length+" scoped memory item(s) loaded from this PC.","success")}
  catch(error){setMemoryFeedback("Could not load local memories. Check the backend.","error")}
 }
+
+function renderMemoryQuality(result){
+ const summary=$("#memoryQualitySummary"),root=$("#memoryQualityList");if(!summary||!root)return;
+ const counts=Object.entries(result.counts||{}).map(([key,value])=>key.replaceAll("_"," ")+": "+value).join(" • ");
+ summary.textContent=result.scanned+" memories scanned • "+result.issue_count+" possible issue(s)"+(counts?" • "+counts:"");
+ if(!result.issues?.length){root.innerHTML='<div class="empty-state"><strong>No quality flags found</strong><small>This scan did not detect likely duplicates, conflicts or low-confidence/expired notes.</small></div>';return}
+ root.innerHTML=result.issues.map(item=>{
+  const previews=item.content_previews||[item.content_preview||""];
+  return '<article class="memory-quality-item"><div class="memory-quality-head"><strong>'+escapeHtml(item.kind.replaceAll("_"," ").toUpperCase())+'</strong><span>'+escapeHtml(item.severity.toUpperCase())+'</span></div><p>'+escapeHtml(item.reason)+'</p>'+previews.map(value=>'<blockquote>'+escapeHtml(value)+'</blockquote>').join("")+'<small>Memory ID(s): '+escapeHtml((item.memory_ids||[item.memory_id]).filter(Boolean).join(", "))+'</small></article>';
+ }).join("");
+}
+async function scanMemoryQuality(){
+ if(!apiAvailable){$("#memoryQualitySummary").textContent="Start the local PC app to scan memory.";return}
+ const button=$("#scanMemoryQuality");if(button)button.disabled=true;
+ try{const result=await apiRequest("/memory/quality");renderMemoryQuality(result)}
+ catch(error){$("#memoryQualitySummary").textContent="Quality scan unavailable. Check the local backend."}
+ finally{if(button)button.disabled=false}
+}
+$("#scanMemoryQuality")?.addEventListener("click",scanMemoryQuality);
 $("#memoryForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!apiAvailable){setMemoryFeedback("Start the local PC app before saving memory.","error");return}
  const confidenceValue=$("#memoryConfidence").value;
