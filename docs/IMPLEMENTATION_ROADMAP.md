@@ -239,3 +239,13 @@ These are partial implementation notes, not a Phase 1 exit-gate declaration.
 - Added project archive/restore lifecycle through a local API endpoint and dashboard controls. Archived projects remain visible for history and memory retention, but are removed from new-plan project selectors. FALCON refuses new plans for archived projects, and run start/recovery re-check project status and assignments.
 - Existing project memory and agent assignments are preserved when archiving; restoring makes the project available again.
 - Added regression coverage for cross-project memory isolation and archive/restore retention. No tests or runtime checks have been run; consolidated verification remains deferred to Phase 10.
+
+
+### Project workspace binding update — 2026-12-18
+
+- Database migration 16 adds an optional local workspace path to each existing project without resetting project, assignment, memory or plan records.
+- Project owners can bind the currently selected Windows workspace folder, activate a bound folder as the current workspace, or unbind it. Missing folders fail closed and must be selected again; archived projects cannot activate a folder.
+- Binding, activation and unbinding are audited. Audit metadata records only the folder name, not its full local path.
+- The dashboard displays the bound folder and exposes Bind selected folder, Open project folder and Unbind folder controls. Existing workspace file allowlists, hidden-folder and secret blocking, symlink checks, approval-gated edits and backups remain in force.
+- The workspace remains a single active local selection at a time; activation switches that selection. Project-specific tool-context isolation is a later step and is not claimed by this binding feature.
+- Added regression coverage for binding persistence and unbinding. Tests have not been run; all verification remains deferred to the final consolidated phase.
