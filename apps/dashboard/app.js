@@ -1136,7 +1136,7 @@ function renderCommandCenter(data){
  $("#livePendingApprovals").textContent=approvals.pending??0;
  $("#liveActiveReminders").textContent=reminders.active??0;
  const roster=$("#liveAgentRoster");
- roster.innerHTML=(data.agents||[]).map(agent=>'<span class="live-agent '+(agent.enabled?"enabled":"disabled")+'"><i></i>'+escapeHtml(agent.name)+'</span>').join("");
+ roster.innerHTML=(data.agents||[]).map(agent=>'<article class="live-agent-card '+(agent.enabled?"enabled":"disabled")+' state-'+escapeHtml(agent.status||"idle")+'"><div class="live-agent-card-top"><strong>'+escapeHtml(agent.name)+'</strong><span class="live-agent-state">'+escapeHtml((agent.status||"idle").toUpperCase())+'</span></div><small>'+Number(agent.running_steps||0)+' running • '+Number(agent.queued_work||0)+' queued</small></article>').join("");
  const feed=$("#liveActivityFeed"),activity=data.activity||[];
  feed.innerHTML=activity.length?activity.map(item=>'<div class="live-activity-item"><span class="activity-dot '+(item.outcome==="success"?"green-dot":item.outcome==="denied"?"amber-dot":"red-dot")+'"></span><div><strong>'+escapeHtml(activityLabel(item.event_type))+'</strong><small>'+escapeHtml(item.actor)+' • '+escapeHtml(item.outcome)+'</small></div><time>'+escapeHtml(localDateLabel(item.created_at))+'</time></div>').join(""):'<span class="muted">No recorded events yet.</span>';
  const safety=$("#liveSafetyState");
