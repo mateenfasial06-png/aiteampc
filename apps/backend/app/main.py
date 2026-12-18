@@ -2214,6 +2214,8 @@ def maximus_work_manager() -> dict:
         raise HTTPException(status_code=403, detail="MAXIMUS is disabled in the owner setup profile.")
     now_dt = datetime.now(timezone.utc)
     now = now_dt.isoformat()
+    safety = get_system_state()
+    stop_active = bool(safety.get("emergency_stop", True))
     items: list[dict] = []
     with get_connection() as connection:
         plans = connection.execute(
@@ -2268,7 +2270,7 @@ def maximus_work_manager() -> dict:
             if status_value == "failed" or run["recovery_state"] == "interrupted":
                 state, priority, label = "manual_recovery", "high", "Review recovery"
             elif status_value == "queued":
-                state, priority, label = "awaiting_explicit_start", "medium", "Start from Task Manager"
+                state, priority, label = ("awaiting_explicit_start", "medium", "Inspect queued run (Emergency Stop active)" if stop_active else "Start from Task Manager")
             elif status_value == "running" and stale_minutes is not None and stale_minutes >= 15:
                 state, priority, label = "possibly_stalled", "high", "Inspect worker and run"
             elif status_value == "running":
@@ -2325,7 +2327,6 @@ def maximus_work_manager() -> dict:
                    "approved_not_queued": 6}
     items.sort(key=lambda item: (priority_order.get(item["priority"], 9),
                                  state_order.get(item["state"], 9), item["created_at"]))
-    safety = get_system_state()
     return {
         "generated_at": now, "mode": "read_only_approval_preserving_queue",
         "emergency_stop": bool(safety.get("emergency_stop", True)),
