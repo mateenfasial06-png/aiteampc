@@ -22,10 +22,11 @@ from .resource_manager import build_resource_status
 from .database import get_connection, initialize_database, record_audit_event
 from .safety import activate_emergency_stop, get_system_state
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, ProjectCreate, ProjectAssignmentsUpdate, ProjectRead
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
+from core.projects.store import ProjectStore
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -201,6 +202,46 @@ def execute_registered_tool(tool_name: str, action: str, arguments: dict | None 
         status_code = 409 if core.policy.emergency_stop else 403
         raise HTTPException(status_code=status_code, detail=result.error or "Tool action denied.")
     return result.output
+
+
+@app.get("/api/v1/projects", response_model=list[ProjectRead], tags=["projects"])
+def list_projects() -> list[ProjectRead]:
+    return [ProjectRead(**item) for item in ProjectStore().list()]
+
+
+@app.post("/api/v1/projects", response_model=ProjectRead, status_code=status.HTTP_201_CREATED, tags=["projects"])
+def create_project(payload: ProjectCreate) -> ProjectRead:
+    try:
+        project = ProjectStore().create(
+            name=payload.name, description=payload.description,
+            assigned_agents=payload.assigned_agents,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_audit_event("project_created", actor="local_user", target=project["id"],
+                       metadata={"assigned_agents": project["assigned_agents"]})
+    return ProjectRead(**project)
+
+
+@app.put("/api/v1/projects/{project_id}/assignments", response_model=ProjectRead, tags=["projects"])
+def update_project_assignments(project_id: str, payload: ProjectAssignmentsUpdate) -> ProjectRead:
+    try:
+        project = ProjectStore().set_assignments(project_id, payload.assigned_agents)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_audit_event("project_assignments_updated", actor="local_user", target=project_id,
+                       metadata={"assigned_agents": project["assigned_agents"]})
+    return ProjectRead(**project)
+
+
+@app.get("/api/v1/projects/{project_id}", response_model=ProjectRead, tags=["projects"])
+def get_project(project_id: str) -> ProjectRead:
+    try:
+        return ProjectRead(**ProjectStore().get(project_id))
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/memory/scoped", tags=["memory"])
