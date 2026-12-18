@@ -2047,7 +2047,7 @@ def maximus_decision_briefing() -> dict:
     now = now_iso()
     recommendations: list[dict] = []
     with get_connection() as connection:
-            failed_runs = connection.execute(
+        failed_runs = connection.execute(
             """SELECT r.id, r.updated_at, p.request FROM task_runs r
                JOIN agent_plans p ON p.id=r.plan_id
                WHERE r.status='failed' ORDER BY r.updated_at DESC LIMIT 3"""
