@@ -1,7 +1,6 @@
 """SQLite-backed project registry and explicit agent assignments."""
 from __future__ import annotations
 
-import json
 from uuid import uuid4
 
 from core.agents.catalog import load_catalog
@@ -75,6 +74,12 @@ class ProjectStore:
             )
             connection.execute("UPDATE projects SET updated_at=datetime('now') WHERE id=?", (project_id,))
         return self.get(project_id)
+
+    def validate_agents_assigned(self, project_id: str, agent_ids: set[str]) -> None:
+        project = self.get(project_id)
+        missing = sorted(agent_ids - set(project["assigned_agents"]))
+        if missing:
+            raise ValueError("Project assignment changed; unassigned agents: " + ", ".join(missing))
 
     def assigned_project_ids(self, agent_id: str) -> set[str]:
         with get_connection() as connection:
