@@ -320,6 +320,7 @@ def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
             scope=payload.scope, content=payload.content, actor_agent_id="user",
             owner_agent_id=payload.owner_agent_id, project_id=payload.project_id,
             category=payload.category, source_type=payload.source_type, source_ref=payload.source_ref,
+            confidence=payload.confidence, expires_at=payload.expires_at, sensitivity=payload.sensitivity,
         )
         record_audit_event("scoped_memory_created", actor="local_user", target=entry["id"],
                            metadata={"scope": entry["scope"], "category": entry["category"],
@@ -332,13 +333,28 @@ def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
 @app.patch("/api/v1/memory/scoped/{memory_id}", tags=["memory"])
 def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> dict:
     try:
-        entry = MemoryStore().update(memory_id, payload.content, actor_agent_id="user")
+        entry = MemoryStore().update(
+            memory_id, payload.content, actor_agent_id="user",
+            confidence=payload.confidence, expires_at=payload.expires_at,
+            source_type=payload.source_type, source_ref=payload.source_ref,
+            sensitivity=payload.sensitivity,
+        )
         record_audit_event("scoped_memory_updated", actor="local_user", target=memory_id,
                            metadata={"scope": entry["scope"], "version": entry["version"]})
         return entry
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/memory/scoped/{memory_id}/history", tags=["memory"])
+def get_scoped_memory_history(memory_id: str, limit: int = 50) -> list[dict]:
+    try:
+        return MemoryStore().history(memory_id, limit=limit)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
@@ -703,10 +719,18 @@ class ScopedMemoryCreatePayload(BaseModel):
     category: str = Field(default="fact", max_length=80)
     source_type: str = Field(default="user", max_length=80)
     source_ref: str = Field(default="", max_length=1000)
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    expires_at: str | None = Field(default=None, max_length=40)
+    sensitivity: str = Field(default="normal", pattern="^(normal|personal|restricted)$")
 
 
 class ScopedMemoryUpdatePayload(BaseModel):
     content: str = Field(min_length=1, max_length=12000)
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    expires_at: str | None = Field(default=None, max_length=40)
+    source_type: str | None = Field(default=None, max_length=80)
+    source_ref: str | None = Field(default=None, max_length=1000)
+    sensitivity: str | None = Field(default=None, pattern="^(normal|personal|restricted)$")
 
 
 class DesktopClickPayload(BaseModel):
