@@ -379,6 +379,11 @@ def _execute_run(run_id: str, cancel_event: threading.Event) -> None:
                     "UPDATE task_runs SET updated_at=? WHERE id=? AND status='running'",
                     (now, run_id),
                 )
+            if run["project_id"]:
+                try:
+                    ProjectStore().validate_agents_assigned(run["project_id"], {step["agent_id"]})
+                except (KeyError, ValueError) as exc:
+                    raise RuntimeError("Project assignment was revoked before this specialist step; run stopped safely.") from exc
             skill = get_agent_skill(step["agent_id"])
             memory_context = specialist_memory_context(step["agent_id"], run["project_id"] or "")
             memory_block = (
