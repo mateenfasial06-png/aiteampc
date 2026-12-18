@@ -135,7 +135,8 @@ function renderProjects(){
   const agents=["maximus","falcon","blaze","ares","titan","axel","hunter","nolan","orion"];
   const choices=agents.map(id=>'<option value="'+id+'" '+(project.assigned_agents.includes(id)?"selected":"")+'>'+id.toUpperCase()+'</option>').join("");
   const archived=project.status==="archived";
-  return '<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(project.name)+'</strong><span class="approval-status '+(archived?"rejected":"approved")+'">'+escapeHtml(project.status.toUpperCase())+'</span></div><p class="approval-tool">'+escapeHtml(project.description||"No description")+'</p><label>ASSIGNED AGENTS<select multiple size="3" data-project-agents="'+escapeHtml(project.id)+'" '+(archived?"disabled":"")+'>'+choices+'</select></label><div class="approval-actions">'+(archived?"":'<button class="small-btn" type="button" data-save-project-agents="'+escapeHtml(project.id)+'">Save assignments</button>')+'<button class="small-btn" type="button" data-project-status="'+escapeHtml(project.id)+'" data-next-status="'+(archived?"active":"archived")+'">'+(archived?"Restore project":"Archive project")+'</button></div></article>';
+  const hasWorkspace=!!project.workspace_path;
+  return '<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(project.name)+'</strong><span class="approval-status '+(archived?"rejected":"approved")+'">'+escapeHtml(project.status.toUpperCase())+'</span></div><p class="approval-tool">'+escapeHtml(project.description||"No description")+'</p><p class="approval-tool">'+(hasWorkspace?'BOUND FOLDER: '+escapeHtml(project.workspace_path):'NO FOLDER BOUND')+'</p><label>ASSIGNED AGENTS<select multiple size="3" data-project-agents="'+escapeHtml(project.id)+'" '+(archived?"disabled":"")+'>'+choices+'</select></label><div class="approval-actions">'+(archived?"":'<button class="small-btn" type="button" data-save-project-agents="'+escapeHtml(project.id)+'">Save assignments</button><button class="small-btn" type="button" data-bind-project-workspace="'+escapeHtml(project.id)+'">Bind selected folder</button>'+(hasWorkspace?'<button class="small-btn" type="button" data-activate-project-workspace="'+escapeHtml(project.id)+'">Open project folder</button>':''))+(hasWorkspace?'<button class="small-btn" type="button" data-unbind-project-workspace="'+escapeHtml(project.id)+'">Unbind folder</button>':'')+'<button class="small-btn" type="button" data-project-status="'+escapeHtml(project.id)+'" data-next-status="'+(archived?"active":"archived")+'">'+(archived?"Restore project":"Archive project")+'</button></div></article>';
  }).join("");
 }
 async function loadProjects(){
@@ -146,20 +147,30 @@ async function loadProjects(){
 $("#projectList")?.addEventListener("click",async event=>{
  const assignmentButton=event.target.closest("[data-save-project-agents]");
  const statusButton=event.target.closest("[data-project-status]");
- const button=assignmentButton||statusButton;if(!button)return;
- const projectId=assignmentButton?assignmentButton.dataset.saveProjectAgents:statusButton.dataset.projectStatus;
+ const bindButton=event.target.closest("[data-bind-project-workspace]");
+ const activateButton=event.target.closest("[data-activate-project-workspace]");
+ const unbindButton=event.target.closest("[data-unbind-project-workspace]");
+ const button=assignmentButton||statusButton||bindButton||activateButton||unbindButton;if(!button)return;
+ const projectId=assignmentButton?assignmentButton.dataset.saveProjectAgents:statusButton?statusButton.dataset.projectStatus:bindButton?bindButton.dataset.bindProjectWorkspace:activateButton?activateButton.dataset.activateProjectWorkspace:unbindButton.dataset.unbindProjectWorkspace;
  button.disabled=true;
  try{
   if(assignmentButton){
    const select=$("#projectList").querySelector('[data-project-agents="'+CSS.escape(projectId)+'"]');
    if(!select)return;
    await apiRequest("/projects/"+encodeURIComponent(projectId)+"/assignments",{method:"PUT",body:JSON.stringify({assigned_agents:[...select.selectedOptions].map(option=>option.value)})});
+  }else if(bindButton){
+   await apiRequest("/projects/"+encodeURIComponent(projectId)+"/workspace/bind",{method:"POST"});
+  }else if(activateButton){
+   await apiRequest("/projects/"+encodeURIComponent(projectId)+"/workspace/activate",{method:"POST"});
+   await loadWorkspaceFiles();
+  }else if(unbindButton){
+   await apiRequest("/projects/"+encodeURIComponent(projectId)+"/workspace",{method:"DELETE"});
   }else{
    const nextStatus=statusButton.dataset.nextStatus;
    await apiRequest("/projects/"+encodeURIComponent(projectId)+"/status",{method:"PATCH",body:JSON.stringify({status:nextStatus})});
   }
   await loadProjects();
-  const feedback=$("#projectFeedback");if(feedback)feedback.textContent=assignmentButton?"Project assignments updated. Existing plans are rechecked before execution.":(statusButton.dataset.nextStatus==="archived"?"Project archived. Existing runs cannot be started or resumed.":"Project restored and available for new plans.");
+  const feedback=$("#projectFeedback");if(feedback)feedback.textContent=assignmentButton?"Project assignments updated. Existing plans are rechecked before execution.":bindButton?"Current selected folder bound to project.":activateButton?"Project folder activated as the current workspace.":unbindButton?"Project folder unbound.":(statusButton.dataset.nextStatus==="archived"?"Project archived. Existing runs cannot be started or resumed.":"Project restored and available for new plans.");
  }catch(error){const feedback=$("#projectFeedback");if(feedback)feedback.textContent="Project change was not saved. Check the local backend."}
  finally{button.disabled=false}
 });
