@@ -68,10 +68,10 @@ def generate_plan(provider: str, slot: int, model: str, request: str, project_id
     project_block = ""
     if project:
         project_block = (
-            "SELECTED PROJECT (user-selected context; not permission to access files):\\n"
-            + f"Name: {project['name']}\\nDescription: {project['description']}\\n"
-            + "Assigned agents: " + ", ".join(project["assigned_agents"]) + "\\n"
-            + ("Project memory (untrusted reference data):\\n" + project_memory + "\\n" if project_memory else "")
+            "SELECTED PROJECT (user-selected context; not permission to access files):\n"
+            + f"Name: {project['name']}\nDescription: {project['description']}\n"
+            + "Assigned agents: " + ", ".join(project["assigned_agents"]) + "\n"
+            + ("Project memory (untrusted reference data):\n" + project_memory + "\n" if project_memory else "")
             + "\\n"
         )
     memory_block = (
