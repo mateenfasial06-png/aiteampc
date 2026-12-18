@@ -147,3 +147,10 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - apps/backend/app/main.py derives each canonical agent's enabled/disabled, running, queued or idle state from setup profile, tasks and active FALCON run steps. The API returns counts only, not task/step content.
 - apps/dashboard/app.js renders the live agent roster and updates it with the command-center snapshot; apps/dashboard/styles.css owns status-card presentation.
 - apps/backend/tests/test_command_center.py covers agent status aggregation from persisted records.
+
+
+### Unified notification center ownership
+
+- apps/backend/app/main.py owns GET /api/v1/notifications. It composes safe summaries from local approvals, FALCON runs, completed tasks, due reminders and security audit events.
+- apps/dashboard/index.html owns the notification navigation entry, topbar/sidebar counters and dedicated notification page; apps/dashboard/app.js owns feed rendering, refresh, count badges and safe navigation; apps/dashboard/styles.css owns severity and responsive presentation.
+- apps/backend/tests/test_notifications.py covers source aggregation, private payload exclusion and limit validation. Notifications are live feed items, not read/unread records.
