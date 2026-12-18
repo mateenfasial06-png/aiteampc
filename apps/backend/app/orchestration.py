@@ -59,6 +59,8 @@ def generate_plan(provider: str, slot: int, model: str, request: str, project_id
             project = ProjectStore().get(project_id)
         except KeyError as exc:
             raise ValueError("Selected project was not found.") from exc
+        if project["status"] != "active":
+            raise ValueError("Archived projects cannot receive new FALCON plans.")
         configured_agents &= set(project["assigned_agents"])
         if not configured_agents:
             raise ValueError("Selected project has no assigned agents configured for FALCON routing.")
