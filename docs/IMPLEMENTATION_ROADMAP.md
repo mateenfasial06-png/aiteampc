@@ -287,3 +287,13 @@ Remaining Phase 5 limitations:
 - A project can activate its bound folder, but the application still has one active workspace selection rather than independent simultaneous per-project filesystem sandboxes.
 - IDE launch and browser interactions still require a Windows PC session with the desktop operator explicitly enabled; no hosted dashboard can control the user's PC.
 - Phase 5 exit gate is not declared until final Windows integration verification.
+
+
+### Phase 6 — Specialist evidence handoff contract
+
+- FALCON specialist outputs now require a strict JSON evidence envelope with exactly five fields: findings, assumptions, uncertainties, evidence_limits and completion_note.
+- Each evidence list is bounded to eight non-empty strings (maximum 1,200 characters each); completion_note is bounded to 1,000 characters. Empty categories must be represented as empty arrays.
+- The backend validates and normalizes each specialist response before it is persisted or passed to the next agent. Free-form or malformed output fails the step rather than being treated as verified evidence.
+- The specialist prompt explicitly states model-only execution limits and prohibits claims of external actions. This contract does not enable tools or expand permissions.
+- Added focused regression coverage for valid envelopes, fenced JSON, missing/extra fields, wrong types, empty values and oversized evidence.
+- Tests remain unexecuted; all runtime, integration and Windows checks are deferred to the final verification phase.
