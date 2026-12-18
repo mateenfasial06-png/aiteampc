@@ -165,7 +165,7 @@ class MemoryStore:
         if source_ref is not None and len(source_ref) > 1000:
             raise ValueError("Source reference exceeds its size limit.")
         expiry = _normalize_expiry(expires_at) if expires_at is not None else current.get("expires_at")
-        next_confidence = confidence if confidence is not None else current.get("confidence")
+        next_confidence = confidence
         next_source_type = source_type if source_type is not None else current["source_type"]
         next_source_ref = source_ref if source_ref is not None else current["source_ref"]
         next_sensitivity = sensitivity if sensitivity is not None else current.get("sensitivity", "normal")
