@@ -162,3 +162,4 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - apps/backend/app/main.py owns notification state transitions and bulk read APIs; list_notifications joins saved state and derives unread/high-priority counts.
 - apps/dashboard/index.html, app.js and styles.css provide unread/high-priority badges, per-item read/unread/dismiss controls and mark-all-read.
 - apps/backend/tests/test_notifications.py covers feed privacy, state persistence, priority and bulk-read behavior. Tests are intentionally not run until final consolidated verification.
+- Reminder notification IDs include the due timestamp so each recurrence can independently become unread; state updates validate that the source remains eligible for the current feed.
