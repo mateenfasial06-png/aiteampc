@@ -1879,6 +1879,24 @@ def update_notification_state(notification_id: str, payload: dict) -> dict:
     return {"id": notification_id, "state": state, "updated_at": now}
 
 
+
+@app.post("/api/v1/notifications/read-all", tags=["notifications"])
+def mark_all_notifications_read() -> dict:
+    """Mark every currently visible notification as read in one local transaction."""
+    feed = list_notifications(limit=100)
+    now = now_iso()
+    with get_connection() as connection:
+        for item in feed["items"]:
+            connection.execute(
+                """INSERT INTO notification_states(notification_id,state,updated_at)
+                   VALUES(?, 'read', ?)
+                   ON CONFLICT(notification_id) DO UPDATE SET state='read',updated_at=excluded.updated_at""",
+                (item["id"], now),
+            )
+    record_audit_event("notifications_marked_read", actor="local_user", target="all")
+    return {"updated": len(feed["items"]), "updated_at": now}
+
+
 @app.get("/api/v1/command-center", tags=["command-center"])
 def command_center_snapshot() -> dict:
     """Return a privacy-safe live summary for the local owner dashboard."""
