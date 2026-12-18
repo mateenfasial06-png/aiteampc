@@ -13,6 +13,7 @@ def test_default_setup_profile_has_nine_canonical_agents():
     assert profile["secondary_provider"] == "gemini"
     assert len(profile["enabled_agents"]) == 9
     assert profile["setup_completed"] is False
+    assert profile["use_feedback_personalization"] is True
 
 
 def test_setup_profile_accepts_owner_preferences():
@@ -46,3 +47,13 @@ def test_setup_profile_accepts_owner_preferences():
 def test_setup_profile_rejects_invalid_values(change):
     with pytest.raises(ValueError):
         validate_profile({**DEFAULT_PROFILE, **change})
+
+
+def test_setup_profile_can_disable_feedback_personalization():
+    profile = validate_profile({**DEFAULT_PROFILE, "use_feedback_personalization": False})
+    assert profile["use_feedback_personalization"] is False
+
+
+def test_setup_profile_rejects_non_boolean_feedback_personalization():
+    with pytest.raises(ValueError, match="use_feedback_personalization"):
+        validate_profile({**DEFAULT_PROFILE, "use_feedback_personalization": "yes"})
