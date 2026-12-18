@@ -395,7 +395,7 @@ function applyAppearanceSettings(){
 ['groq','gemini'].forEach(buildProviderSlots);
 const isLocalDashboard=['localhost','127.0.0.1'].includes(window.location.hostname);
 if(!isLocalDashboard){
- document.querySelectorAll('.key-slot input,.key-slot button,#testGroq,#testGemini,#groqTestSlot,#geminiTestSlot,#providerChatInput,#providerChatSend').forEach(function(el){el.disabled=true});
+ document.querySelectorAll('.key-slot input,.key-slot button,#testGroq,#testGemini,#groqTestSlot,#geminiTestSlot,#providerChatInput,#providerChatSend,#voiceInputButton').forEach(function(el){el.disabled=true});
  document.querySelectorAll('.provider-feedback').forEach(function(el){el.textContent='Hosted preview only. API keys and chat are enabled only from localhost on your own PC.'});
 }
 document.addEventListener('click',function(event){const button=event.target.closest('[data-save-key]');if(button&&isLocalDashboard)saveProviderKey(button.dataset.saveKey,Number(button.dataset.slot),button)});
@@ -1096,6 +1096,7 @@ $("#reminderForm")?.addEventListener("submit",async event=>{
  }catch(error){feedback.textContent="Reminder not saved. Check title, date and time."}
 });
 $("#refreshReminders")?.addEventListener("click",loadReminders);
+$("#notificationBell")?.addEventListener("click",()=>{navigate("tasks");loadReminders()});
 $("#enableBrowserNotifications")?.addEventListener("click",async()=>{
  if(!("Notification" in window)){showToast("Browser notifications are not supported.");return}
  const permission=await Notification.requestPermission();
