@@ -37,7 +37,8 @@ def _assignment_context(routing: dict, catalog: dict) -> str:
     for category, agent_id in sorted(routing.get("specialists", {}).items()):
         profile = catalog[agent_id]
         skills = ", ".join(profile.get("skills", []))
-        lines.append(f"- {category}: {agent_id} ({profile['role']}; skills: {skills})")
+        workflow_names = ", ".join(item["title"] for item in get_agent_skill(agent_id)["workflows"])
+        lines.append(f"- {category}: {agent_id} ({profile['role']}; skills: {skills}; workflows: {workflow_names})")
     return "SPECIALIST ROUTING MAP:\n" + "\n".join(lines)
 
 
