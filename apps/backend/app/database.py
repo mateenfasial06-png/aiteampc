@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 
 def _utc_now() -> str:
@@ -335,6 +335,21 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                 SELECT id, version, scope, owner_agent_id, project_id, content, category,
                        source_type, source_ref, NULL, NULL, 'normal', updated_at FROM memory_entries""")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (17, _utc_now()))
+        if 18 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS reminders (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 180),
+                    due_at TEXT NOT NULL,
+                    recurrence TEXT NOT NULL DEFAULT 'none' CHECK(recurrence IN ('none','daily','weekly')),
+                    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),
+                    last_notified_at TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_reminders_due_status ON reminders(status, due_at)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (18, _utc_now()))
         connection.commit()
 
 
