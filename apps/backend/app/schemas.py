@@ -138,6 +138,7 @@ class MaximusPlanCreate(BaseModel):
 
 class AgentPlanDecision(BaseModel):
     decision: Literal["approved", "rejected"]
+    feedback: str = Field(default="", max_length=1000)
 
 
 class AgentPlanStep(BaseModel):
