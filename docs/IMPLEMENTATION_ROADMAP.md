@@ -419,3 +419,12 @@ Remaining Phase 5 limitations:
 - Added dashboard progress cards, counts, progress bars and explicit navigation to Task Manager. The user must still decide whether to inspect, resume, cancel or start work.
 - Added regression tests for progress calculations, stale-run detection, failure attention, privacy filtering and disabled-MAXIMUS access.
 - Tests/build/runtime remain deferred to final consolidated verification.
+
+
+### MAXIMUS Memory Intelligence — 2026-12-18
+
+- Memory retrieval now accepts the current user request and ranks eligible memories by lexical relevance, then recency for ties. Matching content receives stronger weight than category/source metadata.
+- MAXIMUS chat uses the current message as its retrieval query. FALCON goal planning uses the requested goal to retrieve relevant owner/team/knowledge notes and selected-project notes. Specialist chat also ranks its own eligible memory against the current message.
+- Existing scope, owner, project-assignment, expiry, sensitivity and bounded-context rules remain in force. MAXIMUS cannot see another agent's private notes; FALCON planning does not receive agent-private notes; specialists remain isolated to their own private notes and explicitly assigned project memory.
+- Memory confidence is surfaced as provenance metadata when available; it does not grant authority or turn retrieved notes into instructions.
+- Added regression tests for query relevance ordering and scope/project/private-note isolation. Tests/build/runtime remain deferred to final consolidated verification.
