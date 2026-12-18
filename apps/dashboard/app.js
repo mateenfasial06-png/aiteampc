@@ -450,7 +450,7 @@ document.querySelector('#newMaximusConversation')?.addEventListener('click',func
 [['themeSetting','ai-army-theme'],['motionSetting','ai-army-motion'],['densitySetting','ai-army-density'],['accentSetting','ai-army-accent']].forEach(function(pair){document.querySelector('#'+pair[0]).addEventListener('change',function(event){localStorage.setItem(pair[1],event.target.value);applyAppearanceSettings()})});
 applyAppearanceSettings();
 const refreshOriginal=refreshFromApi;
-refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus();await loadCommandCenter();await loadNotifications();await loadMaximusWorkManager()};
+refreshFromApi=async function(){await refreshOriginal();document.querySelector('#runtimeSummary').textContent=apiAvailable?'LOCAL API CONNECTED':'PREVIEW MODE';await loadProviderStatus();await loadCommandCenter();await loadNotifications();await loadMaximusWorkManager();await loadMaximusBlockers()};
 refreshFromApi();
 
 
@@ -1229,6 +1229,34 @@ $("#maximusGoalForm")?.addEventListener("submit",async event=>{
  }catch(error){feedback.textContent="Plan could not be created. Check MAXIMUS is enabled and your saved primary provider has an API key."}
  finally{button.disabled=false}
 });
+
+function renderMaximusBlockers(data){
+ const counts=data.counts||{},summary=$("#maximusBlockerSummary"),target=$("#maximusBlockerList");
+ const labels=[["DEPENDENCIES",counts.blocked_dependency],["FAILED STEPS",counts.failed_step],["STALE WORKERS",counts.stale_worker],["QUEUED",counts.queued_waiting],["EMERGENCY STOP",counts.emergency_stop]];
+ summary.innerHTML=labels.map(([label,value])=>'<div class="maximus-blocker-metric"><small>'+label+'</small><strong>'+Number(value||0)+'</strong></div>').join("");
+ const reports=data.reports||[];
+ if(!reports.length){target.innerHTML='<div class="empty-state"><strong>No active blockers detected</strong><small>No queued, running or failed FALCON run currently needs diagnosis.</small></div>'}
+ else target.innerHTML=reports.map(report=>{
+  const cards=(report.blockers||[]).map(blocker=>{
+   const severity=blocker.severity==="high"?"high":blocker.severity==="medium"?"medium":"low";
+   const agent=blocker.agent_id?escapeHtml(blocker.agent_id.toUpperCase())+" • ":"";
+   const step=blocker.step?'<small>'+agent+escapeHtml(blocker.step)+'</small>':"";
+   const detail=blocker.dependency_state?"Dependency state: "+blocker.dependency_state:blocker.category?String(blocker.category).replaceAll("_"," "):"";
+   return '<div class="maximus-blocker-item severity-'+severity+'"><div><strong>'+escapeHtml(String(blocker.type||"blocker").replaceAll("_"," ").toUpperCase())+'</strong><span>'+severity.toUpperCase()+'</span></div>'+step+'<p>'+escapeHtml(blocker.reason||"Review saved run state.")+'</p>'+(detail?'<small>'+escapeHtml(detail)+'</small>':"")+'<p class="blocker-next"><b>Next safe step:</b> '+escapeHtml(blocker.next_action||"Review in Task Manager.")+'</p></div>';
+  }).join("");
+  return '<article class="maximus-blocker-run"><div class="maximus-blocker-run-head"><strong>RUN '+escapeHtml(String(report.run_id).slice(0,8).toUpperCase())+'</strong><span>'+escapeHtml(String(report.run_status||"unknown").toUpperCase())+'</span></div>'+cards+'</article>';
+ }).join("");
+ $("#maximusBlockerNotice").textContent=(data.emergency_stop?"EMERGENCY STOP ACTIVE. ":"")+"Likely causes are heuristic, not proof. No dependency, run, approval or safety setting was changed.";
+}
+async function loadMaximusBlockers(){
+ const button=$("#refreshMaximusBlockers"),summary=$("#maximusBlockerSummary"),target=$("#maximusBlockerList");
+ if(!apiAvailable){summary.textContent="Local backend offline. Start AI Army on your PC.";return}
+ if(button)button.disabled=true;summary.textContent="Checking saved dependencies, step errors and worker timestamps…";target.innerHTML="";
+ try{renderMaximusBlockers(await apiRequest("/maximus/blocker-intelligence"))}
+ catch(error){summary.textContent="Could not diagnose blockers. Check MAXIMUS setup and local backend."}
+ finally{if(button)button.disabled=false}
+}
+$("#refreshMaximusBlockers")?.addEventListener("click",loadMaximusBlockers);
 
 function renderMaximusWorkManager(data){
  const counts=data.counts||{},summary=$("#maximusWorkManagerSummary"),target=$("#maximusWorkManagerList");
