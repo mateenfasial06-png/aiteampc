@@ -211,3 +211,11 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/orchestration.py` supplies the current planning goal to owner/team/knowledge and selected-project memory retrieval.
 - `apps/backend/app/main.py` supplies the current user message to MAXIMUS and specialist memory retrieval.
 - `apps/backend/tests/test_memory_relevance.py` covers relevant-first retrieval and confirms private/project scope isolation. Tests are deferred to final verification.
+
+
+### MAXIMUS Learning & Feedback ownership
+
+- `apps/backend/app/schemas.py` adds a bounded optional feedback field to plan decisions.
+- `apps/backend/app/main.py` validates and persists explicit owner-written feedback as scoped user memory after a plan decision.
+- `apps/dashboard/app.js` presents an optional feedback field on pending FALCON plans and submits it with the user's approve/reject choice.
+- `apps/backend/tests/test_maximus_feedback.py` covers persistence, no inferred preference, and secret rejection. Tests remain deferred to final verification.
