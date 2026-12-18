@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 
 def _utc_now() -> str:
@@ -360,6 +360,21 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             )
             connection.execute("CREATE INDEX IF NOT EXISTS idx_notification_states_state ON notification_states(state, updated_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (19, _utc_now()))
+        if 20 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS agent_messages (
+                    id TEXT PRIMARY KEY,
+                    run_id TEXT NOT NULL REFERENCES task_runs(id) ON DELETE CASCADE,
+                    step_id TEXT NOT NULL REFERENCES run_steps(id) ON DELETE CASCADE,
+                    sender_agent_id TEXT NOT NULL,
+                    recipient_agent_id TEXT NOT NULL,
+                    message_type TEXT NOT NULL CHECK(message_type IN ('handoff','delegation')),
+                    payload_json TEXT NOT NULL CHECK(length(payload_json) BETWEEN 2 AND 12000),
+                    created_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_messages_run_created ON agent_messages(run_id, created_at, id)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (20, _utc_now()))
         connection.commit()
 
 
