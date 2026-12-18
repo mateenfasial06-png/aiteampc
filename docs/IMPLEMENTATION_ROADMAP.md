@@ -297,3 +297,15 @@ Remaining Phase 5 limitations:
 - The specialist prompt explicitly states model-only execution limits and prohibits claims of external actions. This contract does not enable tools or expand permissions.
 - Added focused regression coverage for valid envelopes, fenced JSON, missing/extra fields, wrong types, empty values and oversized evidence.
 - Tests remain unexecuted; all runtime, integration and Windows checks are deferred to the final verification phase.
+
+
+### First-run setup and owner personalization update — 2026-12-18
+
+- Added a local owner profile persisted in the existing SQLite system_state store; no parallel settings database or schema migration was introduced.
+- The profile supports an optional display name, Roman Urdu / English / Urdu response language, concise-stepwise / balanced / detailed response style, Groq/Gemini primary and backup provider order, and a validated enabled-agent list.
+- MAXIMUS and specialist direct chat now receive the saved language/style preferences; direct chat requests for disabled agents are rejected. Agent enablement does not grant or expand tool permissions.
+- Added authenticated local API routes to read/update the setup profile and inspect setup/provider readiness. The status endpoint reports only configured key-slot counts, never key values.
+- Existing provider credentials continue to use the OS credential store through keyring. No API key is copied into profile JSON, SQLite, audit metadata or dashboard state.
+- Added a first-run setup panel inside AI Core & Settings with editable owner preferences, agent selection, provider order, setup status and a shortcut to the existing read-only PC scanner. Hardware scanning remains opt-in and local; no scan report is uploaded or silently persisted by the profile.
+- Added validation regression tests for defaults, valid preferences, invalid provider pairs, unknown/duplicate/empty agent selections, overlong names and unsupported fields. Tests remain unexecuted; final consolidated verification is deferred.
+- Existing installations receive safe defaults and are not forced through a blocking wizard. The owner can reopen and update the profile from AI Core & Settings.
