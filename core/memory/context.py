@@ -46,6 +46,11 @@ def _format_context(agent_id: str, allowed_scopes: set[str], project_id: str = "
     return "\n".join(lines)
 
 
+def maximus_memory_context() -> str:
+    """MAXIMUS receives owner, own-private, team-shared and knowledge memory only."""
+    return _format_context("maximus", {"user", "agent_private", "team_shared", "knowledge"})
+
+
 def planning_memory_context() -> str:
     """FALCON may use user-approved user memory plus team and knowledge records."""
     return _format_context("falcon", {"user", "team_shared", "knowledge"})
