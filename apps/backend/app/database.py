@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 
 def _utc_now() -> str:
@@ -284,6 +284,33 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
             connection.execute("ALTER TABLE agent_plans ADD COLUMN project_id TEXT NOT NULL DEFAULT ''")
             connection.execute("CREATE INDEX IF NOT EXISTS idx_agent_plans_project ON agent_plans(project_id, created_at DESC)")
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (14, _utc_now()))
+        if 15 not in applied:
+            # Preserve existing user-created notes when the dashboard moves to scoped memory.
+            connection.execute(
+                """INSERT OR IGNORE INTO memory_entries
+                   (id, scope, owner_agent_id, project_id, content, category, source_type,
+                    source_ref, version, created_at, updated_at)
+                   SELECT id,
+                          CASE
+                            WHEN agent_id IN ('maximus','falcon') THEN 'user'
+                            WHEN agent_id='all' THEN 'team_shared'
+                            ELSE 'agent_private'
+                          END,
+                          CASE WHEN agent_id NOT IN ('all','maximus','falcon') THEN agent_id ELSE '' END,
+                          '',
+                          content,
+                          CASE
+                            WHEN category='preference' THEN 'user'
+                            WHEN category='goal' THEN 'user'
+                            WHEN category='project' THEN 'project'
+                            ELSE category
+                          END,
+                          'legacy_memory',
+                          'memories:' || id,
+                          1, created_at, updated_at
+                   FROM memories"""
+            )
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (15, _utc_now()))
         connection.commit()
 
 
