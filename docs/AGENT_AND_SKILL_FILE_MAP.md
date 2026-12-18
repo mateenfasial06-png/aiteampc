@@ -81,13 +81,13 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 ## 7. Project registry and memory integration
 
 - `core/projects/store.py` owns persistent project records and normalized agent assignments.
-- `apps/backend/app/database.py` owns schema migrations 14–15 for projects, assignments, plan-project links and legacy-memory preservation.
+- `apps/backend/app/database.py` owns schema migrations 14–16 for projects, assignments, plan-project links, legacy-memory preservation and optional project workspace binding.
 - `apps/backend/app/main.py` exposes authenticated local project and scoped-memory APIs.
 - `apps/backend/app/orchestration.py` binds FALCON draft plans to an optional selected project and validates planned agents.
 - `apps/backend/app/run_engine.py` revalidates project assignments before starting/recovering a run and before each specialist handoff.
 - `core/memory/context.py` performs bounded prompt retrieval. Project-scope notes are only included for agents assigned to the selected project.
 - `apps/dashboard/index.html` and `apps/dashboard/app.js` own project selection, assignment editing and scoped memory controls.
-- A project record does not yet grant access to a filesystem path. Workspace-root binding and per-project file access remain a later, separately approved implementation.
+- A project can bind and activate a previously selected local workspace folder. This switches the single active workspace selection; full per-project tool-context isolation remains pending and project selection alone is not filesystem permission.
 
 
 ## Department workflow registry — 2026-12-18
