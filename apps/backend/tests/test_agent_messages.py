@@ -110,3 +110,13 @@ def test_validated_specialist_handoff_is_persisted_and_relayed(tmp_path):
     assert (rows[1]["sender_agent_id"], rows[1]["recipient_agent_id"], rows[1]["message_type"]) == ("falcon", "maximus", "delegation")
     assert relay["evidence"]["findings"] == ["Two sources agree"]
     assert relay["from_agent"] == "ares"
+
+
+def test_specialist_handoff_rejects_oversized_serialized_envelope():
+    payload = {
+        "findings": ["x" * 1200 for _ in range(8)],
+        "assumptions": ["y" * 1200 for _ in range(8)],
+        "uncertainties": [], "evidence_limits": [], "completion_note": "Done",
+    }
+    with pytest.raises(ValueError):
+        run_engine._parse_specialist_handoff(json.dumps(payload))
