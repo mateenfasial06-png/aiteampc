@@ -128,6 +128,8 @@ def test_mark_all_notifications_read_and_reject_invalid_state(tmp_path, monkeypa
             ("audit-read-all-1", "emergency_stop_activated", "local_user", "system", "success", "{}", now),
         )
 
+    before_read = main.list_notifications()
+    assert before_read["high_priority_unread"] == 1
     result = main.mark_all_notifications_read()
     assert result["updated"] == 2
     snapshot = main.list_notifications()
