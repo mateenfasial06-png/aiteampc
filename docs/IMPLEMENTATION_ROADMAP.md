@@ -408,3 +408,14 @@ Remaining Phase 5 limitations:
 - New plans remain pending for explicit human review. Approval, enqueue and start are separate existing user actions; this endpoint never executes a run.
 - Added a dashboard goal form, saved-provider wiring and regression tests for pending-only creation, disabled/MAXIMUS/provider-key gates and credential rejection.
 - This is bounded goal decomposition, not autonomous unattended operation. Tests/build/runtime remain deferred to the final consolidated verification phase.
+
+
+### MAXIMUS Progress Intelligence — 2026-12-18
+
+- Added authenticated local GET /api/v1/maximus/progress-intelligence, a read-only snapshot of the latest 12 FALCON runs.
+- Reports run status, completed/total steps, progress percentage, active specialist, next queued/blocked step, and minutes since the last update.
+- Flags failed/interrupted runs for manual review and queued/running runs with no update for at least 15 minutes as potentially waiting. The threshold is a heuristic, not proof of a hung worker.
+- The response intentionally excludes user goal text, objectives, specialist outputs, errors, file paths and provider secrets.
+- Added dashboard progress cards, counts, progress bars and explicit navigation to Task Manager. The user must still decide whether to inspect, resume, cancel or start work.
+- Added regression tests for progress calculations, stale-run detection, failure attention, privacy filtering and disabled-MAXIMUS access.
+- Tests/build/runtime remain deferred to final consolidated verification.
