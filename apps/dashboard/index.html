@@ -180,7 +180,14 @@
           <div class="panel-heading"><div><p class="eyebrow">ADD A MEMORY</p><h3 id="memoryFormHeading">Save a note for your AI Army</h3></div><span class="live-tag">LOCAL SQLITE</span></div>
           <form id="memoryForm">
             <label for="memoryContent">MEMORY CONTENT</label>
-            <textarea id="memoryContent" maxlength="2000" rows="3" placeholder="Example: I prefer step-by-step instructions in Roman English." required></textarea>
+            <textarea id="memoryContent" maxlength="12000" rows="3" placeholder="Example: I prefer step-by-step instructions in Roman English." required></textarea>
+            <div class="memory-form-row memory-metadata-row">
+              <label>CONFIDENCE %<input id="memoryConfidence" type="number" min="0" max="100" step="1" placeholder="Unknown"></label>
+              <label>SOURCE TYPE<input id="memorySourceType" maxlength="80" value="user" placeholder="user / document / task"></label>
+              <label>SOURCE REFERENCE<input id="memorySourceRef" maxlength="1000" placeholder="Optional source ID or URL"></label>
+              <label>EXPIRES AT<input id="memoryExpiresAt" type="date"></label>
+              <label>SENSITIVITY<select id="memorySensitivity"><option value="normal">Normal</option><option value="personal">Personal</option><option value="restricted">Restricted • never used in AI context</option></select></label>
+            </div>
             <div class="memory-form-row">
               <label>CATEGORY<select id="memoryCategory"><option value="user">User / Preference</option><option value="agent_private">Agent-private notes</option><option value="team_shared">Team-shared decisions</option><option value="project">Project requirements</option><option value="knowledge">Knowledge / Research</option><option value="activity">Activity / Episodes</option><option value="finance_trading">Finance / Trading</option><option value="feedback">User feedback</option></select></label>
               <label>ACCESS SCOPE<select id="memoryScope"><option value="user">User</option><option value="agent_private">Agent private</option><option value="team_shared">Team shared</option><option value="project">Project</option><option value="knowledge">Knowledge</option></select></label>
@@ -192,7 +199,7 @@
           <p class="security-footnote">Do not save passwords, API keys, OTPs, private keys or sensitive personal information. You can edit or delete every saved note.</p>
           <p class="provider-feedback" id="memoryFeedback" aria-live="polite">Start the local PC app to use persistent memory.</p>
         </section>
-        <section class="panel memory-list-panel"><div class="panel-heading"><div><p class="eyebrow">SAVED NOTES</p><h3>Your approved memories</h3></div><button class="small-btn" id="refreshMemories" type="button">Refresh ↻</button></div><div id="memoryList" class="memory-list"><div class="empty-state"><span class="empty-icon">▧</span><strong>No memory loaded</strong><small>Connect the local backend to view your saved notes.</small></div></div></section>
+        <section class="panel memory-list-panel"><div class="panel-heading"><div><p class="eyebrow">SAVED NOTES • PROVENANCE • HISTORY</p><h3>Your approved memories</h3></div><button class="small-btn" id="refreshMemories" type="button">Refresh ↻</button></div><p class="security-footnote">Expired memories stay visible here until you delete them, but are excluded from agent context. Restricted memories are never sent to AI context.</p><div id="memoryList" class="memory-list"><div class="empty-state"><span class="empty-icon">▧</span><strong>No memory loaded</strong><small>Connect the local backend to view your saved notes.</small></div></div></section>
       </section>
       <section class="page" id="view-integrations">
         <div class="page-heading"><p class="eyebrow">LOCAL PC • BROWSER WORKFLOWS</p><h1>Local <em>Workflows</em></h1><p class="muted">AI Army uses the apps and browser sessions already open on your own PC. No GitHub, Vercel, Gmail or other app API tokens are required.</p></div>
