@@ -24,6 +24,7 @@ const FALLBACK_AGENTS = [
 const $=(s,root=document)=>root.querySelector(s);
 const $$=(s,root=document)=>[...root.querySelectorAll(s)];
 let AGENTS=[...FALLBACK_AGENTS];
+let AGENT_WORKFLOWS=[];
 let tasks=[];
 let apiAvailable=false;
 let maximusConversationId=null;
@@ -63,6 +64,14 @@ function openAgentPanel(id){
 }
 
 function renderAgents(){$("#overviewAgents").innerHTML=AGENTS.slice(0,6).map(agentCard).join("");$("#allAgents").innerHTML=AGENTS.map(agentCard).join("");$("#taskAgent").innerHTML=AGENTS.map(a=>`<option value="${a.id}">${a.name}</option>`).join("");renderAgentDock()}
+function renderAgentWorkflows(){
+ const target=$("#agentWorkflowList");if(!target)return;
+ if(!AGENT_WORKFLOWS.length){target.innerHTML='<div class="empty-state"><strong>Department workflows unavailable</strong><small>Start the local backend to load the specialist playbooks.</small></div>';return}
+ target.innerHTML=AGENT_WORKFLOWS.map(agent=>{
+  const workflows=(agent.workflows||[]).map(workflow=>'<article class="approval-card"><div class="approval-card-head"><strong>'+escapeHtml(workflow.title)+'</strong><span class="provider-state">'+escapeHtml(workflow.id)+'</span></div><p class="approval-tool">'+escapeHtml(workflow.trigger)+'</p><ol>'+workflow.steps.map(step=>'<li>'+escapeHtml(step)+'</li>').join('')+'</ol><p class="approval-tool"><strong>Deliverable:</strong> '+escapeHtml(workflow.deliverable)+'</p><p class="security-footnote"><strong>Guardrails:</strong> '+escapeHtml(workflow.guardrails)+'</p></article>').join('');
+  return '<section class="panel"><div class="panel-heading"><div><p class="eyebrow">DEPARTMENT</p><h3>'+escapeHtml(agent.name)+' — '+escapeHtml(agent.title)+'</h3></div><span class="live-tag">'+(agent.skills||[]).length+' SKILLS</span></div><div class="approval-list">'+workflows+'</div></section>';
+ }).join('');
+}
 
 function renderPcReport(report){
  const target=$("#pcScanResult");if(!target)return;
@@ -189,21 +198,24 @@ $("#projectForm")?.addEventListener("submit",async event=>{
 });
 function showToast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>t.classList.remove("show"),2600)}
 function setConnectionStatus(connected){const pill=$(".system-pill");if(pill){pill.innerHTML=connected?'<i></i> LOCAL API':'<i></i> UI PREVIEW';pill.style.color=connected?"var(--green)":"#aab8ca"}}
-function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="tasks"&&apiAvailable&&typeof loadProjects==="function")loadProjects();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(view){$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#currentSection").textContent=view.toUpperCase();$("#sidebar").classList.remove("open");if(view==="knowledge"&&typeof loadMemories==="function")loadMemories();if(view==="agents"&&apiAvailable&&typeof loadAgentWorkflows==="function")loadAgentWorkflows();if(view==="tasks"&&apiAvailable&&typeof loadProjects==="function")loadProjects();if(view==="security"&&typeof loadApprovals==="function")loadApprovals();if(view==="pc-operator"&&typeof loadDesktopStatus==="function")loadDesktopStatus();if(view==="tasks"&&typeof loadAgentPlans==="function")loadAgentPlans();window.scrollTo({top:0,behavior:"smooth"})}
+async function loadAgentWorkflows(){try{AGENT_WORKFLOWS=await apiRequest("/skills");renderAgentWorkflows()}catch{AGENT_WORKFLOWS=[];renderAgentWorkflows()}}
 async function refreshFromApi(){
  try{
-  const [agentsData,tasksData]=await Promise.all([apiRequest("/agents"),apiRequest("/tasks")]);
+  const [agentsData,tasksData,skillsData]=await Promise.all([apiRequest("/agents"),apiRequest("/tasks"),apiRequest("/skills")]);
   AGENTS=agentsData.map(a=>({...a,initials:a.name.slice(0,2),color:a.accent,desc:FALLBACK_AGENTS.find(x=>x.id===a.id)?.desc||"Specialist agent profile."}));
   tasks=tasksData.map(normalizeTask);
+  AGENT_WORKFLOWS=skillsData;
   apiAvailable=true;
   setConnectionStatus(true);
  }catch{
   apiAvailable=false;
   AGENTS=[...FALLBACK_AGENTS];
+  AGENT_WORKFLOWS=[];
   tasks=safeRead();
   setConnectionStatus(false);
  }
- renderAgents();renderTasks();
+ renderAgents();renderAgentWorkflows();renderTasks();
 }
 document.addEventListener("click",async e=>{
  const agent=e.target.closest("[data-agent-select]");if(agent){openAgentPanel(agent.dataset.agentSelect);return}
