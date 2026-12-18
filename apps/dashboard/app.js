@@ -1035,4 +1035,5 @@ $("#setupProfileForm")?.addEventListener("submit",async event=>{
 });
 $("#refreshSetupStatus")?.addEventListener("click",loadSetupProfile);
 $("#setupPcScan")?.addEventListener("click",runPcScan);
-$$('.nav-item[data-view="settings"]').forEach(button=>button.addEventListener("click",()=>loadSetupProfile()));
+$('.nav-item[data-view="settings"]').forEach(button=>button.addEventListener("click",()=>loadSetupProfile()));
+$('[data-go="settings"]').forEach(button=>button.addEventListener("click",()=>loadSetupProfile()));
