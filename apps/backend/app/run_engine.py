@@ -68,6 +68,8 @@ def _parse_specialist_handoff(raw: str) -> dict:
         "evidence_limits": [value.strip() for value in payload["evidence_limits"]],
         "completion_note": note.strip(),
     }
+    if len(json.dumps(normalized, ensure_ascii=False)) > 7500:
+        raise ValueError("Specialist handoff exceeded the safe serialized message limit.")
     return normalized
 
 
