@@ -361,6 +361,14 @@ def list_skills() -> list[dict]:
     return list_agent_skills()
 
 
+@app.get("/api/v1/skills/{agent_id}", tags=["skills"])
+def get_agent_workflows(agent_id: str) -> dict:
+    try:
+        return get_agent_skill(agent_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Agent skill department was not found.") from exc
+
+
 @app.get("/api/v1/agents", response_model=list[AgentRead], tags=["agents"])
 def list_agents() -> list[AgentRead]:
     return [AgentRead(**agent) for agent in get_agents()]
