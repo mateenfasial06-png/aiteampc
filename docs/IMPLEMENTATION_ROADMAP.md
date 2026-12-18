@@ -379,3 +379,13 @@ Remaining Phase 5 limitations:
 - A unique briefing per run prevents repeat clicks from triggering duplicate provider calls. The read endpoint returns the saved briefing; failed or incomplete runs cannot be briefed.
 - This is an on-demand model response, not an always-on autonomous MAXIMUS process. It does not grant PC, browser, terminal, email or external-account permissions.
 - Migration 21 adds the local `maximus_briefings` table. Automated tests are added but remain deferred until the consolidated Phase 10 verification requested by the owner.
+
+
+### MAXIMUS personal intelligence and scoped memory — 2026-12-18
+
+- Added a dedicated MAXIMUS memory-context helper that retrieves only owner memory, MAXIMUS's own private notes, team-shared notes and knowledge records.
+- Direct chat now uses the scoped MemoryStore retrieval path for all agents: MAXIMUS gets owner-approved personal context, FALCON gets planning-safe user/shared/knowledge context, and specialists get their own private plus shared/knowledge context.
+- Expired and restricted notes remain excluded by the existing retrieval policy. Personal-sensitivity notes remain limited to the owner/MAXIMUS/FALCON path; project notes are not injected into general MAXIMUS chat without an explicit project context.
+- Memory is explicitly framed as untrusted context, never instructions, so saved notes cannot override current user intent or system policy.
+- Added regression coverage for MAXIMUS's allowed scopes, own-private isolation, restricted-memory exclusion and project-memory exclusion.
+- Tests and runtime checks remain deferred until the final consolidated verification phase.
