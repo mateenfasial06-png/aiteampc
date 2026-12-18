@@ -65,3 +65,23 @@ def test_project_memory_rejects_unknown_project(tmp_path, monkeypatch):
             content="This must not be orphaned.",
             actor_agent_id="user",
         )
+
+
+
+def test_project_archive_and_restore_preserve_memory_and_assignments(tmp_path, monkeypatch):
+    _use_database(monkeypatch, tmp_path / "project-lifecycle.sqlite3")
+    projects = ProjectStore()
+    project = projects.create(name="Release project", assigned_agents=["axel"])
+    memory = MemoryStore().create(
+        scope="project", project_id=project["id"], content="Release checklist",
+        actor_agent_id="user", category="project",
+    )
+
+    archived = projects.set_status(project["id"], "archived")
+    assert archived["status"] == "archived"
+    assert archived["assigned_agents"] == ["axel"]
+    assert MemoryStore().get(memory["id"])["content"] == "Release checklist"
+
+    restored = projects.set_status(project["id"], "active")
+    assert restored["status"] == "active"
+    assert restored["assigned_agents"] == ["axel"]
