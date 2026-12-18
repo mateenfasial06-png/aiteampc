@@ -188,3 +188,11 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/main.py` owns GET `/api/v1/maximus/decision-briefing`, a read-only priority analysis over local task, run, approval, reminder and safety state.
 - `apps/dashboard/index.html`, `app.js` and `styles.css` own the explicit Analyze priorities panel and safe navigation to human review pages.
 - `apps/backend/tests/test_maximus_decisions.py` covers clear-state output, fail-safe Emergency Stop priority and disabled-MAXIMUS rejection. Tests remain deferred to final consolidated verification.
+
+
+### MAXIMUS Goal-to-Plan Engine ownership
+
+- `apps/backend/app/schemas.py` defines `MaximusPlanCreate`, a bounded owner goal and optional project ID.
+- `apps/backend/app/main.py` owns POST `/api/v1/maximus/plan`; it selects the saved primary provider and configured key slot, delegates to the existing validated FALCON planner, and persists a pending plan.
+- `apps/dashboard/index.html`, `app.js` and `styles.css` own the MAXIMUS goal form. The resulting plan appears in Task Manager for explicit approval.
+- `apps/backend/tests/test_maximus_planning.py` covers pending-only plan creation, disabled-agent/provider-key gates and credential-like prompt rejection. Tests remain deferred to final consolidated verification.
