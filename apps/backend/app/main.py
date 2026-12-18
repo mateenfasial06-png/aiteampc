@@ -24,7 +24,7 @@ from .safety import activate_emergency_stop, get_system_state
 from .setup_profile import get_profile, save_profile
 from .reminders import create_reminder, list_reminders, due_reminders, mark_reminder_notified, delete_reminder
 from .skill_loader import get_agent_skill, list_agent_skills
-from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, AgentPlanDecision, AgentPlanRead, ProjectCreate, ProjectAssignmentsUpdate, ProjectStatusUpdate, ProjectRead
+from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, MemoryCreate, MemoryUpdate, MemoryRead, ToolProposalCreate, ToolApprovalDecision, ToolApprovalRead, AgentPlanCreate, MaximusPlanCreate, AgentPlanDecision, AgentPlanRead, ProjectCreate, ProjectAssignmentsUpdate, ProjectStatusUpdate, ProjectRead
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
@@ -2036,6 +2036,47 @@ def mark_all_notifications_read() -> dict:
             )
     record_audit_event("notifications_marked_read", actor="local_user", target="all")
     return {"updated": len(feed["items"]), "updated_at": now}
+
+
+@app.post("/api/v1/maximus/plan", tags=["maximus"])
+def create_maximus_plan(payload: MaximusPlanCreate) -> AgentPlanRead:
+    """Turn an owner goal into a FALCON draft using saved provider preferences."""
+    profile = get_profile()
+    if "maximus" not in profile["enabled_agents"]:
+        raise HTTPException(status_code=403, detail="MAXIMUS is disabled in the owner setup profile.")
+    request_text = payload.request.strip()
+    lowered = request_text.casefold()
+    if any(marker in lowered for marker in ("api_key", "api key:", "password:", "password=", "secret:", "secret=", "token:", "otp:", "one-time code", "-----begin private key-----")):
+        raise HTTPException(status_code=422, detail="Do not send credentials or one-time codes to the planning model.")
+    provider = profile["primary_provider"]
+    configured = provider_status(provider)["slots"]
+    slot = next((number for number in range(1, 5) if configured.get(str(number))), None)
+    if slot is None:
+        raise HTTPException(status_code=409, detail="No API key is configured for your saved primary provider.")
+    model = "llama-3.3-70b-versatile" if provider == "groq" else "gemini-2.5-flash"
+    try:
+        steps = generate_plan(provider, slot, model, request_text, payload.project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="MAXIMUS could not prepare the plan. Check your saved provider key and network.") from exc
+    enabled = set(profile["enabled_agents"])
+    if any(step["agent_id"] not in enabled for step in steps):
+        raise HTTPException(status_code=422, detail="The generated plan includes a disabled agent. Enable the required agent or regenerate.")
+    now = now_iso()
+    plan_id = str(uuid4())
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO agent_plans(id, request, provider, model, plan_json, status, created_at, provider_slot, project_id)
+               VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)""",
+            (plan_id, request_text, provider, model, json.dumps(steps, ensure_ascii=False), now, slot, payload.project_id or ""),
+        )
+    record_audit_event("maximus_goal_plan_created", actor="maximus", target=plan_id,
+                       outcome="success", metadata={"step_count": len(steps), "provider": provider, "project_id": payload.project_id or ""})
+    return AgentPlanRead(
+        id=plan_id, request=request_text, provider=provider, model=model,
+        project_id=payload.project_id, plan=steps, status="pending", created_at=now, decided_at=None,
+    )
 
 
 @app.get("/api/v1/maximus/decision-briefing", tags=["maximus"])
