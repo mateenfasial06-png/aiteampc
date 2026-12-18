@@ -74,6 +74,9 @@ def test_work_manager_separates_draft_approval_from_explicit_run_start(tmp_path,
     assert by_id["run:queued-run"]["action_label"] == "Inspect queued run (Emergency Stop active)"
     assert "start" in result["notice"].lower()
     assert "private objective" not in str(result)
+    with get_connection(database) as connection:
+        saved = connection.execute("SELECT status FROM task_runs WHERE id='queued-run'").fetchone()
+    assert saved["status"] == "queued"
 
 
 def test_work_manager_flags_failed_interrupted_and_stale_runs_for_manual_review(tmp_path, monkeypatch):
@@ -120,3 +123,27 @@ def test_work_manager_requires_enabled_maximus(tmp_path, monkeypatch):
         main.maximus_work_manager()
 
     assert error.value.status_code == 403
+
+
+def test_work_manager_includes_due_reminders_without_acknowledging_them(tmp_path, monkeypatch):
+    database = _work_manager_db(tmp_path, monkeypatch)
+    due_at = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection(database) as connection:
+        connection.execute(
+            """INSERT INTO reminders
+               (id, title, due_at, recurrence, status, last_notified_at, created_at, updated_at)
+               VALUES ('reminder-1', 'Review project notes', ?, 'none', 'active', '', ?, ?)""",
+            (due_at, now, now),
+        )
+
+    result = main.maximus_work_manager()
+    reminder = next(item for item in result["items"] if item["id"] == "reminder:reminder-1")
+
+    assert reminder["state"] == "due"
+    assert reminder["action_label"] == "Review reminder"
+    assert result["counts"]["due_reminders"] == 1
+    with get_connection(database) as connection:
+        saved = connection.execute("SELECT status, last_notified_at FROM reminders WHERE id='reminder-1'").fetchone()
+    assert saved["status"] == "active"
+    assert saved["last_notified_at"] == ""
