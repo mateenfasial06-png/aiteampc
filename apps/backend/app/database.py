@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 
 def _utc_now() -> str:
@@ -389,6 +389,16 @@ def get_connection(path: Path = DATABASE_PATH) -> Iterator[sqlite3.Connection]:
     connection.execute("PRAGMA foreign_keys = ON")
     try:
         yield connection
+        if 19 not in applied:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS notification_states (
+                    notification_id TEXT PRIMARY KEY CHECK(length(notification_id) BETWEEN 1 AND 300),
+                    state TEXT NOT NULL DEFAULT 'unread' CHECK(state IN ('unread','read','dismissed')),
+                    updated_at TEXT NOT NULL
+                )"""
+            )
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_notification_states_state ON notification_states(state, updated_at DESC)")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (19, _utc_now()))
         connection.commit()
     except Exception:
         connection.rollback()
