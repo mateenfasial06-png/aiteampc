@@ -338,3 +338,13 @@ Remaining Phase 5 limitations:
 - Each agent summary includes running step count, queued work count and completed checklist task count. No task titles, prompts, step outputs or private project content are exposed.
 - Expanded the dashboard roster into nine live status cards and increased the recent audit activity feed to twelve safe event summaries.
 - Added regression assertions for enabled/disabled and queued/idle/disabled agent state derivation. Tests remain deferred until the final consolidated test phase.
+
+
+### Unified notification center — 2026-12-18
+
+- Added authenticated local GET /api/v1/notifications with a bounded 1–100 result limit.
+- The feed combines pending tool approvals, failed/completed FALCON runs from the last seven days, completed checklist tasks from the last seven days, due reminders, and recent denied/failed/emergency-stop audit events.
+- Feed entries have stable source IDs, severity, concise descriptions, timestamps and safe dashboard destinations. No tool arguments, approval detail JSON, private FALCON prompts/results, audit metadata, URLs or credentials are returned.
+- Added a dedicated Notification Center page, topbar count badge, sidebar count, manual refresh and automatic visible-tab refresh every ten seconds. Opening an item navigates to its review section; it never approves or executes anything.
+- Notification counts are live feed item counts, not unread counts; per-user read/acknowledgement persistence is not implemented in this phase.
+- Added regression tests for each feed source, sensitive-field exclusion and invalid result limits. Tests remain deferred until final consolidated verification.
