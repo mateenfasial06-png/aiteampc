@@ -2079,6 +2079,76 @@ def create_maximus_plan(payload: MaximusPlanCreate) -> AgentPlanRead:
     )
 
 
+@app.get("/api/v1/maximus/progress-intelligence", tags=["maximus"])
+def maximus_progress_intelligence() -> dict:
+    """Summarize durable FALCON run progress without exposing task results or executing actions."""
+    profile = get_profile()
+    if "maximus" not in profile["enabled_agents"]:
+        raise HTTPException(status_code=403, detail="MAXIMUS is disabled in the owner setup profile.")
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    with get_connection() as connection:
+        runs = connection.execute(
+            """SELECT id, status, recovery_state, created_at, updated_at
+               FROM task_runs ORDER BY updated_at DESC LIMIT 12"""
+        ).fetchall()
+        summaries = []
+        attention = []
+        counts = {"queued": 0, "running": 0, "failed": 0, "completed": 0}
+        for run in runs:
+            status_value = run["status"]
+            if status_value in counts:
+                counts[status_value] += 1
+            steps = connection.execute(
+                """SELECT step_index, title, agent_id, status, updated_at
+                   FROM run_steps WHERE run_id=? ORDER BY step_index""",
+                (run["id"],),
+            ).fetchall()
+            total = len(steps)
+            completed = sum(1 for step in steps if step["status"] == "completed")
+            active = next((step for step in steps if step["status"] == "running"), None)
+            upcoming = next((step for step in steps if step["status"] in {"queued", "blocked"}), None)
+            try:
+                updated_dt = datetime.fromisoformat(str(run["updated_at"]).replace("Z", "+00:00"))
+                if updated_dt.tzinfo is None:
+                    updated_dt = updated_dt.replace(tzinfo=timezone.utc)
+                stale_minutes = max(0, int((now_dt - updated_dt.astimezone(timezone.utc)).total_seconds() // 60))
+            except (TypeError, ValueError):
+                stale_minutes = None
+            stale = status_value in {"queued", "running"} and stale_minutes is not None and stale_minutes >= 15
+            item = {
+                "run_id": run["id"], "status": status_value,
+                "recovery_state": run["recovery_state"],
+                "created_at": run["created_at"], "updated_at": run["updated_at"],
+                "completed_steps": completed, "total_steps": total,
+                "progress_percent": int(completed / total * 100) if total else 0,
+                "active_step": ({"title": active["title"], "agent_id": active["agent_id"]} if active else None),
+                "next_step": ({"title": upcoming["title"], "agent_id": upcoming["agent_id"]} if upcoming else None),
+                "stale_minutes": stale_minutes, "needs_attention": status_value == "failed" or stale,
+            }
+            summaries.append(item)
+            if status_value == "failed":
+                attention.append({
+                    "run_id": run["id"], "priority": "high", "kind": "failed_run",
+                    "title": "FALCON run needs review",
+                    "reason": "This run failed or was interrupted. Review its saved progress before deciding whether to resume.",
+                })
+            elif stale:
+                attention.append({
+                    "run_id": run["id"], "priority": "medium", "kind": "stale_run",
+                    "title": "FALCON run may be waiting",
+                    "reason": f"No progress update for {stale_minutes} minutes. Check the local worker and run state.",
+                })
+    return {
+        "generated_at": now,
+        "mode": "read_only_progress_snapshot",
+        "counts": counts,
+        "runs": summaries,
+        "attention": attention[:8],
+        "notice": "Progress analysis is read-only. It does not resume, cancel, approve or start any run.",
+    }
+
+
 @app.get("/api/v1/maximus/decision-briefing", tags=["maximus"])
 def maximus_decision_briefing() -> dict:
     """Build a read-only, deterministic priority brief from current local work state."""
