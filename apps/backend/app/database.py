@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .config import DATABASE_PATH
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 
 def _utc_now() -> str:
@@ -311,6 +311,9 @@ def initialize_database(path: Path = DATABASE_PATH) -> None:
                    FROM memories"""
             )
             connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (15, _utc_now()))
+        if 16 not in applied:
+            connection.execute("ALTER TABLE projects ADD COLUMN workspace_path TEXT")
+            connection.execute("INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)", (16, _utc_now()))
         connection.commit()
 
 
