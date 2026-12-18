@@ -184,3 +184,28 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .voice-mic{min-width:42px;padding:10px}
 @media(max-width:800px){.reminder-form{grid-template-columns:1fr 1fr}.reminder-form button{grid-column:1/-1}}
 @media(max-width:480px){.reminder-form{grid-template-columns:1fr}.reminder-form button{grid-column:auto}.voice-options{align-items:flex-start;flex-direction:column}}
+
+
+.command-center-panel{margin:18px 0 26px}
+.command-center-actions{display:flex;align-items:center;gap:10px}
+.command-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.command-metrics article{padding:15px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.025);display:grid;gap:8px}
+.command-metrics small,.mini-section-title{font:9px var(--mono);letter-spacing:1px;color:var(--muted)}
+.command-metrics strong{font:700 25px var(--mono);color:var(--cyan)}
+.command-center-columns{display:grid;grid-template-columns:1fr 1.3fr;gap:20px;border-top:1px solid var(--line);padding-top:16px}
+.mini-section-title{margin-bottom:12px}
+.live-agent-roster{display:flex;flex-wrap:wrap;gap:8px}
+.live-agent{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--line);border-radius:20px;font-size:10px;color:#a7b7cc}
+.live-agent i{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.live-agent.disabled i{background:var(--muted)}
+.live-agent.disabled{opacity:.55}
+.live-activity-feed{display:grid;gap:10px;max-height:190px;overflow:auto}
+.live-activity-item{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:9px;align-items:center}
+.live-activity-item>div{display:grid;gap:3px;min-width:0}
+.live-activity-item strong{font-size:11px}
+.live-activity-item small,.live-activity-item time{font-size:9px;color:var(--muted)}
+.live-activity-item time{max-width:115px;text-align:right}
+.command-center-footer{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px;color:var(--muted);font:9px var(--mono)}
+.command-center-footer .safety-alert{color:var(--red);font-weight:800}
+@media(max-width:760px){.command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.command-center-columns{grid-template-columns:1fr}}
+@media(max-width:440px){.command-metrics article{padding:11px}.command-metrics strong{font-size:21px}.command-center-footer{flex-direction:column}}
