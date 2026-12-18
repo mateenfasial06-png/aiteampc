@@ -64,7 +64,9 @@ Each department contains one folder per independently loadable skill, using the 
 | `core/scheduler/engine.py` | Scheduler contract/engine | Check existing scheduler before adding |
 | `core/monitoring/health.py` | Health status | Reuse existing PC scanner/resource manager |
 | `core/recovery/policy.py` | Recovery rules | Connect backup implementation |
-| `core/projects/context.py` | Project context | Reuse existing workspace manager |
+| `core/projects/context.py` | Project context contract | Reuse existing workspace manager; do not treat project selection as filesystem permission |
+| `core/projects/store.py` | SQLite project registry and explicit agent assignments | Keep assignments normalized and validate against canonical agent catalogue |
+| `core/memory/context.py` | Bounded, scope-filtered prompt context | Never bypass MemoryStore or project assignment checks |
 | `core/voice/contracts.py` | Voice contracts | Add engines only after hardware check |
 
 ## 5. Backend adapter ownership
@@ -74,3 +76,15 @@ The existing `apps/backend/app/` remains the platform/API adapter layer. Existin
 ## 6. Local-only paths
 
 Runtime state belongs under ignored local directories such as `data/`, `memory/local/`, `logs/` and `backups/`. These are not committed. Never place API keys, tokens, cookies, personal memory databases or user project contents in Git.
+
+
+## 7. Project registry and memory integration
+
+- `core/projects/store.py` owns persistent project records and normalized agent assignments.
+- `apps/backend/app/database.py` owns schema migrations 14–15 for projects, assignments, plan-project links and legacy-memory preservation.
+- `apps/backend/app/main.py` exposes authenticated local project and scoped-memory APIs.
+- `apps/backend/app/orchestration.py` binds FALCON draft plans to an optional selected project and validates planned agents.
+- `apps/backend/app/run_engine.py` revalidates project assignments before starting/recovering a run and before each specialist handoff.
+- `core/memory/context.py` performs bounded prompt retrieval. Project-scope notes are only included for agents assigned to the selected project.
+- `apps/dashboard/index.html` and `apps/dashboard/app.js` own project selection, assignment editing and scoped memory controls.
+- A project record does not yet grant access to a filesystem path. Workspace-root binding and per-project file access remain a later, separately approved implementation.
