@@ -320,3 +320,12 @@ Remaining Phase 5 limitations:
 - Added browser-native voice dictation to MAXIMUS chat. Microphone capture starts only after the user presses the microphone control; captured text is submitted through the existing local chat API. Added opt-in browser text-to-speech for MAXIMUS replies.
 - Voice uses built-in browser speech recognition and speech synthesis; no third-party audio provider, audio recording upload or always-on microphone was added. Browser support and microphone permission are required.
 - Added regression tests for timezone validation, reminder CRUD behavior, one-time completion, recurring schedule advancement and invalid inputs. Tests remain unexecuted pending final consolidated verification.
+
+
+### Live command center telemetry — 2026-12-18
+
+- Added authenticated local GET /api/v1/command-center, returning aggregate task, FALCON run, pending approval and reminder counts; enabled/disabled canonical agent roster; setup completion; emergency-stop/automation safety state; and the latest eight audit event summaries.
+- The endpoint intentionally excludes task titles, reminder text, approval details, file paths, full URLs, provider secrets and audit metadata. It is a privacy-safe dashboard summary, not an event-log export.
+- Added a live overview panel with queued task count, active FALCON run count, pending approvals, active reminders, agent availability, recent system activity and safety state.
+- Dashboard refreshes the snapshot on initial API connection, manual refresh, tab visibility return and a 10-second visible-tab polling interval. Backend offline/error states are displayed explicitly.
+- Added a regression test that seeds local tasks, approvals, reminders and audit activity and verifies the aggregate response, disabled-agent status and safety flag. Tests remain unexecuted pending final consolidated verification.
