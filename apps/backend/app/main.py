@@ -257,6 +257,52 @@ def get_project(project_id: str) -> ProjectRead:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.post("/api/v1/projects/{project_id}/workspace/bind", response_model=ProjectRead, tags=["projects"])
+def bind_project_workspace(project_id: str) -> ProjectRead:
+    selected = workspace.current_workspace()
+    if not selected["selected"]:
+        raise HTTPException(status_code=409, detail="Choose a local workspace folder before binding it to this project.")
+    try:
+        verified = workspace.set_workspace(selected["workspace"]["path"])
+        project = ProjectStore().bind_workspace(project_id, verified["workspace"]["path"])
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail="The selected workspace folder is no longer available.") from exc
+    record_audit_event("project_workspace_bound", actor="local_user", target=project_id,
+                       metadata={"workspace_name": verified["workspace"]["name"]})
+    return ProjectRead(**project)
+
+
+@app.delete("/api/v1/projects/{project_id}/workspace", response_model=ProjectRead, tags=["projects"])
+def unbind_project_workspace(project_id: str) -> ProjectRead:
+    try:
+        project = ProjectStore().unbind_workspace(project_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    record_audit_event("project_workspace_unbound", actor="local_user", target=project_id)
+    return ProjectRead(**project)
+
+
+@app.post("/api/v1/projects/{project_id}/workspace/activate", tags=["projects"])
+def activate_project_workspace(project_id: str) -> dict:
+    try:
+        project = ProjectStore().get(project_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if project["status"] != "active":
+        raise HTTPException(status_code=409, detail="Restore this archived project before activating its workspace.")
+    if not project.get("workspace_path"):
+        raise HTTPException(status_code=409, detail="This project has no bound workspace folder.")
+    try:
+        selected = workspace.set_workspace(project["workspace_path"])
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=409, detail="The bound folder is unavailable. Choose and bind it again.") from exc
+    record_audit_event("project_workspace_activated", actor="local_user", target=project_id,
+                       metadata={"workspace_name": selected["workspace"]["name"]})
+    return {"project_id": project_id, **selected}
+
+
 @app.get("/api/v1/memory/scoped", tags=["memory"])
 def list_scoped_memory(agent_id: str = "user", limit: int = 200) -> list[dict]:
     if agent_id != "user" and agent_id not in get_agent_ids():
