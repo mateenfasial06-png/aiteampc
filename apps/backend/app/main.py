@@ -28,6 +28,7 @@ from .schemas import AgentRead, HealthRead, TaskCreate, TaskRead, TaskUpdate, Me
 from .session_security import validate_local_session
 from core.runtime.application import CoreApplication
 from core.memory.store import MemoryStore
+from core.memory.quality import analyze_memory_quality
 from core.memory.context import maximus_memory_context, planning_memory_context, specialist_memory_context
 from core.projects.store import ProjectStore
 
@@ -304,6 +305,19 @@ def activate_project_workspace(project_id: str) -> dict:
     record_audit_event("project_workspace_activated", actor="local_user", target=project_id,
                        metadata={"workspace_name": selected["workspace"]["name"]})
     return {"project_id": project_id, **selected}
+
+
+@app.get("/api/v1/memory/quality", tags=["memory"])
+def inspect_memory_quality() -> dict:
+    """Owner-only read-only quality scan across locally stored memories."""
+    try:
+        records = MemoryStore().list_for_agent("user", limit=200, include_expired=True)
+        result = analyze_memory_quality(records)
+        record_audit_event("memory_quality_scanned", actor="local_user",
+                           metadata={"scanned": result["scanned"], "issue_count": result["issue_count"]})
+        return result
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Memory quality scan is temporarily unavailable.") from exc
 
 
 @app.get("/api/v1/memory/scoped", tags=["memory"])
