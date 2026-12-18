@@ -247,3 +247,16 @@ body[data-density="compact"] .panel{padding:14px}body[data-density="compact"] .c
 .notification-copy small{font-family:var(--mono);letter-spacing:.5px}
 #sidebarNotificationCount{margin-left:auto;font:9px var(--mono);color:var(--cyan)}
 @media(max-width:600px){.notification-item{grid-template-columns:26px minmax(0,1fr);gap:9px}.notification-item>.small-btn{grid-column:2;justify-self:start}.notification-item-heading{align-items:flex-start;flex-direction:column;gap:3px}.notification-legend{gap:9px}}
+
+
+.notification-actions{display:flex;align-items:center;gap:8px}
+.notification-summary{font:10px var(--mono);color:var(--cyan);padding:10px 0}
+.notification-item.state-read{opacity:.68}
+.notification-item.state-unread .notification-copy>small{color:var(--cyan)}
+.notification-item.priority-high{box-shadow:inset 0 0 18px rgba(251,113,133,.045)}
+.notification-item.priority-high .notification-item-heading strong:after{content:"  HIGH";font:8px var(--mono);color:var(--red);letter-spacing:.5px}
+.notification-item-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.notification-item-actions .small-btn{font-size:9px;padding:7px 9px}
+.notification-item-actions .dismiss-notification{color:var(--muted)}
+.notification-badge.priority-alert{background:var(--red);box-shadow:0 0 0 3px rgba(251,113,133,.13),0 0 16px rgba(251,113,133,.35)}
+@media(max-width:760px){.notification-item{grid-template-columns:28px minmax(0,1fr)}.notification-item-actions{grid-column:2;justify-content:flex-start}.notification-actions{flex-wrap:wrap}}
