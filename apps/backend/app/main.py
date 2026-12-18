@@ -2047,10 +2047,7 @@ def maximus_decision_briefing() -> dict:
     now = now_iso()
     recommendations: list[dict] = []
     with get_connection() as connection:
-        safety = connection.execute(
-            "SELECT value FROM system_state WHERE key='emergency_stop'"
-        ).fetchone()
-        failed_runs = connection.execute(
+            failed_runs = connection.execute(
             """SELECT r.id, r.updated_at, p.request FROM task_runs r
                JOIN agent_plans p ON p.id=r.plan_id
                WHERE r.status='failed' ORDER BY r.updated_at DESC LIMIT 3"""
@@ -2069,7 +2066,7 @@ def maximus_decision_briefing() -> dict:
         active_runs = connection.execute(
             "SELECT id, updated_at FROM task_runs WHERE status IN ('queued','running') ORDER BY created_at ASC LIMIT 3"
         ).fetchall()
-    stop_active = bool(safety and str(safety["value"]).lower() in {"1", "true", "yes", "active"})
+    stop_active = bool(get_system_state().get("emergency_stop", True))
     if stop_active:
         recommendations.append({"id":"safety-review","priority":"critical","kind":"safety","title":"Emergency Stop is active","reason":"Review the safety state before considering any automation.","target":"/security","requires_user_action":True})
     for row in failed_runs:
