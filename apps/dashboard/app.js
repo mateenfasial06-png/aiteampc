@@ -1230,6 +1230,31 @@ $("#maximusGoalForm")?.addEventListener("submit",async event=>{
  finally{button.disabled=false}
 });
 
+function renderMaximusRecovery(data){
+ const counts=data.counts||{},summary=$("#maximusRecoverySummary"),target=$("#maximusRecoveryList");
+ summary.innerHTML='<div class="maximus-recovery-metric"><small>ELIGIBLE</small><strong>'+Number(counts.eligible||0)+'</strong></div><div class="maximus-recovery-metric"><small>BLOCKED</small><strong>'+Number(counts.blocked||0)+'</strong></div>';
+ const reports=data.reports||[];
+ if(!reports.length){target.innerHTML='<div class="empty-state"><strong>No interrupted runs need recovery</strong><small>There are no restart-interrupted FALCON runs in the recent history.</small></div>'}
+ else target.innerHTML=reports.map(report=>{
+  const reasons=report.reasons||[];
+  return '<article class="maximus-recovery-card '+(report.eligible?"eligible":"blocked")+'"><div class="maximus-recovery-head"><strong>RUN '+escapeHtml(String(report.run_id).slice(0,8).toUpperCase())+'</strong><span>'+(report.eligible?"ELIGIBLE":"BLOCKED")+'</span></div>'+(reasons.length?'<ul>'+reasons.map(reason=>'<li>'+escapeHtml(reason)+'</li>').join("")+'</ul>':'<p>Persisted recovery checks passed. Runtime gates will be checked again when you choose Resume.</p>')+'<p class="recovery-next">'+escapeHtml(report.next_step||"Review in Task Manager.")+'</p><button class="small-btn" type="button" data-recovery-open="tasks">Open Task Manager</button></article>';
+ }).join("");
+ $("#maximusRecoveryNotice").textContent=data.notice||"Read-only eligibility snapshot. Resume remains an explicit user action.";
+}
+async function loadMaximusRecovery(){
+ const button=$("#refreshMaximusRecovery"),summary=$("#maximusRecoverySummary"),target=$("#maximusRecoveryList");
+ if(!apiAvailable){summary.textContent="Local backend offline. Start AI Army on your PC.";return}
+ if(button)button.disabled=true;summary.textContent="Checking interrupted-run recovery rules…";target.innerHTML="";
+ try{renderMaximusRecovery(await apiRequest("/maximus/recovery-advisor"))}
+ catch(error){summary.textContent="Recovery eligibility is unavailable. Check MAXIMUS setup and local backend."}
+ finally{if(button)button.disabled=false}
+}
+$("#refreshMaximusRecovery")?.addEventListener("click",loadMaximusRecovery);
+$("#maximusRecoveryList")?.addEventListener("click",event=>{
+ if(!event.target.closest("[data-recovery-open]"))return;
+ navigate("tasks");loadAgentRuns();
+});
+
 function renderMaximusBlockers(data){
  const counts=data.counts||{},summary=$("#maximusBlockerSummary"),target=$("#maximusBlockerList");
  const labels=[["DEPENDENCIES",counts.blocked_dependency],["FAILED STEPS",counts.failed_step],["STALE WORKERS",counts.stale_worker],["QUEUED",counts.queued_waiting],["EMERGENCY STOP",counts.emergency_stop]];
