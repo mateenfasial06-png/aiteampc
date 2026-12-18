@@ -58,6 +58,8 @@ def generate_plan(
     specialists = routing_policy["specialists"]
     configured_agents = set(specialists.values()) | {routing["default_agent"], routing["coordinator"]}
     if enabled_agent_ids is not None:
+        if routing["coordinator"] not in enabled_agent_ids:
+            raise ValueError("FALCON must be enabled to coordinate this plan.")
         configured_agents &= set(enabled_agent_ids)
     project = None
     if project_id:
@@ -72,7 +74,8 @@ def generate_plan(
             raise ValueError("Selected project has no assigned agents configured for FALCON routing.")
     if not configured_agents:
         raise ValueError("No enabled agents are available for this FALCON plan.")
-    skill_assignments = _assignment_context(routing_policy, catalog)
+    prompt_routing = {**routing_policy, "specialists": {category: agent_id for category, agent_id in specialists.items() if agent_id in configured_agents}}
+    skill_assignments = _assignment_context(prompt_routing, catalog)
     profile = owner_profile or {}
     language = profile.get("language", "roman_urdu")
     style = profile.get("response_style", "concise_stepwise")
