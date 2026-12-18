@@ -118,6 +118,7 @@ class ProjectRead(BaseModel):
     description: str
     status: Literal["active", "archived"]
     assigned_agents: list[str]
+    workspace_path: str | None = None
     created_at: str
     updated_at: str
 
