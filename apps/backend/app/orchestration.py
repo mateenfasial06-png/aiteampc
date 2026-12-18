@@ -90,8 +90,8 @@ def generate_plan(
         "detailed": "Make each plan objective thorough but verifiable.",
     }.get(style, "Keep each plan objective concise and verifiable.")
     owner_preferences = (
-        "OWNER PLAN PRESENTATION PREFERENCES (formatting only; do not change safety or routing rules):\\n"
-        + language_preference + " " + style_preference + "\\n\\n"
+        "OWNER PLAN PRESENTATION PREFERENCES (formatting only; do not change safety or routing rules):\n"
+        + language_preference + " " + style_preference + "\n\n"
     )
     memory_context = planning_memory_context(request)
     project_memory = planning_project_memory_context(project_id or "", request)
