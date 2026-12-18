@@ -1096,7 +1096,7 @@ $("#reminderForm")?.addEventListener("submit",async event=>{
  }catch(error){feedback.textContent="Reminder not saved. Check title, date and time."}
 });
 $("#refreshReminders")?.addEventListener("click",loadReminders);
-$("#notificationBell")?.addEventListener("click",()=>{navigate("tasks");loadReminders()});
+$("#notificationBell")?.addEventListener("click",()=>{navigate("notifications");loadNotifications()});
 $("#enableBrowserNotifications")?.addEventListener("click",async()=>{
  if(!("Notification" in window)){showToast("Browser notifications are not supported.");return}
  const permission=await Notification.requestPermission();
@@ -1154,7 +1154,41 @@ $("#refreshCommandCenter")?.addEventListener("click",loadCommandCenter);
 let commandCenterPoll=null;
 function startCommandCenterPolling(){
  if(commandCenterPoll)clearInterval(commandCenterPoll);
- commandCenterPoll=setInterval(()=>{if(document.visibilityState==="visible")loadCommandCenter()},10000);
+ commandCenterPoll=setInterval(()=>{if(document.visibilityState==="visible"){loadCommandCenter();loadNotifications()}},10000);
 }
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadCommandCenter()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){loadCommandCenter();loadNotifications()}});
 startCommandCenterPolling();
+
+
+function renderNotifications(data){
+ const items=data.items||[];
+ const total=Number(data.total||0);
+ const badge=$("#notificationBadge"),side=$("#sidebarNotificationCount");
+ badge.textContent=total>99?"99+":String(total);badge.hidden=total===0;
+ side.textContent=total>99?"99+":String(total);
+ $("#notificationTotal").textContent=String(total);
+ const target=$("#notificationList");
+ if(!items.length){target.innerHTML='<div class="empty-state"><span class="empty-icon">✓</span><strong>All clear</strong><small>No pending approvals, due reminders or recent completion events.</small></div>';return}
+ target.innerHTML=items.map(item=>{
+  const severity=["danger","warning","success"].includes(item.severity)?item.severity:"warning";
+  const icon=severity==="danger"?"!":severity==="success"?"✓":"•";
+  return '<article class="notification-item severity-'+severity+'"><span class="notification-icon">'+icon+'</span><div class="notification-copy"><div class="notification-item-heading"><strong>'+escapeHtml(item.title)+'</strong><time>'+escapeHtml(localDateLabel(item.created_at))+'</time></div><p>'+escapeHtml(item.description||"")+'</p><small>'+escapeHtml(String(item.kind||"event").replaceAll("_"," ").toUpperCase())+'</small></div><button class="small-btn" type="button" data-notification-view="'+escapeHtml(item.action_view||"overview")+'">Open</button></article>'
+ }).join("");
+}
+async function loadNotifications(){
+ const feedback=$("#notificationFeedback");
+ if(!apiAvailable){if(feedback)feedback.textContent="Local backend offline. Start AI Army on your PC.";return}
+ try{
+  const data=await apiRequest("/notifications?limit=40");
+  renderNotifications(data);
+  if(feedback)feedback.textContent="Synced from local database • "+new Date(data.generated_at).toLocaleTimeString();
+ }catch(error){if(feedback)feedback.textContent="Could not load notifications. Check the local backend."}
+}
+$("#refreshNotifications")?.addEventListener("click",loadNotifications);
+$("#notificationList")?.addEventListener("click",event=>{
+ const button=event.target.closest("[data-notification-view]");if(!button)return;
+ const view=button.dataset.notificationView;
+ navigate(["security","tasks","overview"].includes(view)?view:"overview");
+ if(view==="security")loadApprovals();
+ if(view==="tasks"){loadReminders();loadAgentPlans()}
+});
