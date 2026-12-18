@@ -316,8 +316,9 @@ $("#falconRunList")?.addEventListener("click",async event=>{
    const payload=message.payload||{},evidence=payload.evidence||payload;
    const findings=Array.isArray(evidence.findings)?evidence.findings:[];
    const note=typeof evidence.completion_note==="string"?evidence.completion_note:"";
-   const summary=note||findings.join(" • ")||"Structured handoff recorded.";
-   return '<li><div class="notification-item-heading"><strong>'+escapeHtml(message.sender_agent_id.toUpperCase())+' → '+escapeHtml(message.recipient_agent_id.toUpperCase())+'</strong><time>'+escapeHtml(localDateLabel(message.created_at))+'</time></div><small>'+escapeHtml(message.message_type.toUpperCase())+'</small><p>'+escapeHtml(summary)+'</p>'+(findings.length?'<ul>'+findings.map(value=>'<li>'+escapeHtml(value)+'</li>').join("")+'</ul>':'')+(Array.isArray(evidence.uncertainties)&&evidence.uncertainties.length?'<p class="security-footnote">Uncertainties: '+escapeHtml(evidence.uncertainties.join(" • "))+'</p>':'')+'</li>';
+   const summary=note||(typeof evidence.summary==="string"?evidence.summary:"")||findings.join(" • ")||"Structured handoff recorded.";
+   const gaps=Array.isArray(evidence.gaps)?evidence.gaps:[];
+   return '<li><div class="notification-item-heading"><strong>'+escapeHtml(message.sender_agent_id.toUpperCase())+' → '+escapeHtml(message.recipient_agent_id.toUpperCase())+'</strong><time>'+escapeHtml(localDateLabel(message.created_at))+'</time></div><small>'+escapeHtml(message.message_type.toUpperCase())+(evidence.verdict?' • '+escapeHtml(String(evidence.verdict).toUpperCase()):'')+'</small><p>'+escapeHtml(summary)+'</p>'+(findings.length?'<ul>'+findings.map(value=>'<li>'+escapeHtml(value)+'</li>').join("")+'</ul>':'')+(gaps.length?'<p class="security-footnote">Gaps: '+escapeHtml(gaps.join(" • "))+'</p>':'')+(Array.isArray(evidence.uncertainties)&&evidence.uncertainties.length?'<p class="security-footnote">Uncertainties: '+escapeHtml(evidence.uncertainties.join(" • "))+'</p>':'')+'</li>';
   }).join("")+'</ol>';
  }catch(error){root.textContent="Could not load agent conversation."}
  finally{button.disabled=false;button.textContent="Hide agent conversation"}
