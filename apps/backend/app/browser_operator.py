@@ -71,10 +71,16 @@ def screenshot() -> dict:
 def navigate(url: str) -> dict:
     if not isinstance(url, str) or len(url) > 2048 or any(ch.isspace() for ch in url):
         raise ValueError("Enter a valid public HTTPS URL.")
-    parsed = urlsplit(url)
-    host = (parsed.hostname or "").casefold().rstrip(".")
+    try:
+        parsed = urlsplit(url)
+        host = (parsed.hostname or "").casefold().rstrip(".")
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("URL is malformed.") from exc
     if parsed.scheme.casefold() != "https" or not host or parsed.username or parsed.password:
         raise ValueError("Only public HTTPS URLs without embedded credentials are allowed.")
+    if port not in (None, 443):
+        raise ValueError("Only the standard HTTPS port is allowed.")
     if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
         raise ValueError("Local and internal network addresses are blocked.")
     from ipaddress import ip_address
