@@ -257,11 +257,15 @@ def list_scoped_memory(agent_id: str = "user", limit: int = 200) -> list[dict]:
 @app.post("/api/v1/memory/scoped", status_code=status.HTTP_201_CREATED, tags=["memory"])
 def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
     try:
-        return MemoryStore().create(
+        entry = MemoryStore().create(
             scope=payload.scope, content=payload.content, actor_agent_id="user",
             owner_agent_id=payload.owner_agent_id, project_id=payload.project_id,
             category=payload.category, source_type=payload.source_type, source_ref=payload.source_ref,
         )
+        record_audit_event("scoped_memory_created", actor="local_user", target=entry["id"],
+                           metadata={"scope": entry["scope"], "category": entry["category"],
+                                     "project_id": entry["project_id"]})
+        return entry
     except (ValueError, PermissionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -269,7 +273,10 @@ def create_scoped_memory(payload: ScopedMemoryCreatePayload) -> dict:
 @app.patch("/api/v1/memory/scoped/{memory_id}", tags=["memory"])
 def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> dict:
     try:
-        return MemoryStore().update(memory_id, payload.content, actor_agent_id="user")
+        entry = MemoryStore().update(memory_id, payload.content, actor_agent_id="user")
+        record_audit_event("scoped_memory_updated", actor="local_user", target=memory_id,
+                           metadata={"scope": entry["scope"], "version": entry["version"]})
+        return entry
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ValueError, PermissionError) as exc:
@@ -279,7 +286,10 @@ def update_scoped_memory(memory_id: str, payload: ScopedMemoryUpdatePayload) -> 
 @app.delete("/api/v1/memory/scoped/{memory_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["memory"])
 def delete_scoped_memory(memory_id: str) -> Response:
     try:
+        entry = MemoryStore().get(memory_id)
         MemoryStore().delete(memory_id, actor_agent_id="user")
+        record_audit_event("scoped_memory_deleted", actor="local_user", target=memory_id,
+                           metadata={"scope": entry["scope"], "category": entry["category"]})
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except PermissionError as exc:
@@ -336,7 +346,7 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
             (plan_id, request_text, payload.provider, payload.model, json.dumps(steps, ensure_ascii=False), now, payload.slot, payload.project_id or ""),
         )
     record_audit_event("agent_plan_created", actor="falcon", target=plan_id,
-                       outcome="success", metadata={"step_count": len(steps), "provider": payload.provider})
+                       outcome="success", metadata={"step_count": len(steps), "provider": payload.provider, "project_id": payload.project_id or ""})
     return AgentPlanRead(
         id=plan_id, request=request_text, provider=payload.provider, model=payload.model,
         project_id=payload.project_id, plan=steps, status="pending", created_at=now, decided_at=None,
