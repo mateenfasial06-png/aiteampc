@@ -428,3 +428,12 @@ Remaining Phase 5 limitations:
 - Existing scope, owner, project-assignment, expiry, sensitivity and bounded-context rules remain in force. MAXIMUS cannot see another agent's private notes; FALCON planning does not receive agent-private notes; specialists remain isolated to their own private notes and explicitly assigned project memory.
 - Memory confidence is surfaced as provenance metadata when available; it does not grant authority or turn retrieved notes into instructions.
 - Added regression tests for query relevance ordering and scope/project/private-note isolation. Tests/build/runtime remain deferred to final consolidated verification.
+
+
+### MAXIMUS Learning & Feedback Engine — 2026-12-18
+
+- FALCON plan review now accepts optional owner-written feedback alongside the existing explicit approve/reject decision.
+- Only written feedback is persisted as a user-scoped memory item (category `feedback`, source type `plan_feedback`, confidence 0.80, linked to the plan ID). A bare approval or rejection does not infer or save a preference.
+- Feedback is checked for credential-like content before the plan decision is committed. It is retrieved later through the existing bounded, scope-safe MAXIMUS/FALCON memory context and remains untrusted reference data.
+- No plan is enqueued or executed by feedback submission; approval remains a separate review state and queue/start remain explicit actions.
+- Added regression tests for explicit feedback persistence, no inferred preference from bare decisions, and credential rejection. Tests/build/runtime remain deferred to final consolidated verification.
