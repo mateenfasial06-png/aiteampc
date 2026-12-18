@@ -237,9 +237,10 @@ document.addEventListener("click",async e=>{
  const planDecision=e.target.closest("[data-plan-decision]");
  if(planDecision){
   const id=planDecision.dataset.planId,decision=planDecision.dataset.planDecision;
+  const feedback=planDecision.closest(".approval-card")?.querySelector("[data-plan-feedback]")?.value.trim()||"";
   planDecision.disabled=true;
   try{
-   await apiRequest("/plans/"+encodeURIComponent(id)+"/decision",{method:"POST",body:JSON.stringify({decision})});
+   await apiRequest("/plans/"+encodeURIComponent(id)+"/decision",{method:"POST",body:JSON.stringify({decision,feedback})});
    showToast(decision==="approved"?"Plan approved for review. No actions were run.":"Plan rejected.");
    await loadAgentPlans();
   }catch(error){showToast("Plan decision could not be saved.")}
@@ -258,7 +259,7 @@ function renderAgentPlans(plans){
  root.innerHTML=plans.map(plan=>{
   const project=loadedProjects.find(item=>item.id===plan.project_id);
   const steps=plan.plan.map((step,index)=>'<li><strong>'+escapeHtml(step.title)+'</strong> <span class="approval-agent">'+escapeHtml(step.agent_id.toUpperCase())+'</span><p class="approval-tool">'+escapeHtml(step.objective)+'</p></li>').join("");
-  const actions=plan.status==="pending"?'<div class="approval-actions"><button class="small-btn" data-plan-decision="approved" data-plan-id="'+escapeHtml(plan.id)+'">Approve plan</button><button class="small-btn" data-plan-decision="rejected" data-plan-id="'+escapeHtml(plan.id)+'">Reject</button></div>':(plan.status==="approved"?'<div class="approval-actions"><button class="small-btn" data-plan-enqueue="'+escapeHtml(plan.id)+'">Queue approved plan</button></div>':"");
+  const actions=plan.status==="pending"?'<label class="approval-tool" for="plan-feedback-'+escapeHtml(plan.id)+'">Optional feedback (MAXIMUS can use this in future plans)</label><textarea id="plan-feedback-'+escapeHtml(plan.id)+'" data-plan-feedback maxlength="1000" placeholder="e.g. Keep plans shorter, assign research before outreach, avoid paid tools."></textarea><div class="approval-actions"><button class="small-btn" data-plan-decision="approved" data-plan-id="'+escapeHtml(plan.id)+'">Approve plan</button><button class="small-btn" data-plan-decision="rejected" data-plan-id="'+escapeHtml(plan.id)+'">Reject</button></div>':(plan.status==="approved"?'<div class="approval-actions"><button class="small-btn" data-plan-enqueue="'+escapeHtml(plan.id)+'">Queue approved plan</button></div>':"");
   return '<article class="approval-card"><div class="approval-card-head"><span class="approval-agent">FALCON • '+escapeHtml(plan.provider.toUpperCase())+'</span><span class="approval-status '+escapeHtml(plan.status)+'">'+escapeHtml(plan.status.toUpperCase())+'</span></div><h4>'+escapeHtml(plan.request)+'</h4><p class="approval-tool">'+escapeHtml(plan.model)+' • '+plan.plan.length+' planned steps'+(project?' • Project: '+escapeHtml(project.name):' • General task')+'</p><ol>'+steps+'</ol>'+actions+(plan.status==="approved"?'<p class="security-footnote">Plan approved for review only. No tasks or PC actions have been executed.</p>':"")+'</article>';
  }).join("");
 }
