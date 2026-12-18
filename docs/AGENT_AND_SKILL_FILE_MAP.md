@@ -196,3 +196,10 @@ Runtime state belongs under ignored local directories such as `data/`, `memory/l
 - `apps/backend/app/main.py` owns POST `/api/v1/maximus/plan`; it selects the saved primary provider and configured key slot, delegates to the existing validated FALCON planner, and persists a pending plan.
 - `apps/dashboard/index.html`, `app.js` and `styles.css` own the MAXIMUS goal form. The resulting plan appears in Task Manager for explicit approval.
 - `apps/backend/tests/test_maximus_planning.py` covers pending-only plan creation, disabled-agent/provider-key gates and credential-like prompt rejection. Tests remain deferred to final consolidated verification.
+
+
+### MAXIMUS Progress Intelligence ownership
+
+- `apps/backend/app/main.py` owns GET `/api/v1/maximus/progress-intelligence`; it reads only run/step status metadata and omits prompts, objectives, outputs and errors.
+- `apps/dashboard/index.html`, `app.js` and `styles.css` own the FALCON Run Health panel, progress cards and manual Task Manager navigation.
+- `apps/backend/tests/test_maximus_progress.py` covers progress aggregation, stale/failed attention, privacy filtering and disabled-MAXIMUS access. Tests are deferred to final verification.
