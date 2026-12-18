@@ -1,5 +1,7 @@
-"""SQLite-backed scoped memory store with explicit role visibility."""
+"""SQLite-backed scoped memory store with provenance, expiry and revision history."""
 from __future__ import annotations
+
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from core.memory.scopes import MemoryScope
@@ -10,10 +12,33 @@ except ModuleNotFoundError:
     from apps.backend.app.database import get_connection
 
 
+ALLOWED_CATEGORIES = {
+    "user", "agent_private", "team_shared", "project", "knowledge",
+    "activity", "finance_trading", "feedback", "preference", "goal", "fact",
+}
+ALLOWED_SENSITIVITY = {"normal", "personal", "restricted"}
+
+
+def _normalize_expiry(value: str | None) -> str | None:
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str) or len(value) > 40:
+        raise ValueError("Expiry must be an ISO date or datetime.")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("Expiry must be an ISO date or datetime.") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
 class MemoryStore:
     def create(self, *, scope: str, content: str, actor_agent_id: str,
                owner_agent_id: str = "", project_id: str = "", category: str = "fact",
                source_type: str = "user", source_ref: str = "",
+               confidence: float | None = None, expires_at: str | None = None,
+               sensitivity: str = "normal",
                assigned_project_ids: set[str] | None = None) -> dict:
         selected = MemoryScope(scope)
         if selected != MemoryScope.AGENT_PRIVATE:
@@ -39,26 +64,37 @@ class MemoryStore:
                 ProjectStore().get(project_id)
             except KeyError as exc:
                 raise ValueError("Project memory must reference an existing project.") from exc
-        allowed_categories = {
-            "user", "agent_private", "team_shared", "project", "knowledge",
-            "activity", "finance_trading", "feedback", "preference", "goal", "fact",
-        }
-        if category not in allowed_categories:
+        if category not in ALLOWED_CATEGORIES:
             raise ValueError("Memory category is not registered.")
         if len(source_ref) > 1000 or len(category) > 80 or len(source_type) > 80:
             raise ValueError("Memory metadata exceeds its size limit.")
+        if confidence is not None and (isinstance(confidence, bool) or not 0 <= confidence <= 1):
+            raise ValueError("Confidence must be between 0 and 1.")
+        if sensitivity not in ALLOWED_SENSITIVITY:
+            raise ValueError("Memory sensitivity is not registered.")
+        expiry = _normalize_expiry(expires_at)
         memory_id = str(uuid4())
         with get_connection() as connection:
             connection.execute(
                 """INSERT INTO memory_entries
-                   (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref, version, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'), datetime('now'))""",
-                (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type, source_ref),
+                   (id, scope, owner_agent_id, project_id, content, category, source_type, source_ref,
+                    version, confidence, expires_at, sensitivity, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, datetime('now'), datetime('now'))""",
+                (memory_id, selected.value, owner_agent_id, project_id, value, category, source_type,
+                 source_ref, confidence, expiry, sensitivity),
+            )
+            connection.execute(
+                """INSERT INTO memory_versions
+                   (memory_id, version, scope, owner_agent_id, project_id, content, category,
+                    source_type, source_ref, confidence, expires_at, sensitivity, created_at)
+                   SELECT id, version, scope, owner_agent_id, project_id, content, category,
+                          source_type, source_ref, confidence, expires_at, sensitivity, updated_at
+                   FROM memory_entries WHERE id=?""", (memory_id,)
             )
         return self.get(memory_id)
 
     def list_for_agent(self, agent_id: str, *, assigned_project_ids: set[str] | None = None,
-                       limit: int = 200) -> list[dict]:
+                       limit: int = 200, include_expired: bool = True) -> list[dict]:
         if not 1 <= limit <= 500:
             raise ValueError("Memory limit must be between 1 and 500.")
         projects = assigned_project_ids or set()
@@ -67,6 +103,7 @@ class MemoryStore:
                 "SELECT * FROM memory_entries ORDER BY updated_at DESC LIMIT ?", (limit,)
             ).fetchall()
         visible = []
+        now = datetime.now(timezone.utc)
         for row in rows:
             scope = MemoryScope(row["scope"])
             allowed = (
@@ -77,6 +114,13 @@ class MemoryStore:
                 or (scope == MemoryScope.PROJECT and row["project_id"] in projects)
                 or scope == MemoryScope.KNOWLEDGE
             )
+            expiry = row["expires_at"] if "expires_at" in row.keys() else None
+            if not include_expired and expiry:
+                try:
+                    if datetime.fromisoformat(expiry.replace("Z", "+00:00")) <= now:
+                        continue
+                except ValueError:
+                    continue
             if allowed:
                 visible.append(dict(row))
         return visible
@@ -88,8 +132,22 @@ class MemoryStore:
             raise KeyError("Memory entry not found.")
         return dict(row)
 
+    def history(self, memory_id: str, *, limit: int = 50) -> list[dict]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Memory history limit must be between 1 and 100.")
+        self.get(memory_id)
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT * FROM memory_versions WHERE memory_id=? ORDER BY version DESC LIMIT ?",
+                (memory_id, limit),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def update(self, memory_id: str, content: str, *, actor_agent_id: str,
-               assigned_project_ids: set[str] | None = None) -> dict:
+               assigned_project_ids: set[str] | None = None,
+               confidence: float | None = None, expires_at: str | None = None,
+               source_type: str | None = None, source_ref: str | None = None,
+               sensitivity: str | None = None) -> dict:
         value = content.strip()
         self._reject_secrets(value)
         if not value or len(value) > 12000:
@@ -97,10 +155,42 @@ class MemoryStore:
         current = self.get(memory_id)
         self._validate_write(MemoryScope(current["scope"]), actor_agent_id,
                              current["owner_agent_id"], current["project_id"], assigned_project_ids or set())
+        if confidence is not None and (isinstance(confidence, bool) or not 0 <= confidence <= 1):
+            raise ValueError("Confidence must be between 0 and 1.")
+        if sensitivity is not None and sensitivity not in ALLOWED_SENSITIVITY:
+            raise ValueError("Memory sensitivity is not registered.")
+        if source_type is not None and len(source_type) > 80:
+            raise ValueError("Source type exceeds its size limit.")
+        if source_ref is not None and len(source_ref) > 1000:
+            raise ValueError("Source reference exceeds its size limit.")
+        expiry = _normalize_expiry(expires_at) if expires_at is not None else current.get("expires_at")
+        next_confidence = confidence if confidence is not None else current.get("confidence")
+        next_source_type = source_type if source_type is not None else current["source_type"]
+        next_source_ref = source_ref if source_ref is not None else current["source_ref"]
+        next_sensitivity = sensitivity if sensitivity is not None else current.get("sensitivity", "normal")
         with get_connection() as connection:
             connection.execute(
-                "UPDATE memory_entries SET content=?, version=version+1, updated_at=datetime('now') WHERE id=?",
-                (value, memory_id),
+                """INSERT OR IGNORE INTO memory_versions
+                   (memory_id, version, scope, owner_agent_id, project_id, content, category,
+                    source_type, source_ref, confidence, expires_at, sensitivity, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (memory_id, current["version"], current["scope"], current["owner_agent_id"],
+                 current["project_id"], current["content"], current["category"], current["source_type"],
+                 current["source_ref"], current.get("confidence"), current.get("expires_at"),
+                 current.get("sensitivity", "normal"), current["updated_at"]),
+            )
+            connection.execute(
+                """UPDATE memory_entries SET content=?, confidence=?, expires_at=?, source_type=?,
+                   source_ref=?, sensitivity=?, version=version+1, updated_at=datetime('now') WHERE id=?""",
+                (value, next_confidence, expiry, next_source_type, next_source_ref, next_sensitivity, memory_id),
+            )
+            connection.execute(
+                """INSERT OR REPLACE INTO memory_versions
+                   (memory_id, version, scope, owner_agent_id, project_id, content, category,
+                    source_type, source_ref, confidence, expires_at, sensitivity, created_at)
+                   SELECT id, version, scope, owner_agent_id, project_id, content, category,
+                          source_type, source_ref, confidence, expires_at, sensitivity, updated_at
+                   FROM memory_entries WHERE id=?""", (memory_id,)
             )
         return self.get(memory_id)
 
