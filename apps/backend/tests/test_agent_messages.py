@@ -4,7 +4,7 @@ import json
 import pytest
 from fastapi import HTTPException
 
-from apps.backend.app import main
+from apps.backend.app import main, run_engine
 from apps.backend.app.database import get_connection, initialize_database
 
 
@@ -60,3 +60,53 @@ def test_agent_message_history_rejects_unknown_run_and_invalid_limit(tmp_path, m
     assert missing.value.status_code == 404
     with pytest.raises(HTTPException):
         main.list_agent_messages("missing-run", limit=201)
+
+
+def test_validated_specialist_handoff_is_persisted_and_relayed(tmp_path):
+    database = tmp_path / "agent-message-write.sqlite3"
+    initialize_database(database)
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection(database) as connection:
+        connection.execute(
+            """INSERT INTO agent_plans(id,request,provider,model,plan_json,status,created_at,decided_at)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            ("plan-write", "Coordinate specialists", "groq", "model", "[]", "approved", now, now),
+        )
+        connection.execute(
+            """INSERT INTO task_runs(id,plan_id,status,created_at,updated_at,started_at,finished_at)
+               VALUES(?,?,?,?,?,?,?)""",
+            ("run-write", "plan-write", "running", now, now, now, None),
+        )
+        connection.execute(
+            """INSERT INTO run_steps
+               (id,run_id,step_index,title,agent_id,objective,status,depends_on_step_id,attempts,result,error,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("step-a", "run-write", 0, "Research", "ares", "Research topic", "completed", None, 1, "{}", "", now, now),
+        )
+        connection.execute(
+            """INSERT INTO run_steps
+               (id,run_id,step_index,title,agent_id,objective,status,depends_on_step_id,attempts,result,error,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ("step-b", "run-write", 1, "Review", "maximus", "Review findings", "queued", "step-a", 0, "", "", now, now),
+        )
+        payload = {
+            "findings": ["Two sources agree"], "assumptions": [],
+            "uncertainties": ["One date needs confirmation"], "evidence_limits": [],
+            "completion_note": "Initial research completed",
+        }
+        run_engine._persist_agent_handoff(
+            connection, "run-write",
+            {"id": "step-a", "step_index": 0, "agent_id": "ares"},
+            {"id": "step-b", "agent_id": "maximus"},
+            json.dumps(payload), now,
+        )
+        rows = connection.execute(
+            "SELECT sender_agent_id,recipient_agent_id,message_type,payload_json FROM agent_messages ORDER BY rowid"
+        ).fetchall()
+
+    assert len(rows) == 2
+    assert (rows[0]["sender_agent_id"], rows[0]["recipient_agent_id"], rows[0]["message_type"]) == ("ares", "falcon", "handoff")
+    relay = json.loads(rows[1]["payload_json"])
+    assert (rows[1]["sender_agent_id"], rows[1]["recipient_agent_id"], rows[1]["message_type"]) == ("falcon", "maximus", "delegation")
+    assert relay["evidence"]["findings"] == ["Two sources agree"]
+    assert relay["from_agent"] == "ares"
