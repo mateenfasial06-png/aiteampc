@@ -441,6 +441,12 @@ def create_agent_plan(payload: AgentPlanCreate) -> AgentPlanRead:
 
 @app.post("/api/v1/plans/{plan_id}/decision", response_model=AgentPlanRead, tags=["orchestration"])
 def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead:
+    feedback = payload.feedback.strip()
+    if feedback:
+        try:
+            MemoryStore._reject_secrets(feedback)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Feedback cannot contain credentials or secrets.") from exc
     now = now_iso()
     with get_connection() as connection:
         cursor = connection.execute(
@@ -453,8 +459,17 @@ def decide_agent_plan(plan_id: str, payload: AgentPlanDecision) -> AgentPlanRead
                 raise HTTPException(status_code=404, detail="Plan not found.")
             raise HTTPException(status_code=409, detail="This plan has already been decided.")
         row = connection.execute("SELECT * FROM agent_plans WHERE id=?", (plan_id,)).fetchone()
+    feedback_saved = False
+    if feedback:
+        MemoryStore().create(
+            scope="user", content=f"Owner feedback on a {payload.decision} FALCON plan: {feedback}",
+            actor_agent_id="user", category="feedback", source_type="plan_feedback",
+            source_ref=plan_id, confidence=0.8, sensitivity="normal",
+        )
+        feedback_saved = True
     record_audit_event("agent_plan_decided", actor="local_user", target=plan_id,
-                       outcome="success", metadata={"decision": payload.decision})
+                       outcome="success", metadata={"decision": payload.decision,
+                                                    "feedback_saved": feedback_saved})
     return AgentPlanRead(
         id=row["id"], request=row["request"], provider=row["provider"], model=row["model"],
         plan=json.loads(row["plan_json"]), status=row["status"], project_id=row["project_id"] or None,
