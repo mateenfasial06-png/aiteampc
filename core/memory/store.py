@@ -39,6 +39,12 @@ class MemoryStore:
                 ProjectStore().get(project_id)
             except KeyError as exc:
                 raise ValueError("Project memory must reference an existing project.") from exc
+        allowed_categories = {
+            "user", "agent_private", "team_shared", "project", "knowledge",
+            "activity", "finance_trading", "feedback", "preference", "goal", "fact",
+        }
+        if category not in allowed_categories:
+            raise ValueError("Memory category is not registered.")
         if len(source_ref) > 1000 or len(category) > 80 or len(source_type) > 80:
             raise ValueError("Memory metadata exceeds its size limit.")
         memory_id = str(uuid4())
